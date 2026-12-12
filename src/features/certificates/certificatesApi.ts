@@ -238,6 +238,17 @@ export const certificatesApi = {
     return data as { ok: boolean; error?: string };
   },
 
+  async reconcileJobs(
+    eventId = DEFAULT_EVENT_ID,
+  ): Promise<{ ok: boolean; enqueuedCount?: number; flaggedForReview?: number; error?: string }> {
+    if (!isSupabaseConfigured || !supabase) return { ok: false, error: 'Supabase not configured.' };
+    const { data, error } = await supabase.rpc('ptp_reconcile_certificate_jobs', {
+      p_event_id: eventId,
+    });
+    if (error) return { ok: false, error: error.message };
+    return data as { ok: boolean; enqueuedCount?: number; flaggedForReview?: number; error?: string };
+  },
+
   async listCertificates(eventId = DEFAULT_EVENT_ID): Promise<IssuedCertificateRow[]> {
     if (!isSupabaseConfigured || !supabase) return [];
     const { data, error } = await supabase

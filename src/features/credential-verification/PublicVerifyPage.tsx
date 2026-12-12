@@ -48,6 +48,8 @@ export function PublicVerifyPage() {
 
   const branding = result?.branding;
   const issuerName = branding?.issuerName || 'Prompt to Product Verification';
+  const safeLogoUrl =
+    branding?.logoUrl && branding.logoUrl.startsWith('https://') ? branding.logoUrl : null;
   const heading = branding?.heading || 'Certificate Verification';
   const subtitle =
     branding?.subtitle ||
@@ -77,7 +79,11 @@ export function PublicVerifyPage() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
           <div className="flex items-center gap-2 font-semibold text-slate-900">
-            <Shield className="h-5 w-5 text-blue-600" />
+            {safeLogoUrl ? (
+              <img src={safeLogoUrl} alt={issuerName} className="h-6 w-6 rounded object-contain" />
+            ) : (
+              <Shield className="h-5 w-5 text-blue-600" />
+            )}
             <span>{issuerName}</span>
           </div>
           <Link

@@ -18,6 +18,7 @@ const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const CANONICAL_PUBLIC_URL = (process.env.CANONICAL_PUBLIC_URL || 'https://prompttoproduct.vercel.app').replace(/\/+$/, '');
 const CONCURRENCY = Math.max(1, Math.min(10, Number(process.env.WORKER_CONCURRENCY || 5)));
 const POLL_INTERVAL_MS = Number(process.env.WORKER_POLL_MS || 2000);
+const RECONCILE_INTERVAL_MS = Number(process.env.RECONCILE_INTERVAL_MS || 30000);
 
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   console.error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY');
@@ -168,7 +169,24 @@ async function processJob(job) {
 
 async function loop() {
   console.log(`Certificate worker started (concurrency=${CONCURRENCY})`);
+  let lastReconcileAt = 0;
+
   while (true) {
+    const now = Date.now();
+    if (now - lastReconcileAt >= RECONCILE_INTERVAL_MS) {
+      lastReconcileAt = now;
+      const { data: recData, error: recErr } = await supabase.rpc('ptp_reconcile_certificate_jobs', {
+        p_event_id: 'PTP-2026',
+      });
+      if (recErr) {
+        console.error('Reconcile error:', recErr.message);
+      } else if (recData?.enqueuedCount > 0 || recData?.flaggedForReview > 0) {
+        console.log(
+          `[reconcile] enqueued=${recData.enqueuedCount} flagged=${recData.flaggedForReview}`,
+        );
+      }
+    }
+
     const { data: jobs, error } = await supabase.rpc('ptp_claim_certificate_jobs', {
       p_limit: CONCURRENCY,
       p_lease_seconds: 60,

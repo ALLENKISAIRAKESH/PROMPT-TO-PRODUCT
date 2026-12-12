@@ -10,7 +10,7 @@ import {
   Sliders,
   Upload,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Badge,
   Button,
@@ -54,8 +54,21 @@ export function AdminCertificateStudio() {
   const [category, setCategory] = useState('participation');
   const [templateName, setTemplateName] = useState('Prompt to Product — Participation');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [activeFieldId, setActiveFieldId] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
   const [fields, setFields] = useState<TemplateField[]>(DEFAULT_TEMPLATE_FIELDS);
   const [publishingTemplate, setPublishingTemplate] = useState(false);
+
+  useEffect(() => {
+    if (!selectedFile || selectedFile.type === 'application/pdf') {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedFile]);
 
   // Rules & Release state
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
@@ -309,6 +322,70 @@ export function AdminCertificateStudio() {
             </div>
 
             <div className="space-y-2">
+              {previewUrl && (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold text-[#aaa]">
+                    Interactive Placement Preview (drag boxes to reposition)
+                  </p>
+                  <div
+                    ref={canvasRef}
+                    className="relative w-full max-w-2xl overflow-hidden rounded-xl border border-[#333] bg-black select-none"
+                  >
+                    <img
+                      src={previewUrl}
+                      alt="Certificate template preview"
+                      className="block w-full h-auto pointer-events-none"
+                    />
+                    {fields.map((f) => {
+                      const isSelected = activeFieldId === f.id;
+                      return (
+                        <div
+                          key={f.id}
+                          onPointerDown={(e) => {
+                            e.preventDefault();
+                            setActiveFieldId(f.id);
+                            const container = canvasRef.current;
+                            if (!container) return;
+                            const rect = container.getBoundingClientRect();
+                            const startX = e.clientX;
+                            const startY = e.clientY;
+                            const origX = f.x;
+                            const origY = f.y;
+
+                            const onMove = (ev: PointerEvent) => {
+                              const dx = (ev.clientX - startX) / rect.width;
+                              const dy = (ev.clientY - startY) / rect.height;
+                              const nextX = Math.max(0, Math.min(1 - f.width, Number((origX + dx).toFixed(3))));
+                              const nextY = Math.max(0, Math.min(1 - f.height, Number((origY + dy).toFixed(3))));
+                              handleFieldChange(f.id, { x: nextX, y: nextY });
+                            };
+                            const onUp = () => {
+                              window.removeEventListener('pointermove', onMove);
+                              window.removeEventListener('pointerup', onUp);
+                            };
+                            window.addEventListener('pointermove', onMove);
+                            window.addEventListener('pointerup', onUp);
+                          }}
+                          style={{
+                            left: `${f.x * 100}%`,
+                            top: `${f.y * 100}%`,
+                            width: `${f.width * 100}%`,
+                            height: `${f.height * 100}%`,
+                          }}
+                          className={`absolute flex cursor-move items-center justify-center rounded border text-[10px] font-semibold transition-colors ${
+                            isSelected
+                              ? 'border-emerald-400 bg-emerald-500/25 text-white'
+                              : 'border-blue-400/70 bg-blue-500/15 text-blue-100 hover:bg-blue-500/25'
+                          }`}
+                        >
+                          {f.label}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <p className="text-xs font-semibold text-[#aaa]">
                 Normalized Field Placement (x, y, width, height in 0..1)
               </p>
@@ -528,12 +605,34 @@ export function AdminCertificateStudio() {
 
       {tab === 'jobs' && (
         <Card>
-          <CardHeader>
-            <CardTitle>Durable Certificate Job Queue</CardTitle>
-            <CardDescription>
-              Background worker claims queued jobs via FOR UPDATE SKIP LOCKED with lease fencing
-              and exponential backoff retries.
-            </CardDescription>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Durable Certificate Job Queue</CardTitle>
+              <CardDescription>
+                Background worker claims queued jobs via FOR UPDATE SKIP LOCKED with lease fencing
+                and exponential backoff retries.
+              </CardDescription>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                void certificatesApi.reconcileJobs().then((res) => {
+                  if (res.ok) {
+                    toast({
+                      title: 'Reconciliation complete',
+                      description: `${res.enqueuedCount ?? 0} new jobs enqueued`,
+                      type: 'success',
+                    });
+                    void loadAll();
+                  } else {
+                    toast({ title: 'Reconcile failed', description: res.error, type: 'error' });
+                  }
+                })
+              }
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Reconcile Eligible
+            </Button>
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
@@ -745,6 +844,18 @@ export function AdminCertificateStudio() {
               onChange={(e) => setVerifyConfig({ ...verifyConfig, footerText: e.target.value })}
               placeholder="Footer text"
             />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input
+                value={verifyConfig.logoUrl ?? ''}
+                onChange={(e) => setVerifyConfig({ ...verifyConfig, logoUrl: e.target.value })}
+                placeholder="Logo HTTPS URL (optional)"
+              />
+              <Input
+                value={verifyConfig.supportEmail ?? ''}
+                onChange={(e) => setVerifyConfig({ ...verifyConfig, supportEmail: e.target.value })}
+                placeholder="Support email (optional)"
+              />
+            </div>
 
             <div className="space-y-2 border-t border-[#222] pt-3">
               <p className="font-semibold text-[#aaa]">Public Fields &amp; Display Order</p>

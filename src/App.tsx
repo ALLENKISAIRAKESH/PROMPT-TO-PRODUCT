@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
 import { Footer } from './components/Footer';
@@ -27,8 +27,17 @@ import { SubmissionsPage } from './pages/admin/SubmissionsPage';
 import { TeamsPage } from './pages/admin/TeamsPage';
 import { TimerPage } from './pages/admin/TimerPage';
 import { WinnersPage } from './pages/admin/WinnersPage';
-import { AdminCertificateStudio } from './features/certificates/AdminCertificateStudio';
-import { PublicVerifyPage } from './features/credential-verification/PublicVerifyPage';
+
+const AdminCertificateStudio = lazy(() =>
+  import('./features/certificates/AdminCertificateStudio').then((m) => ({
+    default: m.AdminCertificateStudio,
+  })),
+);
+const PublicVerifyPage = lazy(() =>
+  import('./features/credential-verification/PublicVerifyPage').then((m) => ({
+    default: m.PublicVerifyPage,
+  })),
+);
 import {
   EVENT_INFO,
   MAX_TEAM_SIZE,
@@ -639,7 +648,20 @@ export function App() {
             <BrowserRouter>
               <Routes>
                 <Route path="/" element={<PublicApp />} />
-                <Route path="/verify" element={<PublicVerifyPage />} />
+                <Route
+                  path="/verify"
+                  element={
+                    <Suspense
+                      fallback={
+                        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600">
+                          Loading verification...
+                        </div>
+                      }
+                    >
+                      <PublicVerifyPage />
+                    </Suspense>
+                  }
+                />
                 <Route path="/admin/login" element={<AdminLoginPage />} />
 
                 <Route path="/admin" element={<ProtectedAdminRoute />}>
@@ -649,7 +671,20 @@ export function App() {
                     <Route path="teams" element={<TeamsPage />} />
                     <Route path="teams/:teamId" element={<TeamsPage />} />
                     <Route path="attendance" element={<AttendanceScanPage />} />
-                    <Route path="certificates" element={<AdminCertificateStudio />} />
+                    <Route
+                      path="certificates"
+                      element={
+                        <Suspense
+                          fallback={
+                            <div className="p-6 text-sm text-[#888]">
+                              Loading Certificate Studio...
+                            </div>
+                          }
+                        >
+                          <AdminCertificateStudio />
+                        </Suspense>
+                      }
+                    />
                     <Route path="problems" element={<ProblemsPage />} />
                     <Route path="timer" element={<TimerPage />} />
                     <Route path="submissions" element={<SubmissionsPage />} />
