@@ -2,7 +2,20 @@ import * as XLSX from 'xlsx';
 import type { AttendanceRecordRow } from './types';
 
 export const PTP_ATTENDANCE_PREFIX = 'PTP:ATT:v1:';
+export const PTP_TEAM_PREFIX = 'PTP:TEAM:v1:';
 export const DEFAULT_EVENT_ID = 'PTP-2026';
+
+export function parseTeamQrPayload(raw: string): { valid: boolean; teamCode: string } {
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith(PTP_TEAM_PREFIX)) {
+    return { valid: false, teamCode: '' };
+  }
+  const teamCode = trimmed.slice(PTP_TEAM_PREFIX.length).trim();
+  if (!/^[A-Za-z0-9_-]{3,32}$/.test(teamCode)) {
+    return { valid: false, teamCode: '' };
+  }
+  return { valid: true, teamCode };
+}
 
 export interface ParsedQrPayload {
   valid: boolean;

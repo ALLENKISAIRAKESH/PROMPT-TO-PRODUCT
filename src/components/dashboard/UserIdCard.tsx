@@ -1,5 +1,6 @@
 import { Download, ShieldCheck, Users } from 'lucide-react';
 import { useState } from 'react';
+import { QrCodeSvg } from '@/components/QrCodeSvg';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
 import { useAvatar } from '@/context/AvatarContext';
 import { getAvatarPreset } from '@/data/avatars';
@@ -445,18 +446,12 @@ export function UserIdCard({ application, team }: UserIdCardProps) {
           </button>
         </div>
 
-        {/* Deterministic QR Matrix */}
-        <div
-          aria-label={`QR code for ${displayCode}`}
-          className="grid grid-cols-7 gap-1 rounded-lg border border-[#333] bg-white p-2"
-        >
-          {qrCells.map((filled, idx) => (
-            <span
-              key={idx}
-              className={`h-2 w-2 rounded-[1px] ${filled ? 'bg-black' : 'bg-white'}`}
-            />
-          ))}
-        </div>
+        {/* Scannable Team / Pass QR */}
+        <QrCodeSvg
+          value={team ? `PTP:TEAM:v1:${team.teamCode}` : displayCode}
+          size={84}
+          className="border border-[#333]"
+        />
       </div>
     </div>
   );

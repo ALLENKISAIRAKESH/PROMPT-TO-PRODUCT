@@ -76,6 +76,7 @@ export async function renderCertificatePdf(input: RenderCertificateInput): Promi
   const qrImage = await pdfDoc.embedPng(qrBytes);
 
   for (const field of input.fields) {
+    if (field.enabled === false) continue;
     const boxX = Math.max(0, Math.min(1, field.x)) * pageW;
     const boxW = Math.max(0.04, Math.min(1, field.width)) * pageW;
     const boxH = Math.max(0.03, Math.min(1, field.height)) * pageH;

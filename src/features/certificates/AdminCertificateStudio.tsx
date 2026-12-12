@@ -336,7 +336,9 @@ export function AdminCertificateStudio() {
                       alt="Certificate template preview"
                       className="block w-full h-auto pointer-events-none"
                     />
-                    {fields.map((f) => {
+                    {fields
+                      .filter((f) => f.enabled !== false)
+                      .map((f) => {
                       const isSelected = activeFieldId === f.id;
                       return (
                         <div
@@ -387,15 +389,25 @@ export function AdminCertificateStudio() {
               )}
 
               <p className="text-xs font-semibold text-[#aaa]">
-                Normalized Field Placement (x, y, width, height in 0..1)
+                Normalized Field Placement (toggle fields on/off; x, y, width, height in 0..1)
               </p>
               <div className="space-y-2">
                 {fields.map((f) => (
                   <div
                     key={f.id}
-                    className="grid items-center gap-2 rounded-lg border border-[#222] bg-[#0b0b0b] p-2.5 text-xs sm:grid-cols-7"
+                    className={`grid items-center gap-2 rounded-lg border border-[#222] bg-[#0b0b0b] p-2.5 text-xs sm:grid-cols-8 ${
+                      f.enabled === false ? 'opacity-50' : ''
+                    }`}
                   >
-                    <span className="font-semibold text-white">{f.label}</span>
+                    <label className="flex items-center gap-2 font-semibold text-white cursor-pointer sm:col-span-2">
+                      <input
+                        type="checkbox"
+                        checked={f.enabled !== false}
+                        onChange={(e) => handleFieldChange(f.id, { enabled: e.target.checked })}
+                        className="accent-emerald-500"
+                      />
+                      <span>{f.label}</span>
+                    </label>
                     <Input
                       type="number"
                       step="0.01"

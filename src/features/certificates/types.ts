@@ -13,6 +13,7 @@ export interface TemplateField {
   id: string;
   key: TemplateFieldKey;
   label: string;
+  enabled?: boolean;
   x: number; // normalized 0..1 from left
   y: number; // normalized 0..1 from top
   width: number; // normalized 0..1

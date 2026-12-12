@@ -22,6 +22,19 @@ test('parseAttendanceQrPayload validates prefix, length, and characters', async 
   assert.equal(parseAttendanceQrPayload('https://evil.example/verify?id=123').valid, false);
 });
 
+test('parseTeamQrPayload validates PTP:TEAM:v1:<teamCode>', async () => {
+  const { parseTeamQrPayload } = await import(
+    new URL('../src/features/qr-attendance/attendanceUtils.ts', import.meta.url)
+  );
+
+  assert.deepEqual(parseTeamQrPayload('PTP:TEAM:v1:HS-3534'), {
+    valid: true,
+    teamCode: 'HS-3534',
+  });
+  assert.equal(parseTeamQrPayload('PTP:ATT:v1:HS-3534').valid, false);
+  assert.equal(parseTeamQrPayload('PTP:TEAM:v1:ab').valid, false);
+});
+
 test('sanitizeSpreadsheetCell neutralizes formula injection', async () => {
   const { sanitizeSpreadsheetCell } = await import(
     new URL('../src/features/qr-attendance/attendanceUtils.ts', import.meta.url)

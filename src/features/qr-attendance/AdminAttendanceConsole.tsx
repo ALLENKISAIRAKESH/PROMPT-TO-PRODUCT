@@ -28,7 +28,7 @@ import {
 } from '../../components/ui/primitives';
 import { useToast } from '../../components/ui/toast';
 import { attendanceApi } from './attendanceApi';
-import { exportAttendanceXlsx } from './attendanceUtils';
+import { exportAttendanceXlsx, parseTeamQrPayload } from './attendanceUtils';
 import type {
   AttendanceParticipantOption,
   AttendanceRecordRow,
@@ -56,6 +56,14 @@ export function AdminAttendanceConsole() {
   const [manualPayload, setManualPayload] = useState('');
   const [pendingPayload, setPendingPayload] = useState<string | null>(null);
   const [resolvedPreview, setResolvedPreview] = useState<ResolveQrResponse | null>(null);
+  const [resolvedTeamPreview, setResolvedTeamPreview] = useState<{
+    teamId: string;
+    teamName: string;
+    teamCode: string;
+    totalMembers: number;
+    alreadyEnteredCount: number;
+    allEntered: boolean;
+  } | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [marking, setMarking] = useState(false);
 
@@ -175,16 +183,75 @@ export function AdminAttendanceConsole() {
     [selectedSessionId, toast, loadData],
   );
 
+  const handleMarkTeamEntry = useCallback(
+    async (payloadToMark: string) => {
+      if (!selectedSessionId || markInFlightRef.current) return;
+      markInFlightRef.current = true;
+      setMarking(true);
+      try {
+        const res = await attendanceApi.markTeamEntryByQr(selectedSessionId, payloadToMark);
+        if (!res.ok) {
+          setScanError(res.error);
+          toast({ title: 'Team entry failed', description: res.error, type: 'error' });
+          return;
+        }
+        toast({
+          title: 'Team Entry Completed',
+          description: `${res.teamName} (${res.teamCode}) — ${res.markedCount} marked, ${res.alreadyMarkedCount} already entered.`,
+          type: 'success',
+        });
+        setResolvedTeamPreview(null);
+        setPendingPayload(null);
+        setManualPayload('');
+        await loadData();
+      } finally {
+        setMarking(false);
+        markInFlightRef.current = false;
+        scanLockRef.current = false;
+      }
+    },
+    [selectedSessionId, toast, loadData],
+  );
+
   const handleDecodedPayload = useCallback(
     async (raw: string) => {
       if (!selectedSessionId || scanLockRef.current) return;
       scanLockRef.current = true;
       setScanError(null);
       setResolvedPreview(null);
+      setResolvedTeamPreview(null);
 
       // Pause camera while resolving/confirming
       if (cameraActive) {
         await stopCamera();
+      }
+
+      const teamParsed = parseTeamQrPayload(raw);
+      if (teamParsed.valid) {
+        const teamRes = await attendanceApi.resolveTeamQr(selectedSessionId, raw);
+        if (!teamRes.ok) {
+          setScanError(`${teamRes.code}: ${teamRes.error}`);
+          toast({ title: 'Team scan rejected', description: teamRes.error, type: 'error' });
+          scanLockRef.current = false;
+          return;
+        }
+        setPendingPayload(raw.trim());
+        setResolvedTeamPreview(teamRes);
+        if (teamRes.allEntered) {
+          toast({
+            title: 'Team already entered',
+            description: `${teamRes.teamName} (${teamRes.teamCode}) already completed check-in.`,
+            type: 'warning',
+          });
+          scanLockRef.current = false;
+          return;
+        }
+        if (autoMark) {
+          await handleMarkTeamEntry(raw.trim());
+        } else {
+          scanLockRef.current = false;
+        }
+        return;
       }
 
       const res = await attendanceApi.resolveAttendanceQr(selectedSessionId, raw);
@@ -214,7 +281,7 @@ export function AdminAttendanceConsole() {
         scanLockRef.current = false;
       }
     },
-    [selectedSessionId, cameraActive, stopCamera, toast, autoMark, handleMarkQr],
+    [selectedSessionId, cameraActive, stopCamera, toast, autoMark, handleMarkQr, handleMarkTeamEntry],
   );
 
   const startCamera = async () => {
@@ -516,7 +583,7 @@ export function AdminAttendanceConsole() {
               className="flex gap-2"
             >
               <Input
-                placeholder="Or paste QR payload (PTP:ATT:v1:...)"
+                placeholder="Or paste QR payload (PTP:ATT:v1:... or PTP:TEAM:v1:...)"
                 value={manualPayload}
                 onChange={(e) => setManualPayload(e.target.value)}
               />
@@ -541,7 +608,48 @@ export function AdminAttendanceConsole() {
                 </div>
               )}
 
-              {resolvedPreview ? (
+              {resolvedTeamPreview ? (
+                <div className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-[#2a2a2a]">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-base font-bold text-slate-900 dark:text-white">
+                        {resolvedTeamPreview.teamName}
+                      </p>
+                      <p className="text-xs font-mono text-emerald-400">
+                        {resolvedTeamPreview.teamCode} · {resolvedTeamPreview.totalMembers} Members
+                      </p>
+                      <p className="mt-1 text-xs text-[#888]">
+                        Primary Check-in: {resolvedTeamPreview.alreadyEnteredCount}/
+                        {resolvedTeamPreview.totalMembers} entered
+                      </p>
+                    </div>
+                    <Badge variant={resolvedTeamPreview.allEntered ? 'warning' : 'success'}>
+                      {resolvedTeamPreview.allEntered ? 'Team Already Entered' : 'Team ID Valid'}
+                    </Badge>
+                  </div>
+
+                  {!resolvedTeamPreview.allEntered && (
+                    <div className="flex gap-2">
+                      <Button
+                        disabled={marking || !pendingPayload}
+                        onClick={() => pendingPayload && void handleMarkTeamEntry(pendingPayload)}
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        {marking ? 'Marking Team...' : 'Confirm Team Entry'}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setResolvedTeamPreview(null);
+                          setPendingPayload(null);
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : resolvedPreview ? (
                 <div className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-[#2a2a2a]">
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -595,7 +703,7 @@ export function AdminAttendanceConsole() {
               ) : (
                 !scanError && (
                   <p className="text-xs text-slate-500 dark:text-[#888]">
-                    Scan a participant&apos;s live QR pass to verify identity before marking.
+                    Scan a participant&apos;s live QR pass or Team ID QR to verify before marking.
                   </p>
                 )
               )}

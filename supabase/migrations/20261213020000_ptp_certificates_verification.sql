@@ -166,14 +166,14 @@ values (
   jsonb_build_object(
     'pageTitle', 'Prompt to Product Verification',
     'heading', 'Certificate Verification',
-    'subtitle', 'Verify any Prompt to Product certificate issued by MLRS / IIC using its unique Certificate ID or scanned QR link. No sign-in is required.',
-    'issuerName', 'Prompt to Product · MLRS',
+    'subtitle', 'Verify any Prompt to Product certificate issued by MLRITM using its unique Certificate ID or scanned QR link. No sign-in is required.',
+    'issuerName', 'Prompt to Product · MLRITM',
     'accentColor', '#10b981',
     'validBadgeLabel', 'VERIFIED',
     'validMessage', 'This certificate is authentic and was issued for Prompt to Product 2026.',
     'revokedMessage', 'This certificate has been revoked by the event organizers.',
     'notFoundMessage', 'No certificate matches this ID. Check the ID and try again.',
-    'footerText', 'MLRS Innovation & Startup Foundation · Institution''s Innovation Council',
+    'footerText', 'Prompt to Product',
     'supportEmail', '',
     'fields', jsonb_build_array(
       jsonb_build_object('key', 'publicId', 'label', 'Certificate ID', 'visible', true, 'order', 1),

@@ -53,7 +53,7 @@ export function PublicVerifyPage() {
   const heading = branding?.heading || 'Certificate Verification';
   const subtitle =
     branding?.subtitle ||
-    'Verify any Prompt to Product certificate issued by MLRS / IIC using its unique Certificate ID or scanned QR link. No sign-in is required.';
+    'Verify any Prompt to Product certificate issued by MLRITM using its unique Certificate ID or scanned QR link. No sign-in is required.';
   const validBadgeLabel = branding?.validBadgeLabel || 'VERIFIED';
   const validMessage =
     branding?.validMessage ||
@@ -62,8 +62,7 @@ export function PublicVerifyPage() {
     branding?.revokedMessage || 'This certificate has been revoked by the event organizers.';
   const notFoundMessage =
     branding?.notFoundMessage || 'No certificate matches this ID. Check the ID and try again.';
-  const footerText =
-    branding?.footerText || "MLRS Innovation & Startup Foundation · Institution's Innovation Council";
+  const footerText = branding?.footerText || 'Prompt to Product';
 
   const orderedFields = useMemo(() => {
     const list =

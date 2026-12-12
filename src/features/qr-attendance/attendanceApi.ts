@@ -1,5 +1,5 @@
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
-import { DEFAULT_EVENT_ID, parseAttendanceQrPayload } from './attendanceUtils';
+import { DEFAULT_EVENT_ID, parseAttendanceQrPayload, parseTeamQrPayload } from './attendanceUtils';
 import type {
   AttendanceApiError,
   AttendanceParticipantOption,
@@ -258,6 +258,84 @@ export const attendanceApi = {
         corrected_at: (row.corrected_at as string | null) ?? null,
       };
     });
+  },
+
+  async resolveTeamQr(
+    sessionId: string,
+    payload: string,
+    eventId = DEFAULT_EVENT_ID,
+  ): Promise<
+    | {
+        ok: true;
+        teamId: string;
+        teamName: string;
+        teamCode: string;
+        totalMembers: number;
+        alreadyEnteredCount: number;
+        allEntered: boolean;
+      }
+    | AttendanceApiError
+  > {
+    const parsed = parseTeamQrPayload(payload);
+    if (!parsed.valid) {
+      return { ok: false, code: 'INVALID_QR', error: 'Invalid team QR payload.' };
+    }
+    if (!isSupabaseConfigured || !supabase) return notConfigured();
+    const { data, error } = await supabase.rpc('ptp_resolve_team_qr', {
+      p_session_id: sessionId,
+      p_team_code: parsed.teamCode,
+      p_event_id: eventId,
+    });
+    if (error) return { ok: false, code: 'TEMPORARY_FAILURE', error: error.message };
+    return data as
+      | {
+          ok: true;
+          teamId: string;
+          teamName: string;
+          teamCode: string;
+          totalMembers: number;
+          alreadyEnteredCount: number;
+          allEntered: boolean;
+        }
+      | AttendanceApiError;
+  },
+
+  async markTeamEntryByQr(
+    sessionId: string,
+    payload: string,
+    eventId = DEFAULT_EVENT_ID,
+  ): Promise<
+    | {
+        ok: true;
+        teamName: string;
+        teamCode: string;
+        markedCount: number;
+        alreadyMarkedCount: number;
+        totalMembers: number;
+      }
+    | AttendanceApiError
+  > {
+    const parsed = parseTeamQrPayload(payload);
+    if (!parsed.valid) {
+      return { ok: false, code: 'INVALID_QR', error: 'Invalid team QR payload.' };
+    }
+    if (!isSupabaseConfigured || !supabase) return notConfigured();
+    const { data, error } = await supabase.rpc('ptp_mark_team_entry_by_qr', {
+      p_session_id: sessionId,
+      p_team_code: parsed.teamCode,
+      p_event_id: eventId,
+    });
+    if (error) return { ok: false, code: 'TEMPORARY_FAILURE', error: error.message };
+    return data as
+      | {
+          ok: true;
+          teamName: string;
+          teamCode: string;
+          markedCount: number;
+          alreadyMarkedCount: number;
+          totalMembers: number;
+        }
+      | AttendanceApiError;
   },
 
   async searchParticipants(queryText: string): Promise<AttendanceParticipantOption[]> {

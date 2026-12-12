@@ -72,6 +72,7 @@ async function renderPdf({ templateBytes, mimeType, fields, snapshot, verifyUrl 
   const qrImage = await pdfDoc.embedPng(qrBuffer);
 
   for (const field of fields || []) {
+    if (field.enabled === false) continue;
     const boxX = Math.max(0, Math.min(1, field.x)) * pageW;
     const boxW = Math.max(0.04, Math.min(1, field.width)) * pageW;
     const boxH = Math.max(0.03, Math.min(1, field.height)) * pageH;
