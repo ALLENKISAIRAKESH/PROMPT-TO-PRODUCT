@@ -6,13 +6,14 @@ export type IdCardStatus = 'generated' | 'pending' | 'revoked';
 export type AttendanceStatus = 'present' | 'absent';
 export type SubmissionStatus = 'submitted' | 'pending';
 export type TimerStatus = 'idle' | 'running' | 'paused' | 'ended';
-export type CheckpointInterval = 15 | 30;
+export type CheckpointInterval = number;
 
 export interface Participant {
   id: string;
   name: string;
   email: string;
   college: string;
+  branch?: string;
   roll_no: string;
   phone: string;
   qr_code: string;
@@ -49,12 +50,26 @@ export interface ProblemStatement {
   created_at: string;
 }
 
+export interface ProblemStatementSelection {
+  id: string;
+  team_id: string;
+  problem_statement_id: string;
+  selected_at: string;
+}
+
 export interface AttendanceRecord {
   id: string;
   participant_id: string;
   marked_at: string;
   method: 'qr' | 'manual';
   marked_by: string;
+}
+
+export interface ManualCheckpoint {
+  id: string;
+  label: string;
+  at_minutes: number;
+  reached: boolean;
 }
 
 export interface HackathonTimerState {
@@ -64,6 +79,7 @@ export interface HackathonTimerState {
   duration_seconds: number; // default 6 hours = 21600
   remaining_seconds_at_pause: number | null;
   checkpoint_interval_minutes: CheckpointInterval;
+  manual_checkpoints?: ManualCheckpoint[];
   announcement: string;
   announcement_updated_at: string | null;
   updated_at: string;

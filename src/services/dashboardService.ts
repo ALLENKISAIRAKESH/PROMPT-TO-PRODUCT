@@ -1,7 +1,36 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import type { ActivityFeedItem } from '../types/admin';
+import type { ActivityFeedItem, ProblemStatementSelection } from '../types/admin';
 import { getMockDb, subscribeMockDb } from './mockStore';
 import { buildTeamViews } from './participantsService';
+
+const LINE_COLORS = [
+  '#6366f1',
+  '#06b6d4',
+  '#10b981',
+  '#f59e0b',
+  '#f43f5e',
+  '#8b5cf6',
+  '#ec4899',
+  '#14b8a6',
+];
+
+export interface ProblemStatementProgressItem {
+  id: string;
+  code: string;
+  title: string;
+  domain: string;
+  teams: number;
+  maxTeams: number;
+  percent: number;
+  isFull: boolean;
+}
+
+export interface ProblemStatementChartMeta {
+  id: string;
+  code: string;
+  title: string;
+  color: string;
+}
 
 export interface DashboardMetrics {
   totalRegistrations: number;
@@ -14,8 +43,73 @@ export interface DashboardMetrics {
   registrationsSeries: { time: string; registrations: number; cumulative: number }[];
   attendanceSeries: { name: string; value: number; color: string }[];
   problemDistribution: { code: string; name: string; teams: number; maxTeams: number }[];
+  problemProgress: ProblemStatementProgressItem[];
+  problemStatementsMeta: ProblemStatementChartMeta[];
+  problemSelections: ProblemStatementSelection[];
   submissionSeries: { name: string; count: number; fill: string }[];
   activities: ActivityFeedItem[];
+}
+
+function getBucketKey(date: Date, mode: 'hourly' | 'daily'): { key: string; label: string; sortMs: number } {
+  const d = new Date(date);
+  if (mode === 'hourly') {
+    d.setMinutes(0, 0, 0);
+    const label = d.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true });
+    const dayPrefix = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return {
+      key: d.toISOString(),
+      label: `${dayPrefix} ${label}`,
+      sortMs: d.getTime(),
+    };
+  }
+  d.setHours(0, 0, 0, 0);
+  return {
+    key: d.toISOString().slice(0, 10),
+    label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    sortMs: d.getTime(),
+  };
+}
+
+export function buildProblemSelectionsSeries(
+  selections: ProblemStatementSelection[],
+  problems: ProblemStatementChartMeta[],
+  bucketMode: 'hourly' | 'daily',
+  countMode: 'cumulative' | 'interval',
+): Record<string, string | number>[] {
+  if (selections.length === 0 || problems.length === 0) return [];
+
+  const bucketsMap = new Map<
+    string,
+    { label: string; sortMs: number; counts: Record<string, number> }
+  >();
+
+  for (const sel of selections) {
+    const dt = new Date(sel.selected_at);
+    if (Number.isNaN(dt.getTime())) continue;
+    const { key, label, sortMs } = getBucketKey(dt, bucketMode);
+    let bucket = bucketsMap.get(key);
+    if (!bucket) {
+      bucket = { label, sortMs, counts: {} };
+      bucketsMap.set(key, bucket);
+    }
+    bucket.counts[sel.problem_statement_id] = (bucket.counts[sel.problem_statement_id] ?? 0) + 1;
+  }
+
+  const sortedBuckets = Array.from(bucketsMap.values()).sort((a, b) => a.sortMs - b.sortMs);
+  const runningTotals: Record<string, number> = {};
+  problems.forEach((p) => {
+    runningTotals[p.id] = 0;
+  });
+
+  return sortedBuckets.map((b) => {
+    const row: Record<string, string | number> = { time: b.label };
+    for (const p of problems) {
+      const intervalCount = b.counts[p.id] ?? 0;
+      runningTotals[p.id] = (runningTotals[p.id] ?? 0) + intervalCount;
+      row[p.id] = countMode === 'cumulative' ? runningTotals[p.id] : intervalCount;
+    }
+    return row;
+  });
 }
 
 export const dashboardService = {
@@ -39,6 +133,53 @@ export const dashboardService = {
       teams: teams.filter((t) => t.problem_statement_id === ps.id).length,
       maxTeams: ps.max_teams,
     }));
+
+    const problemProgress: ProblemStatementProgressItem[] = db.problem_statements
+      .map((ps) => {
+        const selectedCount = teams.filter((t) => t.problem_statement_id === ps.id).length;
+        const maxTeams = Math.max(1, ps.max_teams);
+        const percent = Math.min(100, Math.round((selectedCount / maxTeams) * 100));
+        return {
+          id: ps.id,
+          code: ps.code,
+          title: ps.title,
+          domain: ps.domain,
+          teams: selectedCount,
+          maxTeams: ps.max_teams,
+          percent,
+          isFull: selectedCount >= ps.max_teams,
+        };
+      })
+      .sort((a, b) => {
+        if (b.teams !== a.teams) return b.teams - a.teams;
+        if (b.percent !== a.percent) return b.percent - a.percent;
+        return a.code.localeCompare(b.code);
+      });
+
+    const problemStatementsMeta: ProblemStatementChartMeta[] = db.problem_statements.map(
+      (ps, idx) => ({
+        id: ps.id,
+        code: ps.code,
+        title: ps.title,
+        color: LINE_COLORS[idx % LINE_COLORS.length],
+      }),
+    );
+
+    const recordedSelectionTeamIds = new Set(
+      db.problem_statement_selections.map((sel) => sel.team_id),
+    );
+    const fallbackSelections: ProblemStatementSelection[] = teams
+      .filter((t) => t.problem_statement_id && !recordedSelectionTeamIds.has(t.id))
+      .map((t) => ({
+        id: `pss-fallback-${t.id}`,
+        team_id: t.id,
+        problem_statement_id: t.problem_statement_id!,
+        selected_at: t.created_at,
+      }));
+    const problemSelections: ProblemStatementSelection[] = [
+      ...db.problem_statement_selections,
+      ...fallbackSelections,
+    ];
 
     const totalAssignedToProblems = problemDistribution.reduce((acc, p) => acc + p.teams, 0);
     const avgTeamsPerProblem =
@@ -92,6 +233,9 @@ export const dashboardService = {
       registrationsSeries,
       attendanceSeries,
       problemDistribution,
+      problemProgress,
+      problemStatementsMeta,
+      problemSelections,
       submissionSeries,
       activities: db.activities,
     };
@@ -106,6 +250,12 @@ export const dashboardService = {
         .channel('pixelhacks_dashboard_feed')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'participants' }, listener)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'teams' }, listener)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'problem_statements' }, listener)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'problem_statement_selections' },
+          listener,
+        )
         .on('postgres_changes', { event: '*', schema: 'public', table: 'submissions' }, listener)
         .subscribe();
 

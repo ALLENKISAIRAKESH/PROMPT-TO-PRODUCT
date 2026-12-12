@@ -106,7 +106,11 @@ export const timerService = {
   },
 
   setDurationHours(hours: number): HackathonTimerState {
-    const durationSeconds = Math.max(1800, Math.round(hours * 3600));
+    return this.setDurationSeconds(Math.max(10, Math.round(hours * 3600)));
+  },
+
+  setDurationSeconds(seconds: number): HackathonTimerState {
+    const durationSeconds = Math.max(10, Math.round(seconds));
     let result!: HackathonTimerState;
     updateMockDb((draft) => {
       draft.hackathon_timer = {
@@ -122,12 +126,70 @@ export const timerService = {
     return result;
   },
 
+  addManualCheckpoint(label: string, atMinutes: number): HackathonTimerState {
+    const cleanLabel = label.trim();
+    const safeMinutes = Math.max(0, Math.round(Number(atMinutes) || 0));
+    let result!: HackathonTimerState;
+    updateMockDb((draft) => {
+      const existing = draft.hackathon_timer.manual_checkpoints ?? [];
+      draft.hackathon_timer = {
+        ...draft.hackathon_timer,
+        manual_checkpoints: [
+          ...existing,
+          {
+            id: `mcp-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            label: cleanLabel || `Checkpoint @ ${safeMinutes}m`,
+            at_minutes: safeMinutes,
+            reached: false,
+          },
+        ].sort((a, b) => a.at_minutes - b.at_minutes),
+        updated_at: new Date().toISOString(),
+      };
+      result = draft.hackathon_timer;
+    });
+    void syncTimerToSupabase(result);
+    return result;
+  },
+
+  toggleManualCheckpoint(id: string): HackathonTimerState {
+    let result!: HackathonTimerState;
+    updateMockDb((draft) => {
+      const existing = draft.hackathon_timer.manual_checkpoints ?? [];
+      draft.hackathon_timer = {
+        ...draft.hackathon_timer,
+        manual_checkpoints: existing.map((cp) =>
+          cp.id === id ? { ...cp, reached: !cp.reached } : cp,
+        ),
+        updated_at: new Date().toISOString(),
+      };
+      result = draft.hackathon_timer;
+    });
+    void syncTimerToSupabase(result);
+    return result;
+  },
+
+  removeManualCheckpoint(id: string): HackathonTimerState {
+    let result!: HackathonTimerState;
+    updateMockDb((draft) => {
+      const existing = draft.hackathon_timer.manual_checkpoints ?? [];
+      draft.hackathon_timer = {
+        ...draft.hackathon_timer,
+        manual_checkpoints: existing.filter((cp) => cp.id !== id),
+        updated_at: new Date().toISOString(),
+      };
+      result = draft.hackathon_timer;
+    });
+    void syncTimerToSupabase(result);
+    return result;
+  },
+
   setCheckpointInterval(minutes: CheckpointInterval): HackathonTimerState {
+    const safeMinutes = Math.max(1, Math.min(720, Math.round(Number(minutes) || 30)));
     let result!: HackathonTimerState;
     updateMockDb((draft) => {
       draft.hackathon_timer = {
         ...draft.hackathon_timer,
-        checkpoint_interval_minutes: minutes,
+        checkpoint_interval_minutes: safeMinutes,
         updated_at: new Date().toISOString(),
       };
       result = draft.hackathon_timer;

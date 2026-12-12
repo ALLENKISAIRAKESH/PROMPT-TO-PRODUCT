@@ -44,6 +44,13 @@ create table if not exists public.teams (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.problem_statement_selections (
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null unique references public.teams(id) on delete cascade,
+  problem_statement_id uuid not null references public.problem_statements(id) on delete cascade,
+  selected_at timestamptz not null default now()
+);
+
 create table if not exists public.team_members (
   id uuid primary key default gen_random_uuid(),
   team_id uuid not null references public.teams(id) on delete cascade,
@@ -66,7 +73,7 @@ create table if not exists public.hackathon_timer (
   start_time timestamptz,
   duration_seconds integer not null default 21600,
   remaining_seconds_at_pause integer,
-  checkpoint_interval_minutes integer not null default 30 check (checkpoint_interval_minutes in (15, 30)),
+  checkpoint_interval_minutes integer not null default 30 check (checkpoint_interval_minutes > 0),
   announcement text not null default '',
   announcement_updated_at timestamptz,
   updated_at timestamptz not null default now()

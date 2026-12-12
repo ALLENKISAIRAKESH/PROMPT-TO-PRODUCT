@@ -180,7 +180,7 @@ function TeamDetailContent({
                       </Badge>
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {member.roll_no} • {member.college} • {member.email}
+                      {member.roll_no} • {member.branch || '—'} • {member.email}
                     </p>
                   </div>
                 </div>
@@ -302,7 +302,7 @@ export function TeamsPage() {
       return (
         p.name.toLowerCase().includes(q) ||
         p.email.toLowerCase().includes(q) ||
-        p.college.toLowerCase().includes(q) ||
+        (p.branch ?? '').toLowerCase().includes(q) ||
         p.roll_no.toLowerCase().includes(q) ||
         (p.team_name ?? '').toLowerCase().includes(q)
       );
@@ -457,7 +457,7 @@ export function TeamsPage() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder={
                 tab === 'participants'
-                  ? 'Search by name, email, college, roll no, or team...'
+                  ? 'Search by name, email, branch, roll no, or team...'
                   : 'Search by team name, code, leader, or problem...'
               }
               className="pl-9"
@@ -525,7 +525,8 @@ export function TeamsPage() {
                   <thead className="border-y border-slate-200 bg-slate-50/70 text-xs uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
                     <tr>
                       <th className="px-4 py-3">Participant</th>
-                      <th className="px-4 py-3">College & Roll No</th>
+                      <th className="px-4 py-3">Branch</th>
+                      <th className="px-4 py-3">Roll No</th>
                       <th className="px-4 py-3">Phone</th>
                       <th className="px-4 py-3">Team</th>
                       <th className="px-4 py-3">Attendance</th>
@@ -539,9 +540,11 @@ export function TeamsPage() {
                           <div className="font-medium text-slate-900 dark:text-white">{p.name}</div>
                           <div className="text-xs text-slate-500 dark:text-slate-400">{p.email}</div>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="text-slate-800 dark:text-slate-200">{p.college}</div>
-                          <div className="font-mono text-xs text-slate-500">{p.roll_no}</div>
+                        <td className="px-4 py-3 whitespace-nowrap text-slate-800 dark:text-slate-200">
+                          {p.branch || '—'}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap font-mono text-xs text-slate-600 dark:text-slate-300">
+                          {p.roll_no}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
                           {p.phone}
@@ -749,7 +752,7 @@ export function TeamsPage() {
               PixelHacks 2026 • Official Pass
             </span>
             <h4 className="mt-2 font-display text-lg font-bold">{qrPreviewParticipant.name}</h4>
-            <p className="text-xs text-slate-300">{qrPreviewParticipant.college}</p>
+            <p className="text-xs text-slate-300">{qrPreviewParticipant.branch || '—'}</p>
             <p className="mt-0.5 font-mono text-xs text-indigo-300">
               {qrPreviewParticipant.roll_no}
             </p>

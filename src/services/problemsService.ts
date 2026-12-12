@@ -50,6 +50,9 @@ export const problemsService = {
   remove(id: string): void {
     updateMockDb((draft) => {
       draft.problem_statements = draft.problem_statements.filter((ps) => ps.id !== id);
+      draft.problem_statement_selections = draft.problem_statement_selections.filter(
+        (sel) => sel.problem_statement_id !== id,
+      );
       draft.teams.forEach((team) => {
         if (team.problem_statement_id === id) {
           team.problem_statement_id = null;

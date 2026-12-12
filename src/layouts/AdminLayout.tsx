@@ -1,7 +1,6 @@
 import {
   Award,
   ChevronRight,
-  ClipboardCheck,
   Clock,
   FileCode2,
   FolderGit2,
@@ -30,7 +29,6 @@ const NAV_ITEMS = [
   { label: 'Problem Statements', path: '/admin/problems', icon: Lightbulb },
   { label: 'Hackathon Timer', path: '/admin/timer', icon: Clock },
   { label: 'Submissions', path: '/admin/submissions', icon: FolderGit2 },
-  { label: 'Project Evaluation', path: '/admin/evaluation', icon: ClipboardCheck },
   { label: 'Winners', path: '/admin/winners', icon: Award },
   { label: 'Email Templates', path: '/admin/emails', icon: Mail },
   { label: 'Settings', path: '/admin/settings', icon: Settings },
@@ -43,7 +41,6 @@ const ROUTE_TITLES: Record<string, string> = {
   '/admin/problems': 'Problem Statements',
   '/admin/timer': 'Hackathon Timer',
   '/admin/submissions': 'Submissions',
-  '/admin/evaluation': 'Project Evaluation',
   '/admin/winners': 'Winners',
   '/admin/emails': 'Email Templates',
   '/admin/settings': 'Settings',

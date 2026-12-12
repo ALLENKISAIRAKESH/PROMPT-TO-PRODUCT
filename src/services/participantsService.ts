@@ -83,7 +83,23 @@ export const participantsService = {
     updateMockDb((draft) => {
       const idx = draft.teams.findIndex((t) => t.id === teamId);
       if (idx === -1) return;
+      const prevProblemId = draft.teams[idx].problem_statement_id;
       draft.teams[idx] = { ...draft.teams[idx], ...patch };
+
+      if (patch.problem_statement_id !== undefined && patch.problem_statement_id !== prevProblemId) {
+        draft.problem_statement_selections = draft.problem_statement_selections.filter(
+          (sel) => sel.team_id !== teamId,
+        );
+        if (patch.problem_statement_id) {
+          draft.problem_statement_selections.push({
+            id: `pss-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            team_id: teamId,
+            problem_statement_id: patch.problem_statement_id,
+            selected_at: new Date().toISOString(),
+          });
+        }
+      }
+
       pushActivity(draft, {
         type: 'team_created',
         title: 'Team updated',
@@ -113,7 +129,7 @@ export const participantsService = {
     const rows = participants.map((p) => ({
       Name: p.name,
       Email: p.email,
-      College: p.college,
+      Branch: p.branch || '—',
       'Roll No': p.roll_no,
       Phone: p.phone,
       Team: p.team_name ?? 'Unassigned',

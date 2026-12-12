@@ -23,7 +23,6 @@ import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AttendanceScanPage } from './pages/admin/AttendanceScanPage';
 import { DashboardPage } from './pages/admin/DashboardPage';
 import { EmailsPage } from './pages/admin/EmailsPage';
-import { EvaluationPage } from './pages/admin/EvaluationPage';
 import { ProblemsPage } from './pages/admin/ProblemsPage';
 import { SettingsPage } from './pages/admin/SettingsPage';
 import { SubmissionsPage } from './pages/admin/SubmissionsPage';
@@ -652,7 +651,6 @@ export function App() {
                     <Route path="problems" element={<ProblemsPage />} />
                     <Route path="timer" element={<TimerPage />} />
                     <Route path="submissions" element={<SubmissionsPage />} />
-                    <Route path="evaluation" element={<EvaluationPage />} />
                     <Route path="winners" element={<WinnersPage />} />
                     <Route path="emails" element={<EmailsPage />} />
                     <Route path="settings" element={<SettingsPage />} />

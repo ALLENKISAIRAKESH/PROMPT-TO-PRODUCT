@@ -1,4 +1,5 @@
 import type { AttendanceRecord, ParticipantView } from '../types/admin';
+import { exportRowsToExcel } from './excelExport';
 import { getMockDb, pushActivity, subscribeMockDb, updateMockDb } from './mockStore';
 import { buildParticipantViews } from './participantsService';
 
@@ -101,6 +102,26 @@ export const attendanceService = {
       total: db.participants.length,
       attendanceOptional: db.settings.attendance_optional,
     };
+  },
+
+  exportAttendanceExcel(participants: ParticipantView[], checkIns: CheckedInEntry[]): void {
+    const checkInMap = new Map(checkIns.map((c) => [c.participant.id, c.record]));
+    const rows = participants.map((p) => {
+      const record = checkInMap.get(p.id);
+      return {
+        Name: p.name,
+        Email: p.email,
+        Branch: p.branch || '—',
+        'Roll No': p.roll_no,
+        Team: p.team_name ?? 'Unassigned',
+        'Team Code': p.team_code ?? '—',
+        Status: p.attendance_status.toUpperCase(),
+        Method: record ? record.method.toUpperCase() : '—',
+        'Checked In At': p.checked_in_at ? new Date(p.checked_in_at).toLocaleString() : '—',
+        'Marked By': record?.marked_by ?? '—',
+      };
+    });
+    exportRowsToExcel(rows, 'Attendance', 'pixelhacks-attendance.xlsx');
   },
 
   subscribe(listener: () => void): () => void {

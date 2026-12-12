@@ -4,6 +4,7 @@ import {
   Camera,
   CameraOff,
   CheckCircle2,
+  Download,
   Info,
   QrCode,
   Search,
@@ -175,6 +176,28 @@ export function AttendanceScanPage() {
           </Link>
         </div>
       )}
+
+      {/* Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="success">{summary.present} Present</Badge>
+          <Badge variant="warning">{Math.max(0, summary.total - summary.present)} Remaining</Badge>
+        </div>
+        <Button
+          variant="outline"
+          onClick={() => {
+            attendanceService.exportAttendanceExcel(participants, checkIns);
+            toast({
+              title: 'Attendance exported',
+              description: `Exported ${participants.length} participant attendance records.`,
+              type: 'success',
+            });
+          }}
+        >
+          <Download className="h-4 w-4" />
+          Export to Excel
+        </Button>
+      </div>
 
       {/* Counter Banner */}
       <div className="grid gap-4 sm:grid-cols-3">

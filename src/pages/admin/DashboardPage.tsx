@@ -1,29 +1,12 @@
 import {
-  Activity,
-  CheckCircle2,
-  Clock,
   FolderGit2,
   Lightbulb,
-  QrCode,
   UserCheck,
   UserPlus,
   Users,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Badge,
   Card,
@@ -31,23 +14,33 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  EmptyState,
+  Progress,
   Skeleton,
 } from '../../components/ui/primitives';
-import { useHackathonTimer } from '../../contexts/TimerContext';
-import { formatDateTime, formatDurationHMS } from '../../lib/utils';
-import { dashboardService, type DashboardMetrics } from '../../services/dashboardService';
-import type { ActivityFeedItem } from '../../types/admin';
+import {
+  dashboardService,
+  type DashboardMetrics,
+  type ProblemStatementProgressItem,
+} from '../../services/dashboardService';
 
-const ACTIVITY_ICON: Record<ActivityFeedItem['type'], typeof UserPlus> = {
-  registration: UserPlus,
-  team_created: Users,
-  submission: FolderGit2,
-  attendance: QrCode,
-  evaluation: CheckCircle2,
-};
+interface DomainProgressGroup {
+  domain: string;
+  teams: number;
+  maxTeams: number;
+  percent: number;
+  isFull: boolean;
+  problems: ProblemStatementProgressItem[];
+}
+
+function getProgressBarColor(percent: number, isFull: boolean): string {
+  if (isFull) return 'bg-rose-500 dark:bg-rose-500';
+  if (percent >= 80) return 'bg-amber-500 dark:bg-amber-500';
+  return 'bg-indigo-500 dark:bg-indigo-500';
+}
 
 export function DashboardPage() {
-  const { timerState, remainingSeconds } = useHackathonTimer();
+  const navigate = useNavigate();
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
 
   useEffect(() => {
@@ -58,17 +51,48 @@ export function DashboardPage() {
     return unsub;
   }, []);
 
+  const domainGroups = useMemo<DomainProgressGroup[]>(() => {
+    if (!metrics) return [];
+    const grouped = new Map<string, ProblemStatementProgressItem[]>();
+    for (const ps of metrics.problemProgress) {
+      const key = ps.domain?.trim() || 'General';
+      const list = grouped.get(key) ?? [];
+      list.push(ps);
+      grouped.set(key, list);
+    }
+
+    return Array.from(grouped.entries())
+      .map(([domain, problems]) => {
+        const teams = problems.reduce((sum, p) => sum + p.teams, 0);
+        const maxTeams = problems.reduce((sum, p) => sum + p.maxTeams, 0);
+        const percent = maxTeams > 0 ? Math.min(100, Math.round((teams / maxTeams) * 100)) : 0;
+        return {
+          domain,
+          teams,
+          maxTeams,
+          percent,
+          isFull: maxTeams > 0 && teams >= maxTeams,
+          problems,
+        };
+      })
+      .sort((a, b) => {
+        if (b.teams !== a.teams) return b.teams - a.teams;
+        if (b.percent !== a.percent) return b.percent - a.percent;
+        return a.domain.localeCompare(b.domain);
+      });
+  }, [metrics]);
+
   if (!metrics) {
     return (
       <div className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, idx) => (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, idx) => (
             <Skeleton key={idx} className="h-28 w-full" />
           ))}
         </div>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Skeleton className="h-72 w-full" />
-          <Skeleton className="h-72 w-full" />
+        <div className="grid gap-6 md:grid-cols-2">
+          <Skeleton className="h-64 w-full" />
+          <Skeleton className="h-64 w-full" />
         </div>
       </div>
     );
@@ -91,17 +115,10 @@ export function DashboardPage() {
     },
     {
       label: 'Participants Present',
-      value: `${metrics.presentCount} (${metrics.attendancePercent}%)`,
+      value: metrics.presentCount,
       sub: `Out of ${metrics.totalRegistrations} registered`,
       icon: UserCheck,
       accent: 'text-emerald-600 bg-emerald-50 dark:text-emerald-400 dark:bg-emerald-500/15',
-    },
-    {
-      label: 'Avg Teams / Problem',
-      value: metrics.avgTeamsPerProblem,
-      sub: `Across ${metrics.problemDistribution.length} problem statements`,
-      icon: Lightbulb,
-      accent: 'text-amber-600 bg-amber-50 dark:text-amber-400 dark:bg-amber-500/15',
     },
     {
       label: 'Submissions Received',
@@ -110,19 +127,12 @@ export function DashboardPage() {
       icon: FolderGit2,
       accent: 'text-violet-600 bg-violet-50 dark:text-violet-400 dark:bg-violet-500/15',
     },
-    {
-      label: 'Time Remaining',
-      value: formatDurationHMS(remainingSeconds),
-      sub: `Timer status: ${timerState.status.toUpperCase()}`,
-      icon: Clock,
-      accent: 'text-rose-600 bg-rose-50 dark:text-rose-400 dark:bg-rose-500/15',
-    },
   ];
 
   return (
     <div className="space-y-6">
-      {/* Stat cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {/* Row 1: Four stat cards */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {statCards.map((stat) => {
           const Icon = stat.icon;
           return (
@@ -146,173 +156,13 @@ export function DashboardPage() {
         })}
       </div>
 
-      {/* Charts grid */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Line chart: registrations over time */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Registrations Over Time</CardTitle>
-            <CardDescription>Cumulative participant signups leading into the hackathon</CardDescription>
-          </CardHeader>
-          <CardContent className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={metrics.registrationsSeries}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgb(148 163 184 / 0.2)" />
-                <XAxis dataKey="time" tick={{ fontSize: 12 }} stroke="#94a3b8" />
-                <YAxis tick={{ fontSize: 12 }} stroke="#94a3b8" />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: 12,
-                    borderColor: 'rgb(51 65 85)',
-                    backgroundColor: '#0f172a',
-                    color: '#f8fafc',
-                    fontSize: 12,
-                  }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="cumulative"
-                  name="Total Registered"
-                  stroke="#6366f1"
-                  strokeWidth={2.5}
-                  dot={{ r: 4, fill: '#6366f1' }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="registrations"
-                  name="New in Window"
-                  stroke="#06b6d4"
-                  strokeWidth={2}
-                  dot={{ r: 3, fill: '#06b6d4' }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        {/* Donut chart: Attendance present vs absent */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Attendance Breakdown</CardTitle>
-            <CardDescription>Live check-in ratio across all registered participants</CardDescription>
-          </CardHeader>
-          <CardContent className="flex h-72 flex-col items-center justify-center sm:flex-row">
-            <div className="h-56 w-full sm:w-2/3">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={metrics.attendanceSeries}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius={58}
-                    outerRadius={86}
-                    paddingAngle={4}
-                  >
-                    {metrics.attendanceSeries.map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: 12,
-                      borderColor: 'rgb(51 65 85)',
-                      backgroundColor: '#0f172a',
-                      color: '#f8fafc',
-                      fontSize: 12,
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="flex flex-row gap-4 sm:flex-col">
-              {metrics.attendanceSeries.map((item) => (
-                <div key={item.name} className="flex items-center gap-2.5">
-                  <span
-                    className="h-3 w-3 rounded-full"
-                    style={{ backgroundColor: item.color }}
-                  />
-                  <div>
-                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      {item.name}
-                    </p>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">{item.value}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Bar chart: Team distribution per problem statement */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Team Distribution per Problem Statement</CardTitle>
-            <CardDescription>Assigned teams compared against max slot limits</CardDescription>
-          </CardHeader>
-          <CardContent className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={metrics.problemDistribution}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgb(148 163 184 / 0.2)" />
-                <XAxis dataKey="code" tick={{ fontSize: 12 }} stroke="#94a3b8" />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12 }} stroke="#94a3b8" />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: 12,
-                    borderColor: 'rgb(51 65 85)',
-                    backgroundColor: '#0f172a',
-                    color: '#f8fafc',
-                    fontSize: 12,
-                  }}
-                />
-                <Bar dataKey="teams" name="Selected Teams" fill="#6366f1" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="maxTeams" name="Max Limit" fill="#cbd5e1" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        {/* Bar chart: Submission status */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Submission Status</CardTitle>
-            <CardDescription>Teams with completed project links vs pending</CardDescription>
-          </CardHeader>
-          <CardContent className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={metrics.submissionSeries} layout="vertical" margin={{ left: 16 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgb(148 163 184 / 0.2)" />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12 }} stroke="#94a3b8" />
-                <YAxis type="category" dataKey="name" tick={{ fontSize: 12 }} stroke="#94a3b8" width={80} />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: 12,
-                    borderColor: 'rgb(51 65 85)',
-                    backgroundColor: '#0f172a',
-                    color: '#f8fafc',
-                    fontSize: 12,
-                  }}
-                />
-                <Bar dataKey="count" name="Teams" radius={[0, 8, 8, 0]} barSize={32}>
-                  {metrics.submissionSeries.map((entry) => (
-                    <Cell key={entry.name} fill={entry.fill} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Realtime recent activity feed */}
+      {/* Row 2: Domain & Individual Problem Statement Progress */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row items-start justify-between gap-2">
           <div>
-            <CardTitle className="flex items-center gap-2">
-              <Activity className="h-4 w-4 text-indigo-500" />
-              Recent Activity Feed
-            </CardTitle>
+            <CardTitle>Domain & Problem Statement Progress</CardTitle>
             <CardDescription>
-              Live stream of registrations, team creation, check-ins, and submissions
+              Capacity filled per domain with individual problem statement breakdown
             </CardDescription>
           </div>
           <Badge variant="success">
@@ -321,31 +171,95 @@ export function DashboardPage() {
           </Badge>
         </CardHeader>
         <CardContent>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {metrics.activities.slice(0, 8).map((item) => {
-              const Icon = ACTIVITY_ICON[item.type];
-              return (
-                <div key={item.id} className="flex items-start justify-between gap-4 py-3 first:pt-1 last:pb-1">
-                  <div className="flex items-start gap-3">
-                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                      <Icon className="h-4 w-4" />
+          {domainGroups.length === 0 ? (
+            <EmptyState
+              icon={<Lightbulb className="h-5 w-5" />}
+              title="No problem statements yet"
+              description="Create problem statements to track domain and statement capacity."
+            />
+          ) : (
+            <div className="grid gap-5 md:grid-cols-2">
+              {domainGroups.map((group) => (
+                <div
+                  key={group.domain}
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-slate-50/40 p-4 dark:border-slate-800 dark:bg-slate-950/40"
+                >
+                  {/* Domain Progress Header */}
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
+                            {group.domain}
+                          </h3>
+                          {group.isFull && <Badge variant="danger">Full</Badge>}
+                        </div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {group.problems.length}{' '}
+                          {group.problems.length === 1 ? 'problem statement' : 'problem statements'}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <span className="text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+                          {group.teams} / {group.maxTeams}
+                        </span>
+                        <span className="ml-1.5 text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400">
+                          ({group.percent}%)
+                        </span>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-sm font-medium text-slate-900 dark:text-white">
-                        {item.title}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {item.description}
-                      </p>
-                    </div>
+
+                    <Progress
+                      value={group.teams}
+                      max={Math.max(1, group.maxTeams)}
+                      className="mt-3 h-2.5"
+                      barClassName={getProgressBarColor(group.percent, group.isFull)}
+                    />
                   </div>
-                  <span className="shrink-0 text-xs text-slate-400 dark:text-slate-500">
-                    {formatDateTime(item.timestamp)}
-                  </span>
+
+                  {/* Individual Problem Statements inside this Domain */}
+                  <div className="mt-4 space-y-2.5 border-t border-slate-200/80 pt-3.5 dark:border-slate-800">
+                    {group.problems.map((ps) => (
+                      <button
+                        key={ps.id}
+                        type="button"
+                        onClick={() => navigate('/admin/problems')}
+                        className="w-full rounded-xl border border-slate-200/80 bg-white p-2.5 text-left transition hover:border-indigo-400 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-indigo-500/60 dark:hover:bg-slate-800/50 cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                                {ps.code}
+                              </span>
+                              {ps.isFull && <Badge variant="danger">Full</Badge>}
+                            </div>
+                            <p className="mt-0.5 truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+                              {ps.title}
+                            </p>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <span className="text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-200">
+                              {ps.teams} / {ps.maxTeams}
+                            </span>
+                            <span className="ml-1 text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                              ({ps.percent}%)
+                            </span>
+                          </div>
+                        </div>
+                        <Progress
+                          value={ps.teams}
+                          max={Math.max(1, ps.maxTeams)}
+                          className="mt-2 h-1.5"
+                          barClassName={getProgressBarColor(ps.percent, ps.isFull)}
+                        />
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

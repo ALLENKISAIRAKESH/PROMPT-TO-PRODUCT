@@ -7,6 +7,21 @@ export const evaluationService = {
     return getMockDb().judges;
   },
 
+  addJudge(input: { name: string; email?: string; expertise?: string }): Judge {
+    const colors = ['#6366f1', '#06b6d4', '#10b981', '#f59e0b', '#ec4899'];
+    const created: Judge = {
+      id: `judge-${Date.now()}`,
+      name: input.name.trim(),
+      email: (input.email ?? '').trim() || `${input.name.trim().toLowerCase().replace(/\s+/g, '.')}@judge.local`,
+      expertise: (input.expertise ?? '').trim() || 'General',
+      avatar_color: colors[getMockDb().judges.length % colors.length],
+    };
+    updateMockDb((draft) => {
+      draft.judges.push(created);
+    });
+    return created;
+  },
+
   getCriteria(): EvaluationCriterion[] {
     return getMockDb().settings.evaluation_criteria;
   },
@@ -81,8 +96,8 @@ export const evaluationService = {
         criterion_averages[c.id] =
           judge_count > 0
             ? Number(
-                (evs.reduce((acc, e) => acc + (e.scores[c.id] ?? 0), 0) / judge_count).toFixed(1),
-              )
+              (evs.reduce((acc, e) => acc + (e.scores[c.id] ?? 0), 0) / judge_count).toFixed(1),
+            )
             : 0;
       }
 
