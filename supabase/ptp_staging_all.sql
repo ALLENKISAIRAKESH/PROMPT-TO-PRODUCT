@@ -1,10 +1,7 @@
-﻿-- Combined Staging Bootstrap SQL (Base Schema + PTP QR Attendance, Certificates & Verification)
--- Run once in your personal Staging Supabase -> SQL Editor
+-- Combined Staging Bootstrap SQL
 
 
--- ============================================================
 -- SOURCE: supabase/schema.sql
--- ============================================================
 -- HackSphere / PixelHacks Supabase Schema
 -- Run this in Supabase Dashboard -> SQL Editor -> New Query
 
@@ -461,9 +458,7 @@ end;
 $$;
 
 
--- ============================================================
 -- SOURCE: supabase/step7a_teams.sql
--- ============================================================
 -- Step 7A: Save & Lock Team Atomically + Relational Child Table (team_members) & JSONB Snapshot
 -- Run this in Supabase Dashboard -> SQL Editor -> New Query
 
@@ -708,9 +703,7 @@ end;
 $$;
 
 
--- ============================================================
 -- SOURCE: supabase/migrations/20261213010000_ptp_attendance.sql
--- ============================================================
 -- Phase 1 & 2: Additive QR Attendance Schema, RLS, and Atomic RPCs
 -- Event: Prompt to Product (PTP-2026)
 -- Non-destructive: preserves all existing tables and data.
@@ -1381,10 +1374,8 @@ where not exists (
 );
 
 
--- ============================================================
 -- SOURCE: supabase/migrations/20261213020000_ptp_certificates_verification.sql
--- ============================================================
--- Phase 4â€“7: Additive Certificate Automation, Durable Job Queue & Public Verification Schema
+-- Phase 4–7: Additive Certificate Automation, Durable Job Queue & Public Verification Schema
 -- Event: Prompt to Product (PTP-2026)
 -- Non-destructive: preserves all existing tables and attendance tables.
 
@@ -1553,7 +1544,7 @@ values (
     'pageTitle', 'Prompt to Product Verification',
     'heading', 'Certificate Verification',
     'subtitle', 'Verify any Prompt to Product certificate issued by MLRITM using its unique Certificate ID or scanned QR link. No sign-in is required.',
-    'issuerName', 'Prompt to Product Â· MLRITM',
+    'issuerName', 'Prompt to Product · MLRITM',
     'accentColor', '#10b981',
     'validBadgeLabel', 'VERIFIED',
     'validMessage', 'This certificate is authentic and was issued for Prompt to Product 2026.',
@@ -1872,7 +1863,7 @@ begin
             'eventName', 'Prompt to Product',
             'teamName', v_team.name,
             'teamCode', v_team.code,
-            'teamDisplay', case when v_team.name is not null then v_team.code || ' â€” ' || v_team.name else 'Individual' end,
+            'teamDisplay', case when v_team.name is not null then v_team.code || ' — ' || v_team.name else 'Individual' end,
             'issueDate', to_char(now() at time zone 'Asia/Kolkata', 'Mon DD, YYYY')
           )
         );
@@ -2376,9 +2367,7 @@ revoke all on function public.ptp_publish_verification_settings(text, integer, j
 grant execute on function public.ptp_publish_verification_settings(text, integer, jsonb) to authenticated;
 
 
--- ============================================================
 -- SOURCE: supabase/migrations/20261213030000_ptp_reconciliation.sql
--- ============================================================
 -- Phase 5/6 Completion: Periodic Eligibility Reconciliation & Revocation Review Flagging
 -- Additive migration: safe to run after 20261213020000_ptp_certificates_verification.sql
 
@@ -2533,7 +2522,7 @@ begin
               'eventName', 'Prompt to Product',
               'teamName', v_team.name,
               'teamCode', v_team.code,
-              'teamDisplay', case when v_team.name is not null then v_team.code || ' â€” ' || v_team.name else 'Individual' end,
+              'teamDisplay', case when v_team.name is not null then v_team.code || ' — ' || v_team.name else 'Individual' end,
               'issueDate', to_char(now() at time zone 'Asia/Kolkata', 'Mon DD, YYYY')
             )
           )
@@ -2553,9 +2542,7 @@ revoke all on function public.ptp_reconcile_certificate_jobs(text) from public;
 grant execute on function public.ptp_reconcile_certificate_jobs(text) to service_role, authenticated;
 
 
--- ============================================================
 -- SOURCE: supabase/migrations/20261213040000_ptp_team_entry_checkin.sql
--- ============================================================
 -- Team Entry QR Check-in (Primary Check-in marks team entered)
 -- Additive migration: safe to run after 20261213010000_ptp_attendance.sql
 
@@ -2720,4 +2707,34 @@ grant execute on function public.ptp_resolve_team_qr(uuid, text, text) to authen
 revoke all on function public.ptp_mark_team_entry_by_qr(uuid, text, text) from public;
 grant execute on function public.ptp_mark_team_entry_by_qr(uuid, text, text) to authenticated;
 
+
+-- SOURCE: supabase/migrations/20261213050000_ptp_table_grants.sql
+-- Explicit table & schema grants for Supabase roles (RLS remains enforced on all tables)
+grant usage on schema public to anon, authenticated, service_role;
+
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+
+grant select on
+  public.ptp_attendance_sessions,
+  public.ptp_attendance_records,
+  public.ptp_audit_logs,
+  public.ptp_certificate_templates,
+  public.ptp_certificate_rules,
+  public.ptp_certificate_entitlements,
+  public.ptp_certificate_jobs,
+  public.ptp_certificates,
+  public.ptp_verification_settings
+to authenticated;
+
+grant select on public.ptp_verification_settings to anon;
+
+-- Fix UTF-8 middle-dot if SQL was pasted with legacy encoding
+update public.ptp_verification_settings
+set published_config = jsonb_set(
+  published_config,
+  '{issuerName}',
+  to_jsonb('Prompt to Product · MLRITM'::text)
+)
+where event_id = 'PTP-2026';
 
