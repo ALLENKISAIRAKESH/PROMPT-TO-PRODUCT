@@ -166,8 +166,8 @@ values (
   jsonb_build_object(
     'pageTitle', 'Prompt to Product Verification',
     'heading', 'Certificate Verification',
-    'subtitle', 'Verify any Prompt to Product certificate issued by MLRITM using its unique Certificate ID or scanned QR link. No sign-in is required.',
-    'issuerName', 'Prompt to Product · MLRITM',
+    'subtitle', 'Verify any Prompt to Product certificate using its unique Certificate ID or scanned QR link. No sign-in is required.',
+    'issuerName', 'Prompt to Product',
     'accentColor', '#10b981',
     'validBadgeLabel', 'VERIFIED',
     'validMessage', 'This certificate is authentic and was issued for Prompt to Product 2026.',

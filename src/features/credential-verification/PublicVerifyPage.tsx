@@ -47,13 +47,13 @@ export function PublicVerifyPage() {
   };
 
   const branding = result?.branding;
-  const issuerName = branding?.issuerName || 'Prompt to Product Verification';
+  const issuerName = branding?.issuerName || 'Prompt to Product';
   const safeLogoUrl =
     branding?.logoUrl && branding.logoUrl.startsWith('https://') ? branding.logoUrl : null;
   const heading = branding?.heading || 'Certificate Verification';
   const subtitle =
     branding?.subtitle ||
-    'Verify any Prompt to Product certificate issued by MLRITM using its unique Certificate ID or scanned QR link. No sign-in is required.';
+    'Verify any Prompt to Product certificate using its unique Certificate ID or scanned QR link. No sign-in is required.';
   const validBadgeLabel = branding?.validBadgeLabel || 'VERIFIED';
   const validMessage =
     branding?.validMessage ||

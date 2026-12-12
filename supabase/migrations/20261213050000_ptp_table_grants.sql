@@ -23,6 +23,6 @@ update public.ptp_verification_settings
 set published_config = jsonb_set(
   published_config,
   '{issuerName}',
-  to_jsonb('Prompt to Product · MLRITM'::text)
+  to_jsonb('Prompt to Product'::text)
 )
 where event_id = 'PTP-2026';
