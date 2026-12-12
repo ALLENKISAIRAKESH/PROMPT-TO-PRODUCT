@@ -179,7 +179,7 @@ values (
       jsonb_build_object('key', 'publicId', 'label', 'Certificate ID', 'visible', true, 'order', 1),
       jsonb_build_object('key', 'recipientName', 'label', 'Recipient Name', 'visible', true, 'order', 2),
       jsonb_build_object('key', 'category', 'label', 'Certificate Type', 'visible', true, 'order', 3),
-      jsonb_build_object('key', 'teamDisplay', 'label', 'Team Number & Name', 'visible', true, 'order', 4),
+      jsonb_build_object('key', 'teamDisplay', 'label', 'Team Name', 'visible', true, 'order', 4),
       jsonb_build_object('key', 'issueDate', 'label', 'Issue Date', 'visible', true, 'order', 5)
     )
   )
@@ -486,7 +486,7 @@ begin
             'eventName', 'Prompt to Product',
             'teamName', v_team.name,
             'teamCode', v_team.code,
-            'teamDisplay', case when v_team.name is not null then v_team.code || ' — ' || v_team.name else 'Individual' end,
+            'teamDisplay', coalesce(v_team.name, 'Individual'),
             'issueDate', to_char(now() at time zone 'Asia/Kolkata', 'Mon DD, YYYY')
           )
         );

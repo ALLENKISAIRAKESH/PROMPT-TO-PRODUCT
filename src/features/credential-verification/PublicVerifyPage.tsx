@@ -8,7 +8,7 @@ const DEFAULT_FIELDS: VerificationFieldSetting[] = [
   { key: 'publicId', label: 'Certificate ID', visible: true, order: 1 },
   { key: 'recipientName', label: 'Recipient Name', visible: true, order: 2 },
   { key: 'category', label: 'Certificate Type', visible: true, order: 3 },
-  { key: 'teamDisplay', label: 'Team Number & Name', visible: true, order: 4 },
+  { key: 'teamDisplay', label: 'Team Name', visible: true, order: 4 },
   { key: 'issueDate', label: 'Issue Date', visible: true, order: 5 },
 ];
 

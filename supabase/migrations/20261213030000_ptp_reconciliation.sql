@@ -152,7 +152,7 @@ begin
               'eventName', 'Prompt to Product',
               'teamName', v_team.name,
               'teamCode', v_team.code,
-              'teamDisplay', case when v_team.name is not null then v_team.code || ' — ' || v_team.name else 'Individual' end,
+              'teamDisplay', coalesce(v_team.name, 'Individual'),
               'issueDate', to_char(now() at time zone 'Asia/Kolkata', 'Mon DD, YYYY')
             )
           )
