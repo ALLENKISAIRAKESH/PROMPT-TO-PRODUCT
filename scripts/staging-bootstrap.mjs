@@ -72,15 +72,37 @@ async function run() {
   console.log('1. Verifying staging schema & private buckets...');
   const { data: sessions, error: sessErr } = await adminClient
     .from('ptp_attendance_sessions')
-    .select('id, name, state')
+    .select('id, name, state, opens_at, closes_at')
     .eq('event_id', 'PTP-2026');
   if (sessErr) {
     throw new Error(
       `Schema check failed (${sessErr.message}). Did you run supabase/ptp_staging_all.sql in SQL Editor?`,
     );
   }
-  const openSession = sessions.find((s) => s.state === 'open') || sessions[0];
-  assert.ok(openSession, 'Expected at least one seeded attendance session');
+  let openSession = sessions.find(
+    (s) =>
+      s.state === 'open' &&
+      new Date(s.opens_at).getTime() <= Date.now() &&
+      new Date(s.closes_at).getTime() >= Date.now(),
+  );
+  if (!openSession) {
+    const nowMs = Date.now();
+    const { data: createdSess, error: csErr } = await adminClient
+      .from('ptp_attendance_sessions')
+      .insert({
+        event_id: 'PTP-2026',
+        name: 'Staging Live Check-in',
+        opens_at: new Date(nowMs - 3600_000).toISOString(),
+        closes_at: new Date(nowMs + 4 * 3600_000).toISOString(),
+        state: 'open',
+      })
+      .select('id, name, state')
+      .single();
+    if (csErr || !createdSess) {
+      throw new Error(`Failed to create live staging session: ${csErr?.message}`);
+    }
+    openSession = createdSess;
+  }
   console.log(`   OK — found ${sessions.length} session(s), using "${openSession.name}" (${openSession.state})`);
 
   const { data: buckets, error: bErr } = await adminClient.storage.listBuckets();
