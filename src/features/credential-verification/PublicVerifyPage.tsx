@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, Search, Shield, ShieldAlert, ShieldCheck, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { certificatesApi } from '../certificates/certificatesApi';
 import type { VerificationFieldSetting, VerifyCredentialResponse } from '../certificates/types';
 
@@ -85,12 +85,6 @@ export function PublicVerifyPage() {
             )}
             <span>{issuerName}</span>
           </div>
-          <Link
-            to="/admin/login"
-            className="text-xs font-medium text-slate-600 hover:text-slate-900"
-          >
-            Coordinator Login
-          </Link>
         </div>
       </header>
 
