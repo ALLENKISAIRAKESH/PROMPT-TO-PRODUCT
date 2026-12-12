@@ -1,0 +1,258 @@
+import { CheckCircle2, Clock, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { QrCodeSvg } from '../../components/QrCodeSvg';
+import type { HackerApplication, TeamDetails } from '../../types/auth';
+import { attendanceApi } from './attendanceApi';
+import { formatCountdown } from './attendanceUtils';
+import type { ParticipantSessionStatus } from './types';
+
+interface ParticipantAttendancePassProps {
+  application: HackerApplication;
+  team: TeamDetails | null;
+}
+
+export function ParticipantAttendancePass({
+  application,
+  team,
+}: ParticipantAttendancePassProps) {
+  const configured = attendanceApi.isConfigured();
+
+  const [payload, setPayload] = useState<string | null>(null);
+  const [expiresAt, setExpiresAt] = useState<number | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState<number>(0);
+  const [minting, setMinting] = useState(false);
+  const [mintError, setMintError] = useState<string | null>(null);
+
+  const [sessions, setSessions] = useState<ParticipantSessionStatus[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState(false);
+
+  const mintInFlightRef = useRef(false);
+
+  const refreshPass = useCallback(async () => {
+    if (!configured || mintInFlightRef.current) return;
+    mintInFlightRef.current = true;
+    setMinting(true);
+    setMintError(null);
+
+    try {
+      const res = await attendanceApi.mintAttendanceToken();
+      if (!res.ok) {
+        setMintError(res.error);
+        return;
+      }
+      setPayload(res.payload);
+      const expMs = new Date(res.expiresAt).getTime();
+      setExpiresAt(expMs);
+      setSecondsLeft(Math.max(0, Math.ceil((expMs - Date.now()) / 1000)));
+    } finally {
+      setMinting(false);
+      mintInFlightRef.current = false;
+    }
+  }, [configured]);
+
+  const loadSessionStatus = useCallback(async () => {
+    if (!configured) return;
+    setLoadingSessions(true);
+    try {
+      const res = await attendanceApi.getMyAttendanceStatus();
+      if (res.ok) {
+        setSessions(res.sessions);
+      }
+    } finally {
+      setLoadingSessions(false);
+    }
+  }, [configured]);
+
+  useEffect(() => {
+    if (!configured) return;
+    void refreshPass();
+    void loadSessionStatus();
+  }, [configured, refreshPass, loadSessionStatus]);
+
+  // Countdown tick + auto-refresh when <= 15s remaining
+  useEffect(() => {
+    if (!expiresAt) return;
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (remaining <= 15 && !mintInFlightRef.current) {
+        void refreshPass();
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [expiresAt, refreshPass]);
+
+  if (!configured) {
+    return (
+      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200">
+        <div className="flex items-start gap-2.5">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+          <div>
+            <p className="font-semibold text-amber-100">Live Attendance Pass Unavailable</p>
+            <p className="mt-1 text-amber-200/80">
+              Supabase environment variables are not configured. Connect your staging Supabase
+              project to mint rotating server-signed attendance QR passes.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-12">
+      {/* Rotating QR Pass */}
+      <div className="flex flex-col items-center justify-between rounded-xl border border-[#222] bg-[#0b0b0b] p-5 text-center lg:col-span-5">
+        <div className="w-full">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Live Attendance Pass
+            </span>
+            <span
+              className={`font-mono text-xs font-semibold ${
+                secondsLeft <= 20 ? 'text-amber-400' : 'text-[#aaa]'
+              }`}
+            >
+              {expiresAt ? `Expires in ${formatCountdown(secondsLeft)}` : 'Loading...'}
+            </span>
+          </div>
+
+          <div className="mt-4 text-left">
+            <p className="truncate text-base font-bold text-white">{application.name}</p>
+            <p className="text-xs text-[#888]">
+              {application.rollNo || 'No Roll No'}
+              {team ? ` · ${team.teamName} (${team.teamCode})` : ''}
+            </p>
+          </div>
+        </div>
+
+        <div className="my-5 flex flex-col items-center justify-center">
+          {payload && !mintError ? (
+            <div className="rounded-xl border border-[#333] bg-white p-3 shadow-sm">
+              <QrCodeSvg value={payload} size={176} />
+            </div>
+          ) : (
+            <div className="flex h-[200px] w-[200px] items-center justify-center rounded-xl border border-[#2a2a2a] bg-[#141414] p-4 text-xs text-[#888]">
+              {minting ? 'Minting secure pass...' : mintError || 'Pass unavailable'}
+            </div>
+          )}
+        </div>
+
+        <div className="w-full space-y-2">
+          {mintError && (
+            <p className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs text-rose-300">
+              {mintError}
+            </p>
+          )}
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => void refreshPass()}
+              disabled={minting}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[#333] bg-[#141414] px-3 py-2 text-xs font-semibold text-white transition hover:border-[#555] hover:bg-[#1c1c1c] disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${minting ? 'animate-spin' : ''}`} />
+              Refresh QR
+            </button>
+            <button
+              type="button"
+              onClick={() => void loadSessionStatus()}
+              disabled={loadingSessions}
+              className="inline-flex items-center justify-center rounded-md border border-[#333] bg-black px-3 py-2 text-xs font-medium text-[#aaa] transition hover:border-[#555] hover:text-white cursor-pointer"
+            >
+              Sync Status
+            </button>
+          </div>
+          <p className="text-[11px] text-[#666]">
+            Token rotates automatically every 90s. Present this QR at the check-in desk.
+          </p>
+        </div>
+      </div>
+
+      {/* Live Session Status */}
+      <div className="rounded-xl border border-[#222] bg-[#0b0b0b] p-5 lg:col-span-7">
+        <div className="mb-4 flex items-center justify-between border-b border-[#222] pb-3">
+          <div>
+            <h4 className="text-sm font-bold text-white">Event Attendance Sessions</h4>
+            <p className="text-xs text-[#888]">
+              Verified server-side check-ins for Prompt to Product (PTP-2026)
+            </p>
+          </div>
+          <span className="rounded-md border border-[#333] bg-black px-2.5 py-1 text-xs font-semibold text-white">
+            {sessions.filter((s) => s.checkedIn).length} / {sessions.length} Verified
+          </span>
+        </div>
+
+        {sessions.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-[#2a2a2a] p-6 text-center text-xs text-[#888]">
+            {loadingSessions ? 'Loading attendance sessions...' : 'No attendance sessions configured yet.'}
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {sessions.map((session) => (
+              <div
+                key={session.sessionId}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#222] bg-[#121212] px-4 py-3"
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`flex h-9 w-9 items-center justify-center rounded-full border ${
+                      session.checkedIn
+                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                        : 'border-[#333] bg-black text-[#777]'
+                    }`}
+                  >
+                    {session.checkedIn ? (
+                      <CheckCircle2 className="h-4 w-4" />
+                    ) : (
+                      <Clock className="h-4 w-4" />
+                    )}
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-white">{session.name}</p>
+                    <p className="text-[11px] text-[#888]">
+                      {new Date(session.opensAt).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}{' '}
+                      –{' '}
+                      {new Date(session.closesAt).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}{' '}
+                      · Session {session.sessionState}
+                    </p>
+                  </div>
+                </div>
+
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
+                    session.checkedIn
+                      ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
+                      : session.sessionState === 'open'
+                        ? 'border-amber-500/30 bg-amber-500/15 text-amber-300'
+                        : 'border-[#333] bg-black text-[#888]'
+                  }`}
+                >
+                  {session.checkedIn
+                    ? `Present${
+                        session.markedAt
+                          ? ` · ${new Date(session.markedAt).toLocaleTimeString([], {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}`
+                          : ''
+                      }`
+                    : session.sessionState === 'open'
+                      ? 'Open · Pending'
+                      : session.sessionState}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -27,6 +27,8 @@ import { SubmissionsPage } from './pages/admin/SubmissionsPage';
 import { TeamsPage } from './pages/admin/TeamsPage';
 import { TimerPage } from './pages/admin/TimerPage';
 import { WinnersPage } from './pages/admin/WinnersPage';
+import { AdminCertificateStudio } from './features/certificates/AdminCertificateStudio';
+import { PublicVerifyPage } from './features/credential-verification/PublicVerifyPage';
 import {
   EVENT_INFO,
   MAX_TEAM_SIZE,
@@ -637,6 +639,7 @@ export function App() {
             <BrowserRouter>
               <Routes>
                 <Route path="/" element={<PublicApp />} />
+                <Route path="/verify" element={<PublicVerifyPage />} />
                 <Route path="/admin/login" element={<AdminLoginPage />} />
 
                 <Route path="/admin" element={<ProtectedAdminRoute />}>
@@ -646,6 +649,7 @@ export function App() {
                     <Route path="teams" element={<TeamsPage />} />
                     <Route path="teams/:teamId" element={<TeamsPage />} />
                     <Route path="attendance" element={<AttendanceScanPage />} />
+                    <Route path="certificates" element={<AdminCertificateStudio />} />
                     <Route path="problems" element={<ProblemsPage />} />
                     <Route path="timer" element={<TimerPage />} />
                     <Route path="submissions" element={<SubmissionsPage />} />

@@ -1,0 +1,806 @@
+import {
+  Award,
+  CheckCircle2,
+  Eye,
+  FileCheck,
+  RefreshCw,
+  RotateCcw,
+  Settings,
+  ShieldAlert,
+  Sliders,
+  Upload,
+} from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
+} from '../../components/ui/primitives';
+import { useToast } from '../../components/ui/toast';
+import { attendanceApi } from '../qr-attendance/attendanceApi';
+import type { AttendanceSession } from '../qr-attendance/types';
+import {
+  DEFAULT_TEMPLATE_FIELDS,
+  certificatesApi,
+  validateTemplateFile,
+} from './certificatesApi';
+import { renderCertificatePdf } from './pdfRenderer';
+import type {
+  CertificateJobRow,
+  CertificateTemplate,
+  IssuedCertificateRow,
+  TemplateField,
+  VerificationSettingsConfig,
+} from './types';
+
+type StudioTab = 'templates' | 'rules' | 'jobs' | 'credentials' | 'verification';
+
+export function AdminCertificateStudio() {
+  const { toast } = useToast();
+  const [tab, setTab] = useState<StudioTab>('templates');
+
+  const [templates, setTemplates] = useState<CertificateTemplate[]>([]);
+  const [sessions, setSessions] = useState<AttendanceSession[]>([]);
+  const [jobs, setJobs] = useState<CertificateJobRow[]>([]);
+  const [certificates, setCertificates] = useState<IssuedCertificateRow[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Template studio state
+  const [category, setCategory] = useState('participation');
+  const [templateName, setTemplateName] = useState('Prompt to Product — Participation');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [fields, setFields] = useState<TemplateField[]>(DEFAULT_TEMPLATE_FIELDS);
+  const [publishingTemplate, setPublishingTemplate] = useState(false);
+
+  // Rules & Release state
+  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+  const [requiredSessionIds, setRequiredSessionIds] = useState<string[]>([]);
+  const [requireTeamFormed, setRequireTeamFormed] = useState(true);
+  const [requireSubmission, setRequireSubmission] = useState(true);
+  const [requireGithubUrl, setRequireGithubUrl] = useState(true);
+  const [isReleased, setIsReleased] = useState(false);
+  const [enqueueNow, setEnqueueNow] = useState(true);
+  const [publishingRules, setPublishingRules] = useState(false);
+
+  // Credentials Revoke / Reissue state
+  const [certActionTarget, setCertActionTarget] = useState<{
+    cert: IssuedCertificateRow;
+    action: 'revoke' | 'reissue';
+  } | null>(null);
+  const [certActionReason, setCertActionReason] = useState('');
+
+  // Verification Settings state
+  const [settingsVersion, setSettingsVersion] = useState(1);
+  const [verifyConfig, setVerifyConfig] = useState<VerificationSettingsConfig | null>(null);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [tpls, sess, jobList, certList, vSettings] = await Promise.all([
+        certificatesApi.listTemplates(),
+        attendanceApi.listSessions(),
+        certificatesApi.listJobs(),
+        certificatesApi.listCertificates(),
+        certificatesApi.getVerificationSettings(),
+      ]);
+      setTemplates(tpls);
+      setSessions(sess);
+      setJobs(jobList);
+      setCertificates(certList);
+      if (tpls.length > 0 && !selectedTemplateId) {
+        const published = tpls.find((t) => t.state === 'published');
+        if (published) setSelectedTemplateId(published.id);
+      }
+      if (vSettings) {
+        setSettingsVersion(vSettings.version);
+        setVerifyConfig(vSettings.config);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedTemplateId]);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const handleFieldChange = (id: string, patch: Partial<TemplateField>) => {
+    setFields((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)));
+  };
+
+  const handlePreviewDraftPdf = async () => {
+    if (!selectedFile) {
+      toast({ title: 'Select a template file first', type: 'warning' });
+      return;
+    }
+    const validated = await validateTemplateFile(selectedFile);
+    if (!validated.ok) {
+      toast({ title: 'Invalid file', description: validated.error, type: 'error' });
+      return;
+    }
+    const pdfBytes = await renderCertificatePdf({
+      templateBytes: validated.bytes,
+      mimeType: validated.mimeType,
+      fields,
+      values: {
+        recipientName: 'Alex Rivera (Sample)',
+        teamDisplay: 'HS-1024 — Team PromptCraft',
+        publicId: 'PTP-PART-2026-DRAFTPREVIEW',
+        issueDate: 'Dec 16, 2026',
+        eventName: 'Prompt to Product',
+        category: 'Participation',
+      },
+      verifyUrl: `${window.location.origin}/verify?id=DRAFT-PREVIEW`,
+      draftWatermark: true,
+    });
+    const blob = new Blob([pdfBytes.slice().buffer], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handlePublishTemplate = async () => {
+    if (!selectedFile) {
+      toast({ title: 'Upload PNG, JPEG, or 1-page PDF first', type: 'warning' });
+      return;
+    }
+    setPublishingTemplate(true);
+    try {
+      const res = await certificatesApi.uploadAndPublishTemplate({
+        file: selectedFile,
+        category,
+        name: templateName,
+        layout: fields,
+        pageWidth: 842,
+        pageHeight: 595,
+      });
+      if (!res.ok) {
+        toast({ title: 'Publish failed', description: res.error, type: 'error' });
+        return;
+      }
+      toast({
+        title: `Template v${res.template.version} published`,
+        description: res.template.name,
+        type: 'success',
+      });
+      setSelectedTemplateId(res.template.id);
+      await loadAll();
+    } finally {
+      setPublishingTemplate(false);
+    }
+  };
+
+  const handlePublishRules = async () => {
+    if (!selectedTemplateId) {
+      toast({ title: 'Select a published template', type: 'warning' });
+      return;
+    }
+    setPublishingRules(true);
+    try {
+      const res = await certificatesApi.publishRulesAndRelease({
+        category,
+        templateId: selectedTemplateId,
+        ruleConfig: {
+          requiredSessionIds,
+          requireTeamFormed,
+          requireSubmission,
+          requireGithubUrl,
+        },
+        isReleased,
+        enqueueNow,
+      });
+      if (!res.ok) {
+        toast({ title: 'Rules publish failed', description: res.error, type: 'error' });
+        return;
+      }
+      toast({
+        title: 'Eligibility evaluated',
+        description: `${res.eligibleCount} eligible · ${res.enqueuedCount} jobs enqueued`,
+        type: 'success',
+      });
+      await loadAll();
+    } finally {
+      setPublishingRules(false);
+    }
+  };
+
+  const handleCertAction = async () => {
+    if (!certActionTarget || certActionReason.trim().length < 3) {
+      toast({ title: 'Reason is mandatory (min 3 chars)', type: 'warning' });
+      return;
+    }
+    const res = await certificatesApi.revokeOrReissue({
+      certificateId: certActionTarget.cert.id,
+      action: certActionTarget.action,
+      reason: certActionReason.trim(),
+    });
+    if (!res.ok) {
+      toast({ title: 'Action failed', description: res.error, type: 'error' });
+      return;
+    }
+    toast({
+      title: certActionTarget.action === 'revoke' ? 'Certificate revoked' : 'Reissue queued',
+      description: res.newPublicId ? `New ID: ${res.newPublicId}` : undefined,
+      type: 'success',
+    });
+    setCertActionTarget(null);
+    setCertActionReason('');
+    await loadAll();
+  };
+
+  const handleSaveVerificationSettings = async () => {
+    if (!verifyConfig) return;
+    const res = await certificatesApi.publishVerificationSettings({
+      expectedVersion: settingsVersion,
+      config: verifyConfig,
+    });
+    if (!res.ok) {
+      toast({ title: 'Save failed', description: res.error, type: 'error' });
+      return;
+    }
+    toast({ title: `Verification settings v${res.version} published`, type: 'success' });
+    await loadAll();
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              { id: 'templates', label: 'Templates', icon: Upload },
+              { id: 'rules', label: 'Rules & Release', icon: Sliders },
+              { id: 'jobs', label: `Jobs (${jobs.length})`, icon: RefreshCw },
+              { id: 'credentials', label: `Credentials (${certificates.length})`, icon: Award },
+              { id: 'verification', label: 'Verification Page', icon: Settings },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            return (
+              <Button
+                key={item.id}
+                variant={tab === item.id ? 'primary' : 'outline'}
+                size="sm"
+                onClick={() => setTab(item.id)}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {item.label}
+              </Button>
+            );
+          })}
+        </div>
+        <Button variant="outline" size="sm" onClick={() => void loadAll()} disabled={loading}>
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          Refresh
+        </Button>
+      </div>
+
+      {tab === 'templates' && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Certificate Template Studio</CardTitle>
+            <CardDescription>
+              Upload a blank PNG, JPEG, or single-page PDF, configure normalized (0–1) field and
+              QR coordinates, preview DRAFT PDF, and publish an immutable version.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Input
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                placeholder="Category (e.g. participation)"
+              />
+              <Input
+                value={templateName}
+                onChange={(e) => setTemplateName(e.target.value)}
+                placeholder="Template name"
+              />
+              <input
+                type="file"
+                accept="image/png,image/jpeg,application/pdf"
+                onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
+                className="rounded-lg border border-[#333] bg-black px-3 py-1.5 text-xs text-[#ccc]"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-[#aaa]">
+                Normalized Field Placement (x, y, width, height in 0..1)
+              </p>
+              <div className="space-y-2">
+                {fields.map((f) => (
+                  <div
+                    key={f.id}
+                    className="grid items-center gap-2 rounded-lg border border-[#222] bg-[#0b0b0b] p-2.5 text-xs sm:grid-cols-7"
+                  >
+                    <span className="font-semibold text-white">{f.label}</span>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="1"
+                      value={f.x}
+                      onChange={(e) => handleFieldChange(f.id, { x: Number(e.target.value) })}
+                      title="X (0..1)"
+                    />
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="1"
+                      value={f.y}
+                      onChange={(e) => handleFieldChange(f.id, { y: Number(e.target.value) })}
+                      title="Y (0..1)"
+                    />
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0.04"
+                      max="1"
+                      value={f.width}
+                      onChange={(e) => handleFieldChange(f.id, { width: Number(e.target.value) })}
+                      title="Width (0..1)"
+                    />
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0.03"
+                      max="1"
+                      value={f.height}
+                      onChange={(e) => handleFieldChange(f.id, { height: Number(e.target.value) })}
+                      title="Height (0..1)"
+                    />
+                    <Input
+                      type="number"
+                      min="8"
+                      max="72"
+                      value={f.fontSize}
+                      onChange={(e) => handleFieldChange(f.id, { fontSize: Number(e.target.value) })}
+                      title="Font size"
+                    />
+                    <Input
+                      value={f.color}
+                      onChange={(e) => handleFieldChange(f.id, { color: e.target.value })}
+                      title="Hex color"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => void handlePreviewDraftPdf()}>
+                <Eye className="h-4 w-4" /> Preview DRAFT PDF
+              </Button>
+              <Button onClick={() => void handlePublishTemplate()} disabled={publishingTemplate}>
+                <FileCheck className="h-4 w-4" />
+                {publishingTemplate ? 'Publishing...' : 'Publish Template Version'}
+              </Button>
+            </div>
+
+            {templates.length > 0 && (
+              <div className="border-t border-[#222] pt-4">
+                <p className="mb-2 text-xs font-semibold text-[#aaa]">Published Versions</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {templates.map((t) => (
+                    <div
+                      key={t.id}
+                      className="flex items-center justify-between rounded-lg border border-[#222] px-3 py-2 text-xs"
+                    >
+                      <div>
+                        <p className="font-semibold text-white">
+                          {t.name} (v{t.version})
+                        </p>
+                        <p className="text-[#888]">
+                          {t.category} · {t.mime_type}
+                        </p>
+                      </div>
+                      <Badge variant={t.state === 'published' ? 'success' : 'default'}>
+                        {t.state}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {tab === 'rules' && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Eligibility Rules &amp; Batch Release</CardTitle>
+            <CardDescription>
+              Configure attendance sessions and submission predicates. Enqueueing creates durable
+              idempotent jobs for all eligible participants.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 text-xs">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block font-semibold text-[#aaa]">Published Template</label>
+                <select
+                  value={selectedTemplateId}
+                  onChange={(e) => setSelectedTemplateId(e.target.value)}
+                  className="w-full rounded-lg border border-[#333] bg-black px-3 py-2 text-white"
+                >
+                  <option value="">Select template...</option>
+                  {templates
+                    .filter((t) => t.state === 'published')
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} (v{t.version})
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold text-[#aaa]">Category</label>
+                <Input value={category} onChange={(e) => setCategory(e.target.value)} />
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-2 font-semibold text-[#aaa]">Required Attendance Sessions</p>
+              <div className="flex flex-wrap gap-2">
+                {sessions.map((s) => {
+                  const checked = requiredSessionIds.includes(s.id);
+                  return (
+                    <label
+                      key={s.id}
+                      className="flex items-center gap-2 rounded-lg border border-[#333] px-3 py-1.5 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) =>
+                          setRequiredSessionIds((prev) =>
+                            e.target.checked ? [...prev, s.id] : prev.filter((id) => id !== s.id),
+                          )
+                        }
+                      />
+                      <span>{s.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-4">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={requireTeamFormed}
+                  onChange={(e) => setRequireTeamFormed(e.target.checked)}
+                />
+                Require Formed Team
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={requireSubmission}
+                  onChange={(e) => setRequireSubmission(e.target.checked)}
+                />
+                Require Team Submission
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={requireGithubUrl}
+                  onChange={(e) => setRequireGithubUrl(e.target.checked)}
+                />
+                Require GitHub URL
+              </label>
+            </div>
+
+            <div className="flex flex-wrap gap-4 border-t border-[#222] pt-3">
+              <label className="flex items-center gap-2 font-semibold text-emerald-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isReleased}
+                  onChange={(e) => setIsReleased(e.target.checked)}
+                />
+                Release Certificates (enable issuance)
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={enqueueNow}
+                  onChange={(e) => setEnqueueNow(e.target.checked)}
+                />
+                Enqueue Eligible Participants Now
+              </label>
+            </div>
+
+            <Button onClick={() => void handlePublishRules()} disabled={publishingRules}>
+              <CheckCircle2 className="h-4 w-4" />
+              {publishingRules ? 'Evaluating & Enqueueing...' : 'Save Rules & Evaluate Eligibility'}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {tab === 'jobs' && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Durable Certificate Job Queue</CardTitle>
+            <CardDescription>
+              Background worker claims queued jobs via FOR UPDATE SKIP LOCKED with lease fencing
+              and exponential backoff retries.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#222] text-[#888]">
+                    <th className="py-2 pr-3">Public ID</th>
+                    <th className="py-2 pr-3">Recipient</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 pr-3">Attempts</th>
+                    <th className="py-2 pr-3">Error</th>
+                    <th className="py-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#1a1a1a]">
+                  {jobs.map((j) => (
+                    <tr key={j.id}>
+                      <td className="py-2 pr-3 font-mono">
+                        {String(j.snapshot_json?.publicId ?? '—')}
+                      </td>
+                      <td className="py-2 pr-3">{String(j.snapshot_json?.recipientName ?? '—')}</td>
+                      <td className="py-2 pr-3">
+                        <Badge
+                          variant={
+                            j.status === 'succeeded'
+                              ? 'success'
+                              : j.status === 'failed'
+                                ? 'danger'
+                                : 'warning'
+                          }
+                        >
+                          {j.status}
+                        </Badge>
+                      </td>
+                      <td className="py-2 pr-3">
+                        {j.attempts}/{j.max_attempts}
+                      </td>
+                      <td className="py-2 pr-3 text-rose-300">{j.last_error ?? '—'}</td>
+                      <td className="py-2 text-right">
+                        {(j.status === 'failed' || j.status === 'cancelled') && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void certificatesApi.retryJob(j.id).then(loadAll)}
+                          >
+                            <RotateCcw className="h-3 w-3" /> Retry
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {jobs.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-[#888]">
+                        No certificate jobs queued yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {tab === 'credentials' && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Issued &amp; Revoked Credentials</CardTitle>
+            <CardDescription>
+              Revocations and reissuances are audited with mandatory reasons. Revoked IDs remain
+              discoverable as revoked on the public verification page.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {certActionTarget && (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3 text-xs">
+                <p className="font-semibold text-amber-200">
+                  {certActionTarget.action === 'revoke' ? 'Revoke' : 'Revoke & Reissue'} Certificate{' '}
+                  {certActionTarget.cert.public_id} ({certActionTarget.cert.snapshot_json.recipientName})
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Input
+                    className="flex-1 min-w-[240px]"
+                    placeholder="Mandatory reason..."
+                    value={certActionReason}
+                    onChange={(e) => setCertActionReason(e.target.value)}
+                  />
+                  <Button size="sm" onClick={() => void handleCertAction()}>
+                    Confirm {certActionTarget.action}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setCertActionTarget(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#222] text-[#888]">
+                    <th className="py-2 pr-3">Certificate ID</th>
+                    <th className="py-2 pr-3">Recipient</th>
+                    <th className="py-2 pr-3">Rev</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#1a1a1a]">
+                  {certificates.map((c) => (
+                    <tr key={c.id}>
+                      <td className="py-2 pr-3 font-mono">{c.public_id}</td>
+                      <td className="py-2 pr-3">{c.snapshot_json?.recipientName ?? '—'}</td>
+                      <td className="py-2 pr-3">v{c.revision}</td>
+                      <td className="py-2 pr-3">
+                        <Badge variant={c.status === 'issued' ? 'success' : 'danger'}>
+                          {c.status}
+                        </Badge>
+                      </td>
+                      <td className="py-2 text-right space-x-2">
+                        {c.status === 'issued' && (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setCertActionTarget({ cert: c, action: 'revoke' })}
+                            >
+                              <ShieldAlert className="h-3 w-3" /> Revoke
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setCertActionTarget({ cert: c, action: 'reissue' })}
+                            >
+                              <RotateCcw className="h-3 w-3" /> Reissue
+                            </Button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {certificates.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-6 text-center text-[#888]">
+                        No certificates issued yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {tab === 'verification' && verifyConfig && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Public Verification Page Settings (v{settingsVersion})</CardTitle>
+            <CardDescription>
+              Customize branding, labels, messages, and field visibility/order. Real status
+              (VERIFIED / REVOKED) cannot be hidden or overridden.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 text-xs">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input
+                value={verifyConfig.issuerName}
+                onChange={(e) => setVerifyConfig({ ...verifyConfig, issuerName: e.target.value })}
+                placeholder="Top bar issuer name"
+              />
+              <Input
+                value={verifyConfig.heading}
+                onChange={(e) => setVerifyConfig({ ...verifyConfig, heading: e.target.value })}
+                placeholder="Page heading"
+              />
+              <Input
+                value={verifyConfig.validBadgeLabel}
+                onChange={(e) =>
+                  setVerifyConfig({ ...verifyConfig, validBadgeLabel: e.target.value })
+                }
+                placeholder="Valid badge label"
+              />
+              <Input
+                value={verifyConfig.accentColor}
+                onChange={(e) => setVerifyConfig({ ...verifyConfig, accentColor: e.target.value })}
+                placeholder="Accent hex color"
+              />
+            </div>
+
+            <Input
+              value={verifyConfig.subtitle}
+              onChange={(e) => setVerifyConfig({ ...verifyConfig, subtitle: e.target.value })}
+              placeholder="Subtitle"
+            />
+            <Input
+              value={verifyConfig.validMessage}
+              onChange={(e) => setVerifyConfig({ ...verifyConfig, validMessage: e.target.value })}
+              placeholder="Valid certificate message"
+            />
+            <Input
+              value={verifyConfig.revokedMessage}
+              onChange={(e) => setVerifyConfig({ ...verifyConfig, revokedMessage: e.target.value })}
+              placeholder="Revoked message"
+            />
+            <Input
+              value={verifyConfig.footerText}
+              onChange={(e) => setVerifyConfig({ ...verifyConfig, footerText: e.target.value })}
+              placeholder="Footer text"
+            />
+
+            <div className="space-y-2 border-t border-[#222] pt-3">
+              <p className="font-semibold text-[#aaa]">Public Fields &amp; Display Order</p>
+              {verifyConfig.fields.map((field, idx) => (
+                <div
+                  key={field.key}
+                  className="grid items-center gap-2 rounded-lg border border-[#222] p-2 sm:grid-cols-4"
+                >
+                  <span className="font-mono text-[#ccc]">{field.key}</span>
+                  <Input
+                    value={field.label}
+                    onChange={(e) => {
+                      const next = [...verifyConfig.fields];
+                      next[idx] = { ...field, label: e.target.value };
+                      setVerifyConfig({ ...verifyConfig, fields: next });
+                    }}
+                  />
+                  <Input
+                    type="number"
+                    value={field.order}
+                    onChange={(e) => {
+                      const next = [...verifyConfig.fields];
+                      next[idx] = { ...field, order: Number(e.target.value) };
+                      setVerifyConfig({ ...verifyConfig, fields: next });
+                    }}
+                  />
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={field.visible}
+                      onChange={(e) => {
+                        const next = [...verifyConfig.fields];
+                        next[idx] = { ...field, visible: e.target.checked };
+                        setVerifyConfig({ ...verifyConfig, fields: next });
+                      }}
+                    />
+                    Visible
+                  </label>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex gap-2">
+              <Button onClick={() => void handleSaveVerificationSettings()}>
+                Publish Verification Settings
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => window.open('/verify', '_blank', 'noopener,noreferrer')}
+              >
+                <Eye className="h-4 w-4" /> Open /verify
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

@@ -12,6 +12,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AdminAttendanceConsole } from '../../features/qr-attendance/AdminAttendanceConsole';
+import { isSupabaseConfigured } from '../../lib/supabase';
 import {
   Badge,
   Button,
@@ -36,6 +38,10 @@ import type { ParticipantView } from '../../types/admin';
 const SCANNER_REGION_ID = 'pixelhacks-qr-reader';
 
 export function AttendanceScanPage() {
+  if (isSupabaseConfigured) {
+    return <AdminAttendanceConsole />;
+  }
+
   const { toast } = useToast();
   const scannerRef = useRef<Html5Qrcode | null>(null);
 

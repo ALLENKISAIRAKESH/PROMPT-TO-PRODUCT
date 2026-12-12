@@ -1,6 +1,8 @@
 import { motion } from 'framer-motion';
 import { CheckCircle2, Clock } from 'lucide-react';
 import { DotMatrixBackground } from '@/components/ui/modern-login-signup';
+import { ParticipantAttendancePass } from '@/features/qr-attendance/ParticipantAttendancePass';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import type { AttendanceCheckpoint, HackerApplication, TeamDetails } from '../../types/auth';
 import { UserIdCard } from './UserIdCard';
 
@@ -27,6 +29,20 @@ export function UserAttendanceSection({
   const percentage = Math.round((completedCount / totalCount) * 100);
 
   const points = [morning, afternoon].filter(Boolean);
+
+  if (isSupabaseConfigured) {
+    return (
+      <div className="space-y-4">
+        <div className="border-b border-[#222] pb-3.5">
+          <h3 className="text-lg font-bold text-white">Attendance</h3>
+          <p className="text-xs text-[#888]">
+            Present your live rotating QR pass at the check-in desk for each session.
+          </p>
+        </div>
+        <ParticipantAttendancePass application={application} team={team} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">

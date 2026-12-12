@@ -1,6 +1,8 @@
 import { ArrowRight, Award, Check, Download, Lock, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { DotMatrixBackground } from '@/components/ui/modern-login-signup';
+import { ParticipantCertificatesPanel } from '@/features/certificates/ParticipantCertificatesPanel';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import { EVENT_INFO } from '../../data/hackathonData';
 import type {
   AttendanceCheckpoint,
@@ -36,6 +38,10 @@ export function UserCertificateSection({
   checkpoints,
   onNavigateSection,
 }: UserCertificateSectionProps) {
+  if (isSupabaseConfigured) {
+    return <ParticipantCertificatesPanel />;
+  }
+
   const [isDemoUnlocked, setIsDemoUnlocked] = useState(false);
   const certificateId = `CERT-HS2026-${(application.rollNo || application.id.slice(-4)).toUpperCase()}`;
   const branchSec = [application.branch, application.section ? `Sec ${application.section}` : '']
