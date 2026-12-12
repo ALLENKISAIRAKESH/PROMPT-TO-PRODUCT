@@ -24,6 +24,9 @@ export const participantAuthService = {
       };
     }
 
+    let authUserId: string | null = null;
+    let hasSession = false;
+
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email,
       password,
@@ -35,15 +38,64 @@ export const participantAuthService = {
       },
     });
 
-    if (authError || !authData.user) {
-      throw new Error(authError?.message || 'Unable to create account.');
+    if (authError) {
+      const msg = authError.message.toLowerCase();
+      if (msg.includes('already registered') || msg.includes('already exists')) {
+        // Safe recovery for partially registered accounts (Auth created, profile missing)
+        const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (signInError || !signInData.user) {
+          throw new Error('This email is already registered. Please log in with your password.');
+        }
+        authUserId = signInData.user.id;
+        hasSession = Boolean(signInData.session);
+
+        const { data: existingProfile } = await supabase
+          .from('participants')
+          .select('*')
+          .eq('auth_user_id', authUserId)
+          .maybeSingle();
+
+        if (existingProfile) {
+          return {
+            session: {
+              name: existingProfile.name,
+              email: existingProfile.email,
+              role: existingProfile.role === 'admin' ? 'admin' : 'user',
+            },
+            application: {
+              name: existingProfile.name,
+              email: existingProfile.email,
+              gender: (existingProfile.gender as UserGender) ?? payload.gender ?? 'male',
+              branch: existingProfile.branch,
+              section: existingProfile.section,
+              rollNo: existingProfile.roll_no,
+              mobileNumber: existingProfile.phone,
+              avatarId: existingProfile.avatar_url ?? payload.avatarId,
+            },
+          };
+        }
+      } else {
+        throw new Error(authError.message || 'Unable to create account.');
+      }
+    } else if (!authData.user) {
+      throw new Error('Unable to create account.');
+    } else {
+      authUserId = authData.user.id;
+      hasSession = Boolean(authData.session);
+    }
+
+    if (!hasSession) {
+      throw new Error('Account created. Please confirm your email address, then log in.');
     }
 
     const qrCode = generateQrCode(payload.rollNo ?? '');
     const { data: inserted, error: insertError } = await supabase
       .from('participants')
       .insert({
-        auth_user_id: authData.user.id,
+        auth_user_id: authUserId,
         name: payload.name.trim(),
         email,
         roll_no: (payload.rollNo ?? '').trim().toUpperCase(),
