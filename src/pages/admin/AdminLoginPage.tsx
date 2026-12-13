@@ -14,10 +14,8 @@ export function AdminLoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [email, setEmail] = useState(
-    isSupabaseConfigured ? 'satyanandthigulla@gmail.com' : 'admin@pixelhacks.dev',
-  );
-  const [password, setPassword] = useState(isSupabaseConfigured ? '' : 'pixelhacks2026');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -84,7 +82,7 @@ export function AdminLoginPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin@pixelhacks.dev"
+                    placeholder="organizer@college.edu"
                     className="pl-9"
                   />
                 </div>

@@ -47,7 +47,6 @@ interface UserDashboardProps {
   onSubmitRegistration: (payload: RegistrationPayload) => void;
   onCreateTeam: (teamName: string) => void;
   onAddTeamMember: (teamCode: string, member: ManualMemberPayload) => string | null;
-  onAddDemoMembers: (teamCode: string) => number;
   onUpdateTeam: (nextTeam: TeamDetails) => void;
   onDisbandTeam: (teamCode: string) => void;
   onLogout: () => void;
@@ -660,37 +659,6 @@ export function UserDashboard({
               application={existingApplication}
               team={myTeam}
               checkpoints={workspace.attendance}
-              onDemoCheckIn={() =>
-                setWorkspace((prev) => {
-                  if (!prev) return prev;
-                  const nextIndex = prev.attendance.findIndex((c) => !c.checkedIn);
-                  if (nextIndex === -1) return prev;
-                  const nowTime = new Date().toLocaleTimeString('en-US', {
-                    hour: 'numeric',
-                    minute: '2-digit',
-                  });
-                  return {
-                    ...prev,
-                    attendance: prev.attendance.map((c, idx) =>
-                      idx === nextIndex ? { ...c, checkedIn: true, checkedInAt: nowTime } : c,
-                    ),
-                  };
-                })
-              }
-              onResetDemoCheckIn={() =>
-                setWorkspace((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        attendance: prev.attendance.map((c) => ({
-                          ...c,
-                          checkedIn: false,
-                          checkedInAt: undefined,
-                        })),
-                      }
-                    : prev,
-                )
-              }
             />
           )}
 
@@ -943,26 +911,6 @@ export function UserDashboard({
             >
               Submit &amp; Open Dashboard
             </button>
-
-            {!existingApplication && (
-              <button
-                type="button"
-                onClick={() => {
-                  const tag = Math.floor(100 + Math.random() * 900);
-                  setName('Alex Rivera');
-                  setRollNo(`22CS${tag}`);
-                  setBranch('CSE');
-                  setSection('A');
-                  setMobileNumber(`9876543${tag}`);
-                  setEmail(`leader${tag}@college.edu`);
-                  handleGenderChange('male');
-                  setFormError('');
-                }}
-                className="w-full rounded-md border border-[#333] bg-black py-2 text-xs font-semibold text-[#ccc] transition hover:border-[#666] hover:text-white cursor-pointer"
-              >
-                Fill Demo Details
-              </button>
-            )}
           </form>
         </div>
       </div>
