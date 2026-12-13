@@ -63,13 +63,15 @@ export const backupServerClient: SupabaseClient = createClient(
 export type SupabaseConnectionMode = 'primary' | 'backup' | 'backup-server';
 
 const MODE_STORAGE_KEY = 'ptp_supabase_active_mode';
+const MANUAL_MODE_STORAGE_KEY = 'ptp_supabase_manual_mode';
 
 function loadInitialMode(): SupabaseConnectionMode {
   if (!primarySupabase && backupSupabase) return 'backup';
   try {
+    const isManual = localStorage.getItem(MANUAL_MODE_STORAGE_KEY) === 'true';
     const saved = localStorage.getItem(MODE_STORAGE_KEY);
-    if (saved === 'backup' && backupSupabase) return 'backup';
-    if (saved === 'backup-server') return 'backup-server';
+    if (isManual && saved === 'backup' && backupSupabase) return 'backup';
+    if (isManual && saved === 'backup-server') return 'backup-server';
   } catch {
     // Ignore storage errors
   }
@@ -77,6 +79,13 @@ function loadInitialMode(): SupabaseConnectionMode {
 }
 
 let activeMode: SupabaseConnectionMode = loadInitialMode();
+let manualOverride = (() => {
+  try {
+    return localStorage.getItem(MANUAL_MODE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+})();
 let primaryHealthy = Boolean(primarySupabase);
 let backupHealthy = Boolean(backupSupabase);
 let backupServerHealthy = false;
@@ -115,12 +124,14 @@ export function subscribeSupabaseStatus(listener: () => void): () => void {
   return () => statusListeners.delete(listener);
 }
 
-export function setActiveSupabaseMode(mode: SupabaseConnectionMode): void {
+export function setActiveSupabaseMode(mode: SupabaseConnectionMode, manual = false): void {
   if (mode === 'backup' && !backupSupabase) return;
   if (mode === 'primary' && !primarySupabase) return;
   activeMode = mode;
+  manualOverride = mode === 'primary' ? false : manual;
   try {
     localStorage.setItem(MODE_STORAGE_KEY, mode);
+    localStorage.setItem(MANUAL_MODE_STORAGE_KEY, String(manualOverride));
   } catch {
     // Ignore storage errors
   }
@@ -181,17 +192,20 @@ export async function checkSupabaseHealth(): Promise<{
   backupServerHealthy = sOk;
   lastHealthCheckAt = new Date().toISOString();
 
-  // Tiered automatic failover: Primary -> Backup Supabase -> Local Backup Server
+  // Tiered automatic failover & auto-recovery: Primary -> Backup Supabase -> Local Backup Server
   if (!primaryHealthy) {
     if (backupHealthy) {
-      if (activeMode !== 'backup') setActiveSupabaseMode('backup');
+      if (activeMode !== 'backup') setActiveSupabaseMode('backup', false);
       else notifyStatusListeners();
     } else if (backupServerHealthy) {
-      if (activeMode !== 'backup-server') setActiveSupabaseMode('backup-server');
+      if (activeMode !== 'backup-server') setActiveSupabaseMode('backup-server', false);
       else notifyStatusListeners();
     } else {
       notifyStatusListeners();
     }
+  } else if (!manualOverride && activeMode !== 'primary') {
+    // Primary Supabase recovered -> automatically restore Primary
+    setActiveSupabaseMode('primary', false);
   } else {
     notifyStatusListeners();
   }
