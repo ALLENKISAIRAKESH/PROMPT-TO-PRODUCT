@@ -1,23 +1,27 @@
 import {
   Award,
   CalendarCheck,
+  ChevronDown,
   FileText,
   Home,
+  KeyRound,
   Lock,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   UploadCloud,
+  X,
 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { DotMatrixBackground } from '@/components/ui/modern-login-signup';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { useToast } from '@/components/ui/toast';
 import { useAvatar } from '@/context/AvatarContext';
 import { getAvatarsByGender } from '@/data/avatars';
 import { supabaseSync } from '@/services/supabaseSync';
 import { findMemberConflict } from '@/utils/teamAccess';
-import { isSupabaseConfigured } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { EVENT_INFO, PROBLEM_STATEMENTS } from '../data/hackathonData';
 import type {
   ApplicationStatus,
@@ -151,9 +155,60 @@ export function UserDashboard({
   onLogout,
 }: UserDashboardProps) {
   const { getUserAvatarId, setUserAvatar } = useAvatar();
+  const { toast } = useToast();
   const [activeSection, setActiveSection] = useState<UserDashboardSection>(() =>
     getSectionFromHash(),
   );
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+  const [changePwOpen, setChangePwOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwError, setPwError] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const handleChangePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    setPwError('');
+    if (newPassword.length < 6) {
+      setPwError('Password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwError('Passwords do not match.');
+      return;
+    }
+    setPwSaving(true);
+    try {
+      if (isSupabaseConfigured && supabase) {
+        const { error } = await supabase.auth.updateUser({ password: newPassword });
+        if (error) {
+          setPwError(error.message);
+          return;
+        }
+      }
+      toast({
+        title: 'Password updated',
+        description: 'Your login password has been changed successfully.',
+        type: 'success',
+      });
+      setNewPassword('');
+      setConfirmPassword('');
+      setChangePwOpen(false);
+    } finally {
+      setPwSaving(false);
+    }
+  };
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -477,6 +532,15 @@ export function UserDashboard({
             <ThemeToggle compact />
             <button
               type="button"
+              onClick={() => setChangePwOpen(true)}
+              aria-label="Change Password"
+              title="Change Password"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#333] bg-[#121212] text-[#aaa] transition hover:border-[#666] hover:text-white cursor-pointer"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
               onClick={onLogout}
               aria-label="Log Out"
               title="Log Out"
@@ -495,80 +559,42 @@ export function UserDashboard({
           }`}
         >
           <div
-            className={`mb-4 flex items-center gap-2.5 border-b border-[#1c1c1c] pb-4 ${
-              isSidebarCollapsed ? 'justify-center' : 'px-2'
+            className={`mb-5 flex items-center border-b border-[#1c1c1c] pb-4 ${
+              isSidebarCollapsed ? 'flex-col gap-3' : 'justify-between px-2'
             }`}
           >
-            <img
-              src="/ptp-logo.jpg"
-              alt={EVENT_INFO.name}
-              className="h-9 w-9 shrink-0 rounded-full border border-[#333] object-cover"
-            />
-            {!isSidebarCollapsed && (
-              <div className="min-w-0">
-                <p className="truncate font-display text-sm font-bold tracking-tight text-white">
-                  {EVENT_INFO.name}
-                </p>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#888]">
-                  Participant Portal
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div
-            className={`mb-5 flex items-center ${
-              isSidebarCollapsed ? 'justify-between md:flex-col md:gap-3' : 'justify-between px-2'
-            }`}
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <ProfileAvatar
-                email={existingApplication.email}
-                name={existingApplication.name}
-                size="sm"
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img
+                src="/ptp-logo.jpg"
+                alt={EVENT_INFO.name}
+                className="h-9 w-9 shrink-0 rounded-full border border-[#333] object-cover"
               />
               {!isSidebarCollapsed && (
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#888]">
-                    Team Lead Portal
+                  <p className="truncate font-display text-sm font-bold tracking-tight text-white">
+                    {EVENT_INFO.name}
                   </p>
-                  <p className="truncate text-sm font-bold text-white">
-                    {existingApplication.name}
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#888]">
+                    Team Lead Portal
                   </p>
                 </div>
               )}
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <ThemeToggle compact />
-              <button
-                type="button"
-                onClick={() => setIsSidebarCollapsed((prev) => !prev)}
-                aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#333] bg-[#121212] text-[#aaa] transition hover:border-[#666] hover:text-white md:inline-flex cursor-pointer"
-              >
-                {isSidebarCollapsed ? (
-                  <PanelLeftOpen className="h-4 w-4" />
-                ) : (
-                  <PanelLeftClose className="h-4 w-4" />
-                )}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setIsSidebarCollapsed((prev) => !prev)}
+              aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#333] bg-[#121212] text-[#aaa] transition hover:border-[#666] hover:text-white md:inline-flex cursor-pointer"
+            >
+              {isSidebarCollapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )}
+            </button>
           </div>
-
-          {!isSidebarCollapsed && (
-            <div className="mb-5 flex flex-wrap items-center gap-1.5 px-2">
-              <span className="inline-flex rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
-                Team Lead
-              </span>
-              <span
-                className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${STATUS_BADGE[existingApplication.status]}`}
-              >
-                {existingApplication.status}
-              </span>
-            </div>
-          )}
 
           <nav className="flex gap-1.5 overflow-x-auto md:flex-col">
             {SIDEBAR_ITEMS.map((item) => {
@@ -611,6 +637,146 @@ export function UserDashboard({
 
         {/* Main Content */}
         <main className="flex-1 p-3.5 pb-24 sm:p-6 sm:pb-24 lg:p-8 md:h-screen md:overflow-y-auto md:pb-8">
+          {/* Desktop Top-Right Profile Corner */}
+          <div className="mb-5 hidden items-center justify-end gap-2.5 md:flex">
+            <ThemeToggle compact />
+            <div className="relative" ref={profileMenuRef}>
+              <button
+                type="button"
+                onClick={() => setProfileMenuOpen((prev) => !prev)}
+                className="inline-flex items-center gap-2.5 rounded-xl border border-[#2a2a2a] bg-[#0d0d0d] px-3 py-1.5 text-left transition hover:border-[#444] cursor-pointer"
+              >
+                <ProfileAvatar
+                  email={existingApplication.email}
+                  name={existingApplication.name}
+                  size="sm"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-white">{existingApplication.name}</p>
+                  <div className="mt-0.5 flex items-center gap-1">
+                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-1.5 py-0.2 text-[9px] font-semibold text-emerald-300">
+                      Team Lead
+                    </span>
+                    <span
+                      className={`rounded-full border px-1.5 py-0.2 text-[9px] font-semibold capitalize ${STATUS_BADGE[existingApplication.status]}`}
+                    >
+                      {existingApplication.status}
+                    </span>
+                  </div>
+                </div>
+                <ChevronDown className="h-3.5 w-3.5 text-[#888]" />
+              </button>
+
+              {profileMenuOpen && (
+                <div className="absolute right-0 z-40 mt-2 w-64 rounded-xl border border-[#2a2a2a] bg-[#0d0d0d] p-2 shadow-2xl">
+                  <div className="border-b border-[#222] px-3 py-2.5">
+                    <p className="text-xs font-bold text-white">{existingApplication.name}</p>
+                    <p className="truncate text-[11px] text-[#888]">{existingApplication.email}</p>
+                    {existingApplication.rollNo && (
+                      <p className="mt-0.5 font-mono text-[10px] text-[#666]">
+                        {existingApplication.rollNo}
+                      </p>
+                    )}
+                  </div>
+                  <div className="mt-1 space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        setPwError('');
+                        setChangePwOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#ddd] transition hover:bg-[#1a1a1a] hover:text-white cursor-pointer"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                      Change Password
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        onLogout();
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-rose-300 transition hover:bg-rose-500/10 cursor-pointer"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      Log Out
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {changePwOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+              <div className="w-full max-w-sm rounded-xl border border-[#2a2a2a] bg-[#0d0d0d] p-5 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-[#222] pb-3">
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="h-4 w-4 text-emerald-400" />
+                    <h4 className="text-sm font-bold text-white">Change Password</h4>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setChangePwOpen(false)}
+                    aria-label="Close change password"
+                    className="rounded-md p-1 text-[#888] hover:bg-[#1a1a1a] hover:text-white cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <form onSubmit={handleChangePassword} className="mt-4 space-y-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-[#aaa]">
+                      New Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Enter new password (min 6 chars)"
+                      className="w-full rounded-md border border-[#333] bg-black px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-[#aaa]">
+                      Confirm Password
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={6}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Confirm new password"
+                      className="w-full rounded-md border border-[#333] bg-black px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
+                    />
+                  </div>
+                  {pwError && <p className="text-xs font-medium text-rose-400">{pwError}</p>}
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setChangePwOpen(false)}
+                      className="rounded-md border border-[#333] px-3 py-1.5 text-xs font-medium text-[#aaa] hover:text-white cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={pwSaving}
+                      className="rounded-md bg-[#ededed] px-4 py-1.5 text-xs font-semibold text-black hover:bg-white disabled:opacity-50 cursor-pointer"
+                    >
+                      {pwSaving ? 'Updating...' : 'Update Password'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
           {activeSection === 'overview' && (
             <div className="space-y-4">
               <div className="border-b border-[#222] pb-3.5">
