@@ -431,6 +431,7 @@ export function DashboardPage() {
                     onClick={() =>
                       setActiveSupabaseMode(
                         dbStatus.activeMode === 'backup-server' ? 'primary' : 'backup-server',
+                        dbStatus.activeMode !== 'backup-server',
                       )
                     }
                   >
@@ -477,7 +478,10 @@ export function DashboardPage() {
                     size="sm"
                     variant={dbStatus.activeMode === 'backup' ? 'primary' : 'danger'}
                     onClick={() =>
-                      setActiveSupabaseMode(dbStatus.activeMode === 'primary' ? 'backup' : 'primary')
+                      setActiveSupabaseMode(
+                        dbStatus.activeMode === 'primary' ? 'backup' : 'primary',
+                        dbStatus.activeMode === 'primary',
+                      )
                     }
                   >
                     <ShieldAlert className="h-3.5 w-3.5" />
