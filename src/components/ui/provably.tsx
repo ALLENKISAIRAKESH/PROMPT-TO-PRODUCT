@@ -3595,7 +3595,7 @@ const HeroNavbar = () => {
     >
       <nav
         aria-label='Main'
-        className={`cv-container grid h-16 items-center lg:h-[max(64px,calc(76*var(--cv-u)))] lg:pt-[calc(24*var(--cv-u))] ${
+        className={`w-full px-6 sm:px-10 grid h-16 items-center lg:h-[max(64px,calc(76*var(--cv-u)))] lg:pt-[calc(24*var(--cv-u))] ${
           NAV_LINKS.length > 0 ? 'grid-cols-[1fr_auto_1fr]' : 'grid-cols-[auto_1fr]'
         }`}
       >

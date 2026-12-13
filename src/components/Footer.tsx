@@ -9,7 +9,7 @@ export function Footer() {
 
   return (
     <footer className="relative overflow-hidden border-t border-white/10 bg-[#000000] text-white">
-      <div className="mx-auto max-w-6xl px-4 py-2 sm:px-6">
+      <div className="w-full px-6 py-2 sm:px-10">
         <div className="grid gap-3 md:grid-cols-3 md:items-center md:gap-4">
           {/* Column 1 — Event Information */}
           <div className="space-y-1">
