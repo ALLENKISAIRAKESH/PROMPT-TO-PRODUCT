@@ -13,6 +13,7 @@ interface UserProblemStatementSectionProps {
   myTeam: TeamDetails | null;
   allTeams: TeamDetails[];
   problems?: ProblemStatement[];
+  loading?: boolean;
   remoteTeamCounts?: Record<string, number>;
   onSelectProblem: (problemId: string) => void;
   onClearProblem?: () => void;
@@ -32,6 +33,7 @@ export function UserProblemStatementSection({
   myTeam,
   allTeams,
   problems,
+  loading = false,
   remoteTeamCounts,
   onSelectProblem,
   onClearProblem,
@@ -290,6 +292,24 @@ export function UserProblemStatementSection({
       )}
 
       {/* Domain Selection -> Domain Problem Statements */}
+      {loading ? (
+        <div className="flex flex-col items-center justify-center rounded-xl border border-[#222] bg-black px-6 py-14 text-center">
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#333] border-t-white" />
+          <p className="mt-4 text-sm font-medium text-[#ccc]">Loading problem statements...</p>
+        </div>
+      ) : catalog.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-xl border border-[#222] bg-black px-6 py-14 text-center">
+          <span className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[#333] bg-[#121212] text-[#888]">
+            <Layers className="h-5 w-5" />
+          </span>
+          <h4 className="mt-4 text-base font-bold text-white">
+            Problem Statements Not Launched Yet
+          </h4>
+          <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#888]">
+            Problem statements are not launched yet. Please check back once the organizers publish them.
+          </p>
+        </div>
+      ) : (
       <AnimatePresence mode="wait">
         {!selectedDomain ? (
           <motion.div
@@ -461,6 +481,7 @@ export function UserProblemStatementSection({
           </motion.div>
         )}
       </AnimatePresence>
+      )}
 
       {/* Full-Screen Popup Modal with Margins */}
       {createPortal(

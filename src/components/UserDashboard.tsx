@@ -17,6 +17,7 @@ import { useAvatar } from '@/context/AvatarContext';
 import { getAvatarsByGender } from '@/data/avatars';
 import { supabaseSync } from '@/services/supabaseSync';
 import { findMemberConflict } from '@/utils/teamAccess';
+import { isSupabaseConfigured } from '../lib/supabase';
 import { EVENT_INFO, PROBLEM_STATEMENTS } from '../data/hackathonData';
 import type {
   ApplicationStatus,
@@ -414,7 +415,13 @@ export function UserDashboard({
     const myTeam =
       teams.find((t) => t.leadEmail.toLowerCase() === myEmail) ?? null;
 
-    const problemCatalog = remoteProblems !== undefined ? remoteProblems : PROBLEM_STATEMENTS;
+    const loadingProblems = isSupabaseConfigured && remoteProblems === undefined;
+    const problemCatalog =
+      remoteProblems !== undefined
+        ? remoteProblems
+        : isSupabaseConfigured
+          ? []
+          : PROBLEM_STATEMENTS;
     const selectedProblemId = myTeam?.problemStatementId ?? null;
     const selectedProblem =
       problemCatalog.find((ps) => ps.id === selectedProblemId) ?? null;
@@ -641,6 +648,7 @@ export function UserDashboard({
               myTeam={myTeam}
               allTeams={teams}
               problems={problemCatalog}
+              loading={loadingProblems}
               remoteTeamCounts={remoteTeamCounts}
               onSelectProblem={handleSelectProblem}
               onClearProblem={handleClearProblem}
