@@ -367,27 +367,6 @@ export function UserSubmissionSection({
               <UploadCloud className="h-4 w-4" />
               {submission ? 'Update Submission' : 'Submit Project'}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setProjectTitle(
-                  selectedProblem
-                    ? `${selectedProblem.code} · SmartPrototype`
-                    : 'HackSphere SmartPrototype',
-                );
-                setGithubUrl('https://github.com/hacksphere-team/smart-prototype');
-                setDemoUrl('https://youtu.be/dQw4w9WgXcQ');
-                setPresentationUrl('https://docs.google.com/presentation/d/demo-deck');
-                setSummary(
-                  selectedProblem
-                    ? `Built a working MVP for ${selectedProblem.title} (${selectedProblem.domain}) with real-time dashboard analytics and clean modular architecture.`
-                    : 'Built a working MVP with real-time dashboard analytics and clean modular architecture.',
-                );
-              }}
-              className="rounded-md border border-[#333] bg-black px-4 py-2.5 text-xs font-semibold text-[#ccc] transition hover:border-[#666] hover:text-white cursor-pointer"
-            >
-              Fill Demo Submission
-            </button>
             {submission && (
               <button
                 type="button"
