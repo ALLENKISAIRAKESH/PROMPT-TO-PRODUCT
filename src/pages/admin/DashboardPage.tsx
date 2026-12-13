@@ -346,24 +346,35 @@ export function DashboardPage() {
                   >
                     Active:{' '}
                     {dbStatus.activeMode === 'primary'
-                      ? 'Primary'
+                      ? 'Primary Supabase'
                       : dbStatus.activeMode === 'backup'
                         ? 'Backup Supabase'
                         : 'Backup Server'}
                   </Badge>
-                  <Badge variant={dbStatus.primaryHealthy ? 'success' : 'danger'}>
-                    Primary: {dbStatus.primaryConfigured ? (dbStatus.primaryHealthy ? 'Online' : 'Unreachable') : 'Not Set'}
-                  </Badge>
-                  <Badge variant={dbStatus.backupConfigured ? (dbStatus.backupHealthy ? 'success' : 'warning') : 'default'}>
-                    Backup: {dbStatus.backupConfigured ? (dbStatus.backupHealthy ? 'Online' : 'Unreachable') : 'Not Configured'}
-                  </Badge>
-                  <Badge variant={dbStatus.backupServerHealthy ? 'success' : 'default'}>
-                    Backup Server: {dbStatus.backupServerHealthy ? 'Online' : 'Offline'}
-                  </Badge>
+                  {dbStatus.activeMode !== 'primary' && (
+                    <Badge variant={dbStatus.primaryHealthy ? 'default' : 'danger'}>
+                      Primary: {dbStatus.primaryConfigured ? (dbStatus.primaryHealthy ? 'Standby' : 'Offline') : 'Not Set'}
+                    </Badge>
+                  )}
+                  {dbStatus.activeMode !== 'backup' && (
+                    <Badge variant="default">
+                      Backup Supabase:{' '}
+                      {dbStatus.backupConfigured
+                        ? dbStatus.backupHealthy
+                          ? 'Standby'
+                          : 'Offline'
+                        : 'Not Configured'}
+                    </Badge>
+                  )}
+                  {dbStatus.activeMode !== 'backup-server' && (
+                    <Badge variant="default">
+                      Backup Server: {dbStatus.backupServerHealthy ? 'Standby (Synced)' : 'Offline'}
+                    </Badge>
+                  )}
                 </div>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Tiered auto-failover: Primary Supabase → Backup Supabase → Local Backup Server (
-                  {dbStatus.backupServerUrl}).
+                  Only one backend serves live traffic at a time. Standby nodes stay synced and
+                  take over automatically if the active connection fails.
                 </p>
               </div>
             </div>
