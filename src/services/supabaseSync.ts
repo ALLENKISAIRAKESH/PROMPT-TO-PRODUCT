@@ -26,6 +26,13 @@ export const supabaseSync = {
     if (!force && Date.now() - lastSyncMs < 5000) return;
     lastSyncMs = Date.now();
 
+    // Purge any teamless users older than 4 hours before loading admin data
+    try {
+      await supabase.rpc('ptp_cleanup_stale_teamless_users');
+    } catch {
+      // Non-blocking if migration hasn't been applied yet
+    }
+
     const [
       participantsRes,
       teamsRes,
