@@ -339,12 +339,21 @@ export function TeamsPage() {
 
   const [phase1Session, phase2Session] = useMemo(() => {
     if (attSessions.length === 0) return [null, null] as const;
+    const morning = attSessions.find((s) => /morning|phase\s*1|session\s*1/i.test(s.name)) ?? null;
+    const afternoon =
+      attSessions.find((s) => s.id !== morning?.id && /afternoon|phase\s*2|session\s*2/i.test(s.name)) ??
+      null;
+    const openSessions = attSessions.filter((s) => s.state === 'open');
     const p1 =
-      attSessions.find((s) => /morning|phase\s*1|session\s*1/i.test(s.name)) ??
+      (morning && morning.state === 'open' ? morning : null) ??
+      openSessions[0] ??
+      morning ??
       attSessions[0] ??
       null;
     const p2 =
-      attSessions.find((s) => s.id !== p1?.id && /afternoon|phase\s*2|session\s*2/i.test(s.name)) ??
+      (afternoon && afternoon.id !== p1?.id && afternoon.state === 'open' ? afternoon : null) ??
+      openSessions.find((s) => s.id !== p1?.id) ??
+      (afternoon && afternoon.id !== p1?.id ? afternoon : null) ??
       attSessions.find((s) => s.id !== p1?.id) ??
       null;
     return [p1, p2] as const;
