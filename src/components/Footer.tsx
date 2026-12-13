@@ -9,10 +9,10 @@ export function Footer() {
 
   return (
     <footer className="relative overflow-hidden border-t border-white/10 bg-[#000000] text-white">
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-14">
-        <div className="grid gap-10 md:grid-cols-3 md:gap-8">
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-7">
+        <div className="grid gap-6 md:grid-cols-3 md:gap-6">
           {/* Column 1 — Event Information */}
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             <div className="flex items-center gap-3">
               <img
                 src="/ptp-logo.jpg"
@@ -39,7 +39,7 @@ export function Footer() {
               From ideas to real-world solutions.
             </p>
 
-            <ul className="space-y-2 text-xs text-[#d4d4d8]">
+            <ul className="space-y-1.5 text-xs text-[#d4d4d8]">
               <li className="flex items-center gap-2.5">
                 <Calendar className="h-3.5 w-3.5 shrink-0 text-[#888]" />
                 <span>16 December 2026</span>
@@ -56,11 +56,11 @@ export function Footer() {
           </div>
 
           {/* Column 2 — Quick Links */}
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             <h3 className="text-sm font-semibold tracking-tight text-white">
               Quick Links
             </h3>
-            <ul className="space-y-2.5 text-sm text-[#a1a1aa]">
+            <ul className="space-y-1.5 text-sm text-[#a1a1aa]">
               <li>
                 <a
                   href="#timeline-flow"
@@ -89,15 +89,15 @@ export function Footer() {
           </div>
 
           {/* Column 3 — Need Help? */}
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             <div>
               <h3 className="text-sm font-semibold tracking-tight text-white">
                 Need Help?
               </h3>
-              <p className="mt-1 text-xs text-[#888]">Student Coordinators</p>
+              <p className="mt-0.5 text-xs text-[#888]">Student Coordinators</p>
             </div>
 
-            <div className="space-y-3.5 text-sm">
+            <div className="space-y-2 text-sm">
               <div>
                 <p className="font-semibold text-white">Allenki Sai Rakesh</p>
                 <a
@@ -124,14 +124,14 @@ export function Footer() {
         </div>
 
         {/* Thin Google four-colour divider */}
-        <div className="mt-10 grid h-[2px] w-full grid-cols-4 overflow-hidden rounded-full">
+        <div className="mt-5 grid h-[2px] w-full grid-cols-4 overflow-hidden rounded-full">
           {GOOGLE_COLORS.map((hex) => (
             <span key={hex} style={{ backgroundColor: hex }} />
           ))}
         </div>
 
         {/* Bottom Section */}
-        <div className="mt-6 flex flex-col justify-between gap-3 text-xs text-[#888] sm:flex-row sm:items-center">
+        <div className="mt-3.5 flex flex-col justify-between gap-2 text-xs text-[#888] sm:flex-row sm:items-center">
           <div className="space-y-1">
             <p>© 2026 Prompt to Product. All rights reserved.</p>
             <p className="text-[#a1a1aa]">
