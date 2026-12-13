@@ -2,11 +2,13 @@ import {
   Award,
   CalendarCheck,
   ChevronDown,
+  ExternalLink,
   FileText,
   Home,
   KeyRound,
   Lock,
   LogOut,
+  MessageCircle,
   PanelLeftClose,
   PanelLeftOpen,
   UploadCloud,
@@ -142,6 +144,8 @@ function getSectionFromHash(): UserDashboardSection {
   return VALID_SECTIONS.includes(slug) ? slug : 'overview';
 }
 
+const WHATSAPP_COMMUNITY_URL = 'https://chat.whatsapp.com/KJnAfvDRjFx3xLHEaDVw4b';
+
 export function UserDashboard({
   session,
   existingApplication,
@@ -176,6 +180,8 @@ export function UserDashboard({
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
+
+  const [showWhatsappModal, setShowWhatsappModal] = useState(false);
 
   const handleChangePassword = async (e: FormEvent) => {
     e.preventDefault();
@@ -481,6 +487,14 @@ export function UserDashboard({
       problemCatalog.find((ps) => ps.id === selectedProblemId) ?? null;
     const showFormedTeamView = Boolean(myTeam && myTeam.isFormed);
 
+    const handleTeamUpdateWithWhatsapp = (updatedTeam: TeamDetails) => {
+      const wasFormed = Boolean(myTeam?.isFormed);
+      onUpdateTeam(updatedTeam);
+      if (!wasFormed && updatedTeam.isFormed) {
+        setShowWhatsappModal(true);
+      }
+    };
+
     const handleSelectProblem = (problemId: string) => {
       if (!myTeam || myTeam.leadEmail.toLowerCase() !== myEmail || myTeam.problemStatementId) {
         return;
@@ -621,6 +635,24 @@ export function UserDashboard({
                 </button>
               );
             })}
+
+            <a
+              href={WHATSAPP_COMMUNITY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={isSidebarCollapsed ? 'WhatsApp Community' : undefined}
+              className={`mt-2 flex shrink-0 items-center rounded-md border border-emerald-500/30 bg-emerald-500/10 py-2.5 text-left text-sm font-medium text-emerald-300 transition hover:border-emerald-500/50 hover:bg-emerald-500/20 hover:text-emerald-200 ${
+                isSidebarCollapsed ? 'justify-center px-3 md:px-0' : 'gap-2.5 px-3.5'
+              }`}
+            >
+              <MessageCircle className="h-4 w-4 shrink-0 text-emerald-400" />
+              {!isSidebarCollapsed && (
+                <>
+                  <span className="flex-1">WhatsApp Community</span>
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                </>
+              )}
+            </a>
           </nav>
         </aside>
 
@@ -790,7 +822,7 @@ export function UserDashboard({
                   availableTeams={teams}
                   onCreateTeam={onCreateTeam}
                   onAddTeamMember={onAddTeamMember}
-                  onUpdateTeam={onUpdateTeam}
+                  onUpdateTeam={handleTeamUpdateWithWhatsapp}
                   onDisbandTeam={onDisbandTeam}
                 />
               ) : (
@@ -804,7 +836,7 @@ export function UserDashboard({
                       availableTeams={teams}
                       onCreateTeam={onCreateTeam}
                       onAddTeamMember={onAddTeamMember}
-                      onUpdateTeam={onUpdateTeam}
+                      onUpdateTeam={handleTeamUpdateWithWhatsapp}
                       onDisbandTeam={onDisbandTeam}
                     />
                   </div>
@@ -871,6 +903,41 @@ export function UserDashboard({
           popoutWindow={popoutTimerWindow}
           onClose={handleCloseTimerPopout}
         />
+
+        {showWhatsappModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-md rounded-2xl border border-emerald-500/30 bg-[#0c0c0c] p-6 text-center shadow-2xl">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/15 text-emerald-400">
+                <MessageCircle className="h-7 w-7" />
+              </div>
+              <h3 className="text-lg font-bold text-white">Team Locked! Join WhatsApp Community</h3>
+              <p className="mt-2 text-xs text-[#aaa]">
+                Your team registration is locked. Join the official Prompt to Product WhatsApp
+                group for live announcements, schedule updates, and support.
+              </p>
+              <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+                <a
+                  href={WHATSAPP_COMMUNITY_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setShowWhatsappModal(false)}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-xs font-bold text-black transition hover:bg-emerald-400"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  Join WhatsApp Group
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setShowWhatsappModal(false)}
+                  className="inline-flex items-center justify-center rounded-lg border border-[#333] bg-[#141414] px-4 py-2.5 text-xs font-semibold text-[#ccc] transition hover:border-[#555] hover:text-white cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile dashboard navigation"
