@@ -27,6 +27,7 @@ import {
 } from '../../components/ui/primitives';
 import { useToast } from '../../components/ui/toast';
 import { problemsService, type ProblemStatementWithTeams } from '../../services/problemsService';
+import { supabaseSync } from '../../services/supabaseSync';
 import { parseProblemBankFile } from '../../utils/parseProblemBankDocx';
 
 interface ProblemFormState {
@@ -120,24 +121,33 @@ export function ProblemsPage() {
     setModalOpen(true);
   };
 
-  const handleSave = (e: FormEvent) => {
+  const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!form.title.trim() || !form.code.trim()) return;
 
-    if (editingId) {
-      problemsService.update(editingId, {
-        ...form,
-        max_teams: Math.max(1, Number(form.max_teams) || 1),
+    try {
+      if (editingId) {
+        await problemsService.update(editingId, {
+          ...form,
+          max_teams: Math.max(1, Number(form.max_teams) || 1),
+        });
+        toast({ title: 'Problem statement updated', description: form.title, type: 'success' });
+      } else {
+        await problemsService.create({
+          ...form,
+          max_teams: Math.max(1, Number(form.max_teams) || 1),
+        });
+        toast({ title: 'Problem statement added', description: form.title, type: 'success' });
+      }
+      setModalOpen(false);
+    } catch (err) {
+      toast({
+        title: 'Save failed',
+        description: err instanceof Error ? err.message : 'Unable to save problem statement.',
+        type: 'error',
       });
-      toast({ title: 'Problem statement updated', description: form.title, type: 'success' });
-    } else {
-      problemsService.create({
-        ...form,
-        max_teams: Math.max(1, Number(form.max_teams) || 1),
-      });
-      toast({ title: 'Problem statement added', description: form.title, type: 'success' });
+      void supabaseSync.hydrateAdminStore(true);
     }
-    setModalOpen(false);
   };
 
   const publishedCount = problems.filter((p) => p.is_published).length;
@@ -178,17 +188,26 @@ export function ProblemsPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
-              problemsService.toggleAllPublished(!allPublished);
-              toast({
-                title: !allPublished
-                  ? 'All problem statements published'
-                  : 'All problem statements hidden',
-                description: !allPublished
-                  ? 'Participants can now view and select all problems.'
-                  : 'Problems are hidden from participant view.',
-                type: 'info',
-              });
+            onClick={async () => {
+              try {
+                await problemsService.toggleAllPublished(!allPublished);
+                toast({
+                  title: !allPublished
+                    ? 'All problem statements published'
+                    : 'All problem statements hidden',
+                  description: !allPublished
+                    ? 'Participants can now view and select all problems.'
+                    : 'Problems are hidden from participant view.',
+                  type: 'info',
+                });
+              } catch (err) {
+                toast({
+                  title: 'Update failed',
+                  description: err instanceof Error ? err.message : 'Unable to update visibility.',
+                  type: 'error',
+                });
+                void supabaseSync.hydrateAdminStore(true);
+              }
             }}
           >
             {allPublished ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -259,13 +278,22 @@ export function ProblemsPage() {
                       <Switch
                         checked={ps.is_published}
                         ariaLabel={`Toggle visibility for ${ps.title}`}
-                        onCheckedChange={(checked) => {
-                          problemsService.togglePublish(ps.id, checked);
-                          toast({
-                            title: checked ? 'Published' : 'Hidden',
-                            description: `${ps.code} is now ${checked ? 'visible to' : 'hidden from'} participants.`,
-                            type: 'info',
-                          });
+                        onCheckedChange={async (checked) => {
+                          try {
+                            await problemsService.togglePublish(ps.id, checked);
+                            toast({
+                              title: checked ? 'Published' : 'Hidden',
+                              description: `${ps.code} is now ${checked ? 'visible to' : 'hidden from'} participants.`,
+                              type: 'info',
+                            });
+                          } catch (err) {
+                            toast({
+                              title: 'Update failed',
+                              description: err instanceof Error ? err.message : 'Unable to update visibility.',
+                              type: 'error',
+                            });
+                            void supabaseSync.hydrateAdminStore(true);
+                          }
                         }}
                       />
                     </div>
@@ -464,15 +492,25 @@ export function ProblemsPage() {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (deleteTarget) {
-            problemsService.remove(deleteTarget.id);
-            toast({
-              title: 'Problem statement deleted',
-              description: `${deleteTarget.code} was removed.`,
-              type: 'info',
-            });
+            const target = deleteTarget;
             setDeleteTarget(null);
+            try {
+              await problemsService.remove(target.id);
+              toast({
+                title: 'Problem statement deleted',
+                description: `${target.code} was removed.`,
+                type: 'info',
+              });
+            } catch (err) {
+              toast({
+                title: 'Delete failed',
+                description: err instanceof Error ? err.message : 'Unable to delete problem statement.',
+                type: 'error',
+              });
+              void supabaseSync.hydrateAdminStore(true);
+            }
           }
         }}
         title="Delete Problem Statement"
@@ -483,14 +521,23 @@ export function ProblemsPage() {
       <ConfirmDialog
         open={confirmDeleteAll}
         onClose={() => setConfirmDeleteAll(false)}
-        onConfirm={() => {
-          problemsService.removeAll();
-          toast({
-            title: 'All problem statements deleted',
-            description: 'Problem bank cleared.',
-            type: 'info',
-          });
+        onConfirm={async () => {
           setConfirmDeleteAll(false);
+          try {
+            await problemsService.removeAll();
+            toast({
+              title: 'All problem statements deleted',
+              description: 'Problem bank cleared.',
+              type: 'info',
+            });
+          } catch (err) {
+            toast({
+              title: 'Delete failed',
+              description: err instanceof Error ? err.message : 'Unable to delete all problem statements.',
+              type: 'error',
+            });
+            void supabaseSync.hydrateAdminStore(true);
+          }
         }}
         title="Delete All Problem Statements"
         description={`Remove all ${problems.length} problem statements? Any team selections will be cleared.`}
