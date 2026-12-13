@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "backup-server": "node backend/server/backupServer.mjs",
-    "cert-worker": "node backend/worker/certificateWorker.mjs"
+    "cert-worker": "node backend/worker/certificateWorker.mjs",
+    "start:backend": "node backend/startAll.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
