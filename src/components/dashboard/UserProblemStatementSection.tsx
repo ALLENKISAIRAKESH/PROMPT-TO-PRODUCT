@@ -519,9 +519,9 @@ export function UserProblemStatementSection({
                     <p className="text-xs font-semibold uppercase tracking-wider text-[#888]">
                       Problem Description
                     </p>
-                    <p className="mt-2 text-sm leading-relaxed text-[#ccc] sm:text-base">
+                    <div className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#ccc] sm:text-base">
                       {openedProblem.description}
-                    </p>
+                    </div>
                   </div>
                 </div>
 

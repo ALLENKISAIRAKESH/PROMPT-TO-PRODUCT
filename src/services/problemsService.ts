@@ -5,16 +5,19 @@ import { buildTeamViews } from './participantsService';
 
 async function syncProblemUpsert(ps: ProblemStatement): Promise<void> {
   if (!isSupabaseConfigured || !supabase) return;
-  await supabase.from('problem_statements').upsert({
-    id: ps.id,
-    code: ps.code,
-    title: ps.title,
-    description: ps.description,
-    domain: ps.domain,
-    max_teams: ps.max_teams,
-    is_published: ps.is_published,
-    created_at: ps.created_at,
-  });
+  await supabase.from('problem_statements').upsert(
+    {
+      id: ps.id,
+      code: ps.code,
+      title: ps.title,
+      description: ps.description,
+      domain: ps.domain,
+      max_teams: ps.max_teams,
+      is_published: ps.is_published,
+      created_at: ps.created_at,
+    },
+    { onConflict: 'code' },
+  );
 }
 
 export interface ProblemStatementWithTeams extends ProblemStatement {
@@ -92,19 +95,35 @@ export const problemsService = {
     });
 
     if (isSupabaseConfigured && supabase && toSync.length > 0) {
-      await supabase.from('problem_statements').upsert(
-        toSync.map((ps) => ({
-          id: ps.id,
-          code: ps.code,
-          title: ps.title,
-          description: ps.description,
-          domain: ps.domain,
-          max_teams: ps.max_teams,
-          is_published: ps.is_published,
-          created_at: ps.created_at,
-        })),
-        { onConflict: 'code' },
-      );
+      const { data: syncedRows } = await supabase
+        .from('problem_statements')
+        .upsert(
+          toSync.map((ps) => ({
+            id: ps.id,
+            code: ps.code,
+            title: ps.title,
+            description: ps.description,
+            domain: ps.domain,
+            max_teams: ps.max_teams,
+            is_published: ps.is_published,
+            created_at: ps.created_at,
+          })),
+          { onConflict: 'code' },
+        )
+        .select('*');
+
+      if (syncedRows && syncedRows.length > 0) {
+        updateMockDb((draft) => {
+          for (const dbRow of syncedRows as ProblemStatement[]) {
+            const idx = draft.problem_statements.findIndex(
+              (p) => p.code.toUpperCase() === dbRow.code.toUpperCase(),
+            );
+            if (idx >= 0) {
+              draft.problem_statements[idx] = dbRow;
+            }
+          }
+        });
+      }
     }
 
     return { created: createdCount, updated: updatedCount };
@@ -123,7 +142,18 @@ export const problemsService = {
       }
     });
     if (updatedRow) {
-      void syncProblemUpsert(updatedRow);
+      if (isSupabaseConfigured && supabase) {
+        void supabase
+          .from('problem_statements')
+          .update({
+            title: updatedRow.title,
+            description: updatedRow.description,
+            domain: updatedRow.domain,
+            max_teams: updatedRow.max_teams,
+            is_published: updatedRow.is_published,
+          })
+          .eq('code', updatedRow.code);
+      }
     }
   },
 
@@ -177,8 +207,8 @@ export const problemsService = {
         .from('problem_statements')
         .update({ is_published: isPublished })
         .in(
-          'id',
-          updated.map((p) => p.id),
+          'code',
+          updated.map((p) => p.code),
         );
     }
   },
