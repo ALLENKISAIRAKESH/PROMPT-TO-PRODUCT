@@ -337,26 +337,22 @@ export function TeamsPage() {
     };
   }, []);
 
-  const [phase1Session, phase2Session] = useMemo(() => {
-    if (attSessions.length === 0) return [null, null] as const;
-    const morning = attSessions.find((s) => /morning|phase\s*1|session\s*1/i.test(s.name)) ?? null;
-    const afternoon =
-      attSessions.find((s) => s.id !== morning?.id && /afternoon|phase\s*2|session\s*2/i.test(s.name)) ??
-      null;
-    const openSessions = attSessions.filter((s) => s.state === 'open');
-    const p1 =
-      (morning && morning.state === 'open' ? morning : null) ??
-      openSessions[0] ??
-      morning ??
-      attSessions[0] ??
-      null;
+  const [checkinSession, phase1Session, phase2Session] = useMemo(() => {
+    if (attSessions.length === 0) return [null, null, null] as const;
+    const p1 = attSessions.find((s) => /morning|phase\s*1|\bp1\b/i.test(s.name)) ?? null;
     const p2 =
-      (afternoon && afternoon.id !== p1?.id && afternoon.state === 'open' ? afternoon : null) ??
-      openSessions.find((s) => s.id !== p1?.id) ??
-      (afternoon && afternoon.id !== p1?.id ? afternoon : null) ??
-      attSessions.find((s) => s.id !== p1?.id) ??
+      attSessions.find((s) => s.id !== p1?.id && /afternoon|phase\s*2|\bp2\b/i.test(s.name)) ??
       null;
-    return [p1, p2] as const;
+    const checkin =
+      attSessions.find(
+        (s) =>
+          s.id !== p1?.id &&
+          s.id !== p2?.id &&
+          /primary|check-?in|entry|staging/i.test(s.name),
+      ) ??
+      attSessions.find((s) => s.id !== p1?.id && s.id !== p2?.id) ??
+      null;
+    return [checkin, p1, p2] as const;
   }, [attSessions]);
 
   const presentBySession = useMemo(() => {
@@ -373,30 +369,20 @@ export function TeamsPage() {
     return map;
   }, [attRecords]);
 
-  const getPhaseBadge = (team: TeamView, session: AttendanceSession | null, label: string) => {
-    const total = team.member_count;
+  const renderParticipantAttendanceBadge = (
+    participantId: string,
+    session: AttendanceSession | null,
+    fallbackPresent = false,
+  ) => {
     const present = session
-      ? team.members.filter((m) => presentBySession.get(session.id)?.has(m.id)).length
-      : 0;
-    const title = session ? `${session.name}: ${present}/${total} present` : `${label}: No session`;
-
-    if (total > 0 && present >= total) {
-      return (
-        <Badge variant="success" title={title}>
-          {label} ✓ {present}/{total}
-        </Badge>
-      );
-    }
-    if (present > 0) {
-      return (
-        <Badge variant="indigo" title={title}>
-          {label} {present}/{total}
-        </Badge>
-      );
-    }
+      ? Boolean(presentBySession.get(session.id)?.has(participantId))
+      : fallbackPresent;
     return (
-      <Badge variant="default" title={title}>
-        {label} Pending
+      <Badge
+        variant={present ? 'success' : 'default'}
+        title={session ? session.name : undefined}
+      >
+        {present ? 'Present' : 'Pending'}
       </Badge>
     );
   };
@@ -665,7 +651,9 @@ export function TeamsPage() {
                       <th className="px-4 py-3">Roll No</th>
                       <th className="px-4 py-3">Phone</th>
                       <th className="px-4 py-3">Team</th>
-                      <th className="px-4 py-3">Attendance</th>
+                      <th className="px-4 py-3">Check-in</th>
+                      <th className="px-4 py-3">P1 Attendance</th>
+                      <th className="px-4 py-3">P2 Attendance</th>
                       <th className="px-4 py-3">ID Card</th>
                     </tr>
                   </thead>
@@ -700,9 +688,17 @@ export function TeamsPage() {
                           )}
                         </td>
                         <td className="px-4 py-3">
-                          <Badge variant={p.attendance_status === 'present' ? 'success' : 'default'}>
-                            {p.attendance_status === 'present' ? 'Present' : 'Absent'}
-                          </Badge>
+                          {renderParticipantAttendanceBadge(
+                            p.id,
+                            checkinSession,
+                            p.attendance_status === 'present',
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          {renderParticipantAttendanceBadge(p.id, phase1Session)}
+                        </td>
+                        <td className="px-4 py-3">
+                          {renderParticipantAttendanceBadge(p.id, phase2Session)}
                         </td>
                         <td className="px-4 py-3">
                           <button
@@ -741,7 +737,6 @@ export function TeamsPage() {
                     <th className="px-4 py-3">Members</th>
                     <th className="px-4 py-3">Problem Statement</th>
                     <th className="px-4 py-3">PS Lock</th>
-                    <th className="px-4 py-3">Attendance (2 Phases)</th>
                     <th className="px-4 py-3">Submission</th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
@@ -800,12 +795,6 @@ export function TeamsPage() {
                         ) : (
                           <Badge variant="warning">Not Locked</Badge>
                         )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {getPhaseBadge(team, phase1Session, 'P1')}
-                          {getPhaseBadge(team, phase2Session, 'P2')}
-                        </div>
                       </td>
                       <td className="px-4 py-3">
                         <Badge variant={team.submission_status === 'submitted' ? 'success' : 'warning'}>

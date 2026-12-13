@@ -1,8 +1,29 @@
-import { AlertTriangle, CheckCircle2, Search, Shield, ShieldAlert, ShieldCheck, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Search, Shield, ShieldAlert, ShieldCheck, Users, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { certificatesApi } from '../certificates/certificatesApi';
 import type { VerificationFieldSetting, VerifyCredentialResponse } from '../certificates/types';
+
+interface TeamVerifyMember {
+  name: string;
+  roll_no: string | null;
+  branch: string | null;
+  role: string;
+}
+
+interface TeamVerifyResponse {
+  ok: boolean;
+  error?: string;
+  team_name?: string;
+  team_code?: string;
+  is_formed?: boolean;
+  leader_name?: string;
+  domain?: string | null;
+  problem_code?: string | null;
+  problem_title?: string | null;
+  members?: TeamVerifyMember[];
+}
 
 const DEFAULT_FIELDS: VerificationFieldSetting[] = [
   { key: 'publicId', label: 'Certificate ID', visible: true, order: 1 },
@@ -15,14 +36,17 @@ const DEFAULT_FIELDS: VerificationFieldSetting[] = [
 export function PublicVerifyPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialId = searchParams.get('id') || searchParams.get('verify') || '';
+  const initialTeam = searchParams.get('team') || '';
 
   const [inputId, setInputId] = useState(initialId);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<VerifyCredentialResponse | null>(null);
+  const [teamResult, setTeamResult] = useState<TeamVerifyResponse | null>(null);
 
   const runLookup = useCallback(async (rawId: string) => {
     const clean = rawId.trim();
     if (!clean) return;
+    setTeamResult(null);
     setLoading(true);
     try {
       const res = await certificatesApi.verifyCredential(clean);
@@ -32,11 +56,36 @@ export function PublicVerifyPage() {
     }
   }, []);
 
+  const runTeamLookup = useCallback(async (rawTeamCode: string) => {
+    const clean = rawTeamCode.trim().toUpperCase();
+    if (!clean) return;
+    setResult(null);
+    setLoading(true);
+    try {
+      if (!isSupabaseConfigured || !supabase) {
+        setTeamResult({ ok: false, error: 'Verification service is not configured.' });
+        return;
+      }
+      const { data, error } = await supabase.rpc('ptp_verify_team', {
+        p_team_code: clean,
+      });
+      if (error || !data) {
+        setTeamResult({ ok: false, error: error?.message || 'Team not found.' });
+        return;
+      }
+      setTeamResult(data as TeamVerifyResponse);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    if (initialId.trim()) {
+    if (initialTeam.trim()) {
+      void runTeamLookup(initialTeam);
+    } else if (initialId.trim()) {
       void runLookup(initialId);
     }
-  }, [initialId, runLookup]);
+  }, [initialId, initialTeam, runLookup, runTeamLookup]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -117,6 +166,89 @@ export function PublicVerifyPage() {
             </button>
           </form>
         </section>
+
+        {teamResult?.ok && teamResult.team_name && (
+          <section className="overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-xs">
+            <div className="flex items-start justify-between gap-3 border-b border-emerald-100 bg-emerald-50 p-5">
+              <div className="flex items-start gap-3">
+                <Users className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
+                <div>
+                  <p className="text-sm font-bold tracking-wide text-emerald-950">VERIFIED TEAM</p>
+                  <p className="mt-0.5 text-sm text-emerald-900">
+                    Official Prompt to Product 2026 registered team pass.
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full border border-emerald-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                {teamResult.is_formed ? 'LOCKED' : 'DRAFT'}
+              </span>
+            </div>
+
+            <dl className="divide-y divide-slate-100">
+              <div className="px-5 py-3.5">
+                <dt className="text-xs font-medium text-slate-500">Team Name</dt>
+                <dd className="mt-0.5 text-base font-bold text-slate-900">{teamResult.team_name}</dd>
+              </div>
+              <div className="grid grid-cols-2 divide-x divide-slate-100">
+                <div className="px-5 py-3.5">
+                  <dt className="text-xs font-medium text-slate-500">Team Code</dt>
+                  <dd className="mt-0.5 font-mono text-sm font-semibold text-slate-900">
+                    {teamResult.team_code}
+                  </dd>
+                </div>
+                <div className="px-5 py-3.5">
+                  <dt className="text-xs font-medium text-slate-500">Team Lead</dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-slate-900">
+                    {teamResult.leader_name || '—'}
+                  </dd>
+                </div>
+              </div>
+              {teamResult.problem_code && (
+                <div className="px-5 py-3.5">
+                  <dt className="text-xs font-medium text-slate-500">Problem Statement</dt>
+                  <dd className="mt-0.5 text-sm font-semibold text-slate-900">
+                    <span className="font-mono text-blue-700">{teamResult.problem_code}</span>{' '}
+                    {teamResult.problem_title}
+                  </dd>
+                  {teamResult.domain && (
+                    <p className="mt-0.5 text-xs text-slate-500">{teamResult.domain}</p>
+                  )}
+                </div>
+              )}
+              <div className="px-5 py-3.5">
+                <dt className="mb-2 text-xs font-medium text-slate-500">
+                  Team Members ({teamResult.members?.length ?? 0})
+                </dt>
+                <dd className="space-y-1.5">
+                  {(teamResult.members ?? []).map((m, idx) => (
+                    <div
+                      key={`${m.roll_no ?? idx}-${m.name}`}
+                      className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
+                    >
+                      <div>
+                        <span className="font-semibold text-slate-900">{m.name}</span>
+                        {m.branch && <span className="ml-2 text-slate-500">{m.branch}</span>}
+                      </div>
+                      <span className="font-mono text-slate-600">{m.roll_no || '—'}</span>
+                    </div>
+                  ))}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        )}
+
+        {teamResult && !teamResult.ok && (
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-slate-500" />
+            <div>
+              <p className="text-sm font-bold text-slate-900">TEAM NOT FOUND</p>
+              <p className="mt-0.5 text-sm text-slate-600">
+                {teamResult.error || 'No team matches this Team Code.'}
+              </p>
+            </div>
+          </section>
+        )}
 
         {result?.status === 'valid' && result.publicFields && (
           <section className="overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-xs">
