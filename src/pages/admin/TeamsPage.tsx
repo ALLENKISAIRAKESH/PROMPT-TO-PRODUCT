@@ -7,6 +7,7 @@ import {
   Edit3,
   ExternalLink,
   IdCard,
+  Lock,
   Search,
   Trash2,
   UserMinus,
@@ -650,6 +651,7 @@ export function TeamsPage() {
                     <th className="px-4 py-3">Leader</th>
                     <th className="px-4 py-3">Members</th>
                     <th className="px-4 py-3">Problem Statement</th>
+                    <th className="px-4 py-3">PS Lock</th>
                     <th className="px-4 py-3">Submission</th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
@@ -693,8 +695,20 @@ export function TeamsPage() {
                             </strong>{' '}
                             {team.problem_statement.title}
                           </span>
+                        ) : team.problem_statement_id ? (
+                          <span className="text-emerald-400">Selected</span>
                         ) : (
                           <span className="text-slate-400">Not selected</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        {team.problem_statement_id ? (
+                          <Badge variant="success">
+                            <Lock className="h-3 w-3" />
+                            Locked
+                          </Badge>
+                        ) : (
+                          <Badge variant="warning">Not Locked</Badge>
                         )}
                       </td>
                       <td className="px-4 py-3">
