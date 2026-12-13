@@ -8,6 +8,7 @@ import {
   ExternalLink,
   IdCard,
   Search,
+  Trash2,
   UserMinus,
   Users,
 } from 'lucide-react';
@@ -43,6 +44,7 @@ function TeamDetailContent({
   maxSize,
   onSaveTeam,
   onRemoveMember,
+  onDeleteTeam,
 }: {
   team: TeamView;
   problems: ProblemStatement[];
@@ -50,12 +52,14 @@ function TeamDetailContent({
   maxSize: number;
   onSaveTeam: (teamId: string, patch: { name: string; code: string; problem_statement_id: string | null }) => Promise<void>;
   onRemoveMember: (teamId: string, participantId: string) => Promise<void>;
+  onDeleteTeam: (teamId: string) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(team.name);
   const [code, setCode] = useState(team.code);
   const [problemId, setProblemId] = useState<string>(team.problem_statement_id ?? '');
   const [confirmRemove, setConfirmRemove] = useState<ParticipantView | null>(null);
+  const [confirmDeleteTeam, setConfirmDeleteTeam] = useState(false);
 
   useEffect(() => {
     setName(team.name);
@@ -101,10 +105,16 @@ function TeamDetailContent({
             </strong>
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setEditing((v) => !v)}>
-          <Edit3 className="h-3.5 w-3.5" />
-          {editing ? 'Cancel Edit' : 'Edit Team'}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setEditing((v) => !v)}>
+            <Edit3 className="h-3.5 w-3.5" />
+            {editing ? 'Cancel Edit' : 'Edit Team'}
+          </Button>
+          <Button variant="danger" size="sm" onClick={() => setConfirmDeleteTeam(true)}>
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete Team
+          </Button>
+        </div>
       </div>
 
       {editing && (
@@ -241,6 +251,18 @@ function TeamDetailContent({
         description={`Remove ${confirmRemove?.name} from team ${team.name}? They will become an unassigned participant.`}
         confirmLabel="Remove Member"
       />
+
+      <ConfirmDialog
+        open={confirmDeleteTeam}
+        onClose={() => setConfirmDeleteTeam(false)}
+        onConfirm={async () => {
+          await onDeleteTeam(team.id);
+          setConfirmDeleteTeam(false);
+        }}
+        title="Delete Team"
+        description={`Delete team "${team.name}" (${team.code})? This will remove the team, its members from the participants list, and any team submission.`}
+        confirmLabel="Delete Team"
+      />
     </div>
   );
 }
@@ -293,9 +315,14 @@ export function TeamsPage() {
     setPage(1);
   }, [tab, search, attendanceFilter, idCardFilter, teamFlagFilter]);
 
+  const teamParticipants = useMemo(
+    () => participants.filter((p) => p.team_id !== null),
+    [participants],
+  );
+
   const filteredParticipants = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return participants.filter((p) => {
+    return teamParticipants.filter((p) => {
       if (attendanceFilter !== 'all' && p.attendance_status !== attendanceFilter) return false;
       if (idCardFilter !== 'all' && p.id_card_status !== idCardFilter) return false;
       if (!q) return true;
@@ -307,7 +334,7 @@ export function TeamsPage() {
         (p.team_name ?? '').toLowerCase().includes(q)
       );
     });
-  }, [participants, search, attendanceFilter, idCardFilter]);
+  }, [teamParticipants, search, attendanceFilter, idCardFilter]);
 
   const filteredTeams = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -350,6 +377,24 @@ export function TeamsPage() {
     toast({ title: 'Member removed', description: 'Team roster has been updated.', type: 'info' });
   };
 
+  const handleDeleteTeam = async (teamId: string) => {
+    try {
+      await participantsService.deleteTeam(teamId);
+      if (routeTeamId === teamId) {
+        navigate('/admin/teams');
+      } else {
+        setDrawerTeamId(null);
+      }
+      toast({ title: 'Team deleted', description: 'The team has been removed.', type: 'success' });
+    } catch (err) {
+      toast({
+        title: 'Delete failed',
+        description: err instanceof Error ? err.message : 'Could not delete team.',
+        type: 'error',
+      });
+    }
+  };
+
   // Dedicated detail page view when navigated to /admin/teams/:teamId
   if (routeTeamId) {
     const routeTeam = teams.find((t) => t.id === routeTeamId);
@@ -369,6 +414,7 @@ export function TeamsPage() {
                 maxSize={limits.max}
                 onSaveTeam={handleSaveTeam}
                 onRemoveMember={handleRemoveMember}
+                onDeleteTeam={handleDeleteTeam}
               />
             </CardContent>
           </Card>
@@ -401,7 +447,7 @@ export function TeamsPage() {
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
             )}
           >
-            Participants ({participants.length})
+            Participants ({teamParticipants.length})
           </button>
           <button
             type="button"
@@ -735,6 +781,7 @@ export function TeamsPage() {
             maxSize={limits.max}
             onSaveTeam={handleSaveTeam}
             onRemoveMember={handleRemoveMember}
+            onDeleteTeam={handleDeleteTeam}
           />
         )}
       </Drawer>

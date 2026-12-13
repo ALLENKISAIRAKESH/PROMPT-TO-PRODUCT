@@ -172,7 +172,12 @@ export const participantAuthService = {
       throw new Error(profileError.message || 'Failed to load participant profile.');
     }
 
-    const isAdmin = participant?.role === 'admin';
+    if (!participant || participant.id_card_status === 'revoked') {
+      await supabase.auth.signOut();
+      throw new Error('Access denied: This account has been removed by an administrator.');
+    }
+
+    const isAdmin = participant.role === 'admin';
     const resolvedName =
       participant?.name ||
       (authData.user.user_metadata?.full_name as string | undefined) ||
@@ -196,6 +201,22 @@ export const participantAuthService = {
         avatarId: participant?.avatar_url ?? undefined,
       },
     };
+  },
+
+  async verifyActiveParticipant(): Promise<boolean> {
+    if (!isSupabaseConfigured || !supabase) return true;
+    const { data: userData } = await supabase.auth.getUser();
+    const uid = userData.user?.id;
+    if (!uid) return false;
+    const { data: participant, error } = await supabase
+      .from('participants')
+      .select('id, id_card_status')
+      .eq('auth_user_id', uid)
+      .maybeSingle();
+    if (error || !participant || participant.id_card_status === 'revoked') {
+      return false;
+    }
+    return true;
   },
 
   async signOutTeamLeader(): Promise<void> {

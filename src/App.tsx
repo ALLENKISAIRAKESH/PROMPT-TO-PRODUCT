@@ -338,6 +338,13 @@ function PublicApp() {
   useEffect(() => {
     if (!session || session.role !== 'user' || !isSupabaseConfigured) return;
     let active = true;
+    void participantAuthService.verifyActiveParticipant().then((isValid) => {
+      if (!active || isValid) return;
+      void participantAuthService.signOutTeamLeader();
+      sessionRef.current = null;
+      setSession(null);
+      setPage('home');
+    });
     void userTeamService.fetchMyTeam().then((remoteTeam) => {
       if (!active || !remoteTeam) return;
       setTeams((prev) => {

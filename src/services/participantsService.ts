@@ -125,6 +125,56 @@ export const participantsService = {
     });
   },
 
+  async deleteTeam(teamId: string): Promise<void> {
+    let remoteMemberIds: string[] = [];
+    if (isSupabaseConfigured && supabase) {
+      const { data: memberRows } = await supabase
+        .from('team_members')
+        .select('participant_id')
+        .eq('team_id', teamId);
+      remoteMemberIds = (memberRows ?? []).map((r: { participant_id: string }) => r.participant_id);
+
+      const { error } = await supabase.from('teams').delete().eq('id', teamId);
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      if (remoteMemberIds.length > 0) {
+        // Best-effort cleanup of team participants (skips any with issued certs/attendance FK)
+        for (const pid of remoteMemberIds) {
+          await supabase
+            .from('participants')
+            .delete()
+            .eq('id', pid)
+            .eq('role', 'participant');
+        }
+      }
+    }
+    updateMockDb((draft) => {
+      const target = draft.teams.find((t) => t.id === teamId);
+      const localMemberIds = new Set(
+        draft.team_members.filter((tm) => tm.team_id === teamId).map((tm) => tm.participant_id),
+      );
+      for (const pid of remoteMemberIds) localMemberIds.add(pid);
+
+      draft.teams = draft.teams.filter((t) => t.id !== teamId);
+      draft.team_members = draft.team_members.filter((tm) => tm.team_id !== teamId);
+      draft.participants = draft.participants.filter(
+        (p) => !localMemberIds.has(p.id),
+      );
+      draft.attendance = draft.attendance.filter((a) => !localMemberIds.has(a.participant_id));
+      draft.submissions = draft.submissions.filter((s) => s.team_id !== teamId);
+      draft.evaluations = draft.evaluations.filter((e) => e.team_id !== teamId);
+      if (target) {
+        pushActivity(draft, {
+          type: 'team_created',
+          title: 'Team deleted',
+          description: `Deleted team ${target.name} (${target.code}) and removed its members`,
+        });
+      }
+    });
+  },
+
   exportParticipantsExcel(participants: ParticipantView[]): void {
     const rows = participants.map((p) => ({
       Name: p.name,
