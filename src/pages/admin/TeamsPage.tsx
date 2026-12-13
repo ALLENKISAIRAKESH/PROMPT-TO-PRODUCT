@@ -294,6 +294,7 @@ export function TeamsPage() {
 
   const [drawerTeamId, setDrawerTeamId] = useState<string | null>(null);
   const [qrPreviewParticipant, setQrPreviewParticipant] = useState<ParticipantView | null>(null);
+  const [deleteParticipantTarget, setDeleteParticipantTarget] = useState<ParticipantView | null>(null);
   const [attSessions, setAttSessions] = useState<AttendanceSession[]>([]);
   const [attRecords, setAttRecords] = useState<AttendanceRecordRow[]>([]);
 
@@ -680,6 +681,7 @@ export function TeamsPage() {
                       <th className="px-4 py-3">P1 Attendance</th>
                       <th className="px-4 py-3">P2 Attendance</th>
                       <th className="px-4 py-3">ID Card</th>
+                      <th className="px-4 py-3 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -735,6 +737,16 @@ export function TeamsPage() {
                               {p.id_card_status}
                             </Badge>
                             <IdCard className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setDeleteParticipantTarget(p)}
+                            title={`Delete ${p.name}`}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-rose-500/30 text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </td>
                       </tr>
@@ -909,6 +921,34 @@ export function TeamsPage() {
           />
         )}
       </Drawer>
+
+      {/* Delete Participant Confirmation */}
+      <ConfirmDialog
+        open={Boolean(deleteParticipantTarget)}
+        onClose={() => setDeleteParticipantTarget(null)}
+        onConfirm={async () => {
+          if (!deleteParticipantTarget) return;
+          const target = deleteParticipantTarget;
+          setDeleteParticipantTarget(null);
+          try {
+            await participantsService.deleteParticipant(target.id);
+            toast({
+              title: 'Participant deleted',
+              description: `${target.name} was removed from the database and admin panel.`,
+              type: 'info',
+            });
+          } catch (err) {
+            toast({
+              title: 'Delete failed',
+              description: err instanceof Error ? err.message : 'Unable to delete participant.',
+              type: 'error',
+            });
+          }
+        }}
+        title="Delete Participant"
+        description={`Permanently delete ${deleteParticipantTarget?.name ?? 'this participant'} from the database, team roster, and authentication?`}
+        confirmLabel="Delete Participant"
+      />
 
       {/* Single Participant ID Card QR Preview Dialog */}
       <Dialog
