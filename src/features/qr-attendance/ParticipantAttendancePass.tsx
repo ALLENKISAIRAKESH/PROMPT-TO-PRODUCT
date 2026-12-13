@@ -266,10 +266,25 @@ export function ParticipantAttendancePass({
           </div>
         ) : (
           <div className="space-y-2.5">
-            {sessions.map((session) => (
-              <div
+            {sessions.map((session) => {
+              const targetTab: 'checkin' | 'p1' | 'p2' = /p1|phase\s*1|morning/i.test(
+                session.name,
+              )
+                ? 'p1'
+                : /p2|phase\s*2|afternoon/i.test(session.name)
+                  ? 'p2'
+                  : 'checkin';
+              const isSelected = activeQrTab === targetTab;
+              return (
+              <button
                 key={session.sessionId}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#222] bg-[#121212] px-4 py-3"
+                type="button"
+                onClick={() => setActiveQrTab(targetTab)}
+                className={`flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left transition cursor-pointer ${
+                  isSelected
+                    ? 'border-emerald-500/40 bg-[#151a17]'
+                    : 'border-[#222] bg-[#121212] hover:border-[#333]'
+                }`}
               >
                 <div className="flex items-center gap-3">
                   <div
@@ -324,8 +339,9 @@ export function ParticipantAttendancePass({
                       ? 'Open · Pending'
                       : session.sessionState}
                 </span>
-              </div>
-            ))}
+              </button>
+              );
+            })}
           </div>
         )}
       </div>

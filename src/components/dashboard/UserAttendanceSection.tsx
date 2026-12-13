@@ -34,7 +34,7 @@ export function UserAttendanceSection({
         <div className="border-b border-[#222] pb-3.5">
           <h3 className="text-lg font-bold text-white">Attendance</h3>
           <p className="text-xs text-[#888]">
-            Present your live rotating QR pass at the check-in desk for each session.
+            Present your attendance QR pass at the check-in desk for Check-in, P1 Attendance, and P2 Attendance.
           </p>
         </div>
         <ParticipantAttendancePass application={application} team={team} />
