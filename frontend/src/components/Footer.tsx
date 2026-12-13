@@ -21,8 +21,8 @@ export function Footer() {
     {
       title: 'Coordinators',
       links: [
-        { name: 'Allenki Sai Rakesh', href: 'tel:+919032908217' },
-        { name: 'Patta SVS Abhinav', href: 'tel:+917075853225' },
+        { name: 'Allenki Sai Rakesh · +91 90329 08217', href: 'tel:+919032908217' },
+        { name: 'Patta SVS Abhinav · +91 70758 53225', href: 'tel:+917075853225' },
       ],
     },
     {
