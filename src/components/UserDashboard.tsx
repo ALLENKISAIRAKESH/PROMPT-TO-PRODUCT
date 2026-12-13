@@ -621,24 +621,13 @@ export function UserDashboard({
                 </button>
               );
             })}
-            <button
-              type="button"
-              onClick={onLogout}
-              title={isSidebarCollapsed ? 'Log Out' : undefined}
-              className={`flex shrink-0 items-center rounded-md py-2.5 text-left text-sm font-medium text-[#888] transition hover:bg-[#1a1a1a] hover:text-white md:mt-4 md:border-t md:border-[#222] md:pt-4 cursor-pointer ${
-                isSidebarCollapsed ? 'justify-center px-3 md:px-0' : 'gap-2.5 px-3.5'
-              }`}
-            >
-              <LogOut className="h-4 w-4 shrink-0" />
-              {!isSidebarCollapsed && <span>Log Out</span>}
-            </button>
           </nav>
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1 p-3.5 pb-24 sm:p-6 sm:pb-24 lg:p-8 md:h-screen md:overflow-y-auto md:pb-8">
+        <main className="flex-1 px-3.5 py-4 pb-24 sm:px-6 sm:py-5 sm:pb-24 lg:px-8 md:h-screen md:overflow-y-auto md:pb-8">
           {/* Desktop Top-Right Profile Corner */}
-          <div className="mb-5 hidden items-center justify-end gap-2.5 md:flex">
+          <div className="hidden items-center justify-end gap-2.5 md:flex md:-mb-9">
             <ThemeToggle compact />
             <div className="relative" ref={profileMenuRef}>
               <button
