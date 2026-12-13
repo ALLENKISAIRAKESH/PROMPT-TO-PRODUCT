@@ -3486,7 +3486,7 @@ const TrustStrip = () => {
       >
         {TRUST.label}
       </motion.p>
-      <ul className='cv-trust-logos mt-5 flex min-h-[29px] max-w-[340px] flex-wrap items-center justify-center gap-3 sm:max-w-none sm:flex-nowrap lg:mt-[max(16px,calc(24*var(--cv-u)))]'>
+      <ul className='cv-trust-logos mt-5 flex min-h-[29px] max-w-[340px] flex-wrap items-center justify-center gap-6 sm:max-w-none sm:flex-nowrap sm:gap-10 lg:mt-[max(16px,calc(24*var(--cv-u)))]'>
         {TRUST.customLogos?.map((item, index) => (
           <motion.li
             key={item.src}
@@ -3495,13 +3495,11 @@ const TrustStrip = () => {
             animate={{ opacity: 1, transform: 'translateY(0px)' }}
             transition={{ duration: 0.45, delay: ENTRANCE.trust + 0.08 + index * 0.06, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className='flex h-12 items-center justify-center rounded-xl border border-white/15 bg-white/95 px-3.5 py-1.5 shadow-sm transition hover:border-white/40 hover:bg-white sm:h-14'>
-              <img
-                src={item.src}
-                alt={item.alt}
-                className='h-full w-auto max-w-[140px] object-contain grayscale-[25%] transition duration-200 hover:grayscale-0'
-              />
-            </div>
+            <img
+              src={item.src}
+              alt={item.alt}
+              className='h-9 w-auto max-w-[140px] object-contain brightness-0 invert opacity-75 transition duration-200 hover:opacity-100 sm:h-11'
+            />
           </motion.li>
         ))}
         {TRUST.logos.map((key, index) => {

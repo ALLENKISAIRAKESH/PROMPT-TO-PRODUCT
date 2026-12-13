@@ -126,9 +126,9 @@ export function Hero({
         label: '',
         logos: [],
         customLogos: [
-          { src: '/logos/iic.jpg', alt: "Institution's Innovation Council" },
-          { src: '/logos/mlrs-isf.jpg', alt: 'MLRS Innovation & Startup Foundation' },
-          { src: '/logos/mlrs-emblem.jpg', alt: 'MLRS Empowering Through Innovations' },
+          { src: '/logos/iic.png', alt: "Institution's Innovation Council" },
+          { src: '/logos/mlrs-isf.png', alt: 'MLRS Innovation & Startup Foundation' },
+          { src: '/logos/mlrs-emblem.png', alt: 'MLRS Empowering Through Innovations' },
         ],
       }}
       autoplay={{ verifyAfter: 0.6, cycleAfter: 2.5, cycleEvery: 2.6 }}
