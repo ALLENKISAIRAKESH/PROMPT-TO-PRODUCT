@@ -12,6 +12,8 @@ interface UserProblemStatementSectionProps {
   selectedProblemId: string | null;
   myTeam: TeamDetails | null;
   allTeams: TeamDetails[];
+  problems?: ProblemStatement[];
+  remoteTeamCounts?: Record<string, number>;
   onSelectProblem: (problemId: string) => void;
   onClearProblem?: () => void;
 }
@@ -29,6 +31,8 @@ export function UserProblemStatementSection({
   selectedProblemId,
   myTeam,
   allTeams,
+  problems,
+  remoteTeamCounts,
   onSelectProblem,
   onClearProblem,
 }: UserProblemStatementSectionProps) {
@@ -61,11 +65,15 @@ export function UserProblemStatementSection({
     myTeam?.members.find((m) => m.email?.toLowerCase() === myTeam.leadEmail.toLowerCase())
       ?.name ?? myTeam?.leadEmail;
 
+  const catalog = problems && problems.length > 0 ? problems : PROBLEM_STATEMENTS;
   const selectedProblem =
-    PROBLEM_STATEMENTS.find((ps) => ps.id === selectedProblemId) ?? null;
+    catalog.find((ps) => ps.id === selectedProblemId) ?? null;
 
-  const getTeamsCountForProblem = (problemId: string) =>
-    allTeams.filter((t) => t.problemStatementId === problemId).length;
+  const getTeamsCountForProblem = (problemId: string) => {
+    const remoteCount = remoteTeamCounts?.[problemId] ?? 0;
+    const localCount = allTeams.filter((t) => t.problemStatementId === problemId).length;
+    return Math.max(remoteCount, localCount);
+  };
 
   /* ── ONCE SELECTED: SHOW ONLY THE CHOSEN PS ────────────────────── */
   if (selectedProblem) {
@@ -216,9 +224,9 @@ export function UserProblemStatementSection({
     ? Math.min(100, Math.round((openedTaken / openedProblem.maxTeams) * 100))
     : 0;
 
-  const domains = Array.from(new Set(PROBLEM_STATEMENTS.map((ps) => ps.domain)));
+  const domains = Array.from(new Set(catalog.map((ps) => ps.domain)));
   const visibleProblems = selectedDomain
-    ? PROBLEM_STATEMENTS.filter((ps) => ps.domain === selectedDomain)
+    ? catalog.filter((ps) => ps.domain === selectedDomain)
     : [];
 
   return (
@@ -293,7 +301,7 @@ export function UserProblemStatementSection({
             className="grid gap-4 sm:grid-cols-2"
           >
             {domains.map((domain, idx) => {
-              const domainProblems = PROBLEM_STATEMENTS.filter((ps) => ps.domain === domain);
+              const domainProblems = catalog.filter((ps) => ps.domain === domain);
               const totalSlotsLeft = domainProblems.reduce(
                 (acc, ps) => acc + Math.max(0, ps.maxTeams - getTeamsCountForProblem(ps.id)),
                 0,

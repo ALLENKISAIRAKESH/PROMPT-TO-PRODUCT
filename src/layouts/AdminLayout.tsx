@@ -7,10 +7,8 @@ import {
   LayoutDashboard,
   Lightbulb,
   LogOut,
-  Mail,
   Menu,
   QrCode,
-  Settings,
   Users,
   X,
 } from 'lucide-react';
@@ -21,6 +19,7 @@ import { useToast } from '../components/ui/toast';
 import { useAdminAuth } from '../contexts/AdminAuthContext';
 import { useHackathonTimer } from '../contexts/TimerContext';
 import { cn, formatDurationHMS, getInitials } from '../lib/utils';
+import { supabaseSync } from '../services/supabaseSync';
 
 const NAV_ITEMS = [
   { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
@@ -30,8 +29,6 @@ const NAV_ITEMS = [
   { label: 'Hackathon Timer', path: '/admin/timer', icon: Clock },
   { label: 'Submissions', path: '/admin/submissions', icon: FolderGit2 },
   { label: 'Winners', path: '/admin/winners', icon: Award },
-  { label: 'Email Templates', path: '/admin/emails', icon: Mail },
-  { label: 'Settings', path: '/admin/settings', icon: Settings },
 ];
 
 const ROUTE_TITLES: Record<string, string> = {
@@ -42,8 +39,6 @@ const ROUTE_TITLES: Record<string, string> = {
   '/admin/timer': 'Hackathon Timer',
   '/admin/submissions': 'Submissions',
   '/admin/winners': 'Winners',
-  '/admin/emails': 'Email Templates',
-  '/admin/settings': 'Settings',
 };
 
 export function AdminLayout() {
@@ -60,6 +55,14 @@ export function AdminLayout() {
   useEffect(() => {
     setMobileOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    void supabaseSync.hydrateAdminStore(true);
+    const interval = window.setInterval(() => {
+      void supabaseSync.hydrateAdminStore(true);
+    }, 25_000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -282,14 +285,6 @@ export function AdminLayout() {
                     </p>
                   </div>
                   <div className="mt-1 space-y-0.5">
-                    <Link
-                      to="/admin/settings"
-                      onClick={() => setDropdownOpen(false)}
-                      className="flex items-center gap-2 rounded-md px-3 py-2 text-xs font-medium text-[#ccc] hover:bg-[#1a1a1a] hover:text-white"
-                    >
-                      <Settings className="h-3.5 w-3.5" />
-                      Admin Settings
-                    </Link>
                     <button
                       type="button"
                       onClick={handleLogout}

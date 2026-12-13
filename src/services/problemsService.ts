@@ -1,6 +1,21 @@
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { ProblemStatement, TeamView } from '../types/admin';
 import { getMockDb, subscribeMockDb, updateMockDb } from './mockStore';
 import { buildTeamViews } from './participantsService';
+
+async function syncProblemUpsert(ps: ProblemStatement): Promise<void> {
+  if (!isSupabaseConfigured || !supabase) return;
+  await supabase.from('problem_statements').upsert({
+    id: ps.id,
+    code: ps.code,
+    title: ps.title,
+    description: ps.description,
+    domain: ps.domain,
+    max_teams: ps.max_teams,
+    is_published: ps.is_published,
+    created_at: ps.created_at,
+  });
+}
 
 export interface ProblemStatementWithTeams extends ProblemStatement {
   selected_teams: TeamView[];
@@ -24,14 +39,19 @@ export const problemsService = {
   create(
     input: Omit<ProblemStatement, 'id' | 'created_at'>,
   ): ProblemStatement {
+    const id =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `ps-${Date.now()}`;
     const created: ProblemStatement = {
       ...input,
-      id: `ps-${Date.now()}`,
+      id,
       created_at: new Date().toISOString(),
     };
     updateMockDb((draft) => {
       draft.problem_statements.push(created);
     });
+    void syncProblemUpsert(created);
     return created;
   },
 
@@ -39,12 +59,17 @@ export const problemsService = {
     id: string,
     patch: Partial<Omit<ProblemStatement, 'id' | 'created_at'>>,
   ): void {
+    let updatedRow: ProblemStatement | undefined;
     updateMockDb((draft) => {
       const idx = draft.problem_statements.findIndex((ps) => ps.id === id);
       if (idx >= 0) {
         draft.problem_statements[idx] = { ...draft.problem_statements[idx], ...patch };
+        updatedRow = draft.problem_statements[idx];
       }
     });
+    if (updatedRow) {
+      void syncProblemUpsert(updatedRow);
+    }
   },
 
   remove(id: string): void {
@@ -59,6 +84,9 @@ export const problemsService = {
         }
       });
     });
+    if (isSupabaseConfigured && supabase) {
+      void supabase.from('problem_statements').delete().eq('id', id);
+    }
   },
 
   togglePublish(id: string, isPublished: boolean): void {
@@ -66,12 +94,23 @@ export const problemsService = {
   },
 
   toggleAllPublished(isPublished: boolean): void {
+    let updated: ProblemStatement[] = [];
     updateMockDb((draft) => {
       draft.problem_statements = draft.problem_statements.map((ps) => ({
         ...ps,
         is_published: isPublished,
       }));
+      updated = draft.problem_statements;
     });
+    if (isSupabaseConfigured && supabase && updated.length > 0) {
+      void supabase
+        .from('problem_statements')
+        .update({ is_published: isPublished })
+        .in(
+          'id',
+          updated.map((p) => p.id),
+        );
+    }
   },
 
   subscribe(listener: () => void): () => void {

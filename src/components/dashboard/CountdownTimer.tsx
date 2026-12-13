@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DotMatrixBackground } from '@/components/ui/modern-login-signup';
 import { useTheme } from '@/context/ThemeContext';
+import { useHackathonTimer } from '@/contexts/TimerContext';
 import { EVENT_INFO } from '../../data/hackathonData';
 
 export interface TimeLeft {
@@ -12,40 +13,25 @@ export interface TimeLeft {
   modeLabel: string;
 }
 
-const SPRINT_STORAGE_KEY = 'hacksphere_sprint_deadline';
-const FORTY_EIGHT_HOURS_MS = 48 * 60 * 60 * 1000;
-
-function getTargetTimestamp(): { targetMs: number; modeLabel: string } {
-  const eventTarget = new Date(EVENT_INFO.targetDateIso).getTime();
-  if (Number.isFinite(eventTarget) && eventTarget > Date.now()) {
-    return { targetMs: eventTarget, modeLabel: 'Event Kickoff Countdown' };
-  }
-
-  try {
-    const saved = window.localStorage.getItem(SPRINT_STORAGE_KEY);
-    if (saved) {
-      const parsed = Number(saved);
-      if (Number.isFinite(parsed) && parsed > Date.now()) {
-        return { targetMs: parsed, modeLabel: '48-Hour Hackathon Timer' };
-      }
-    }
-    const nextTarget = Date.now() + FORTY_EIGHT_HOURS_MS;
-    window.localStorage.setItem(SPRINT_STORAGE_KEY, String(nextTarget));
-    return { targetMs: nextTarget, modeLabel: '48-Hour Hackathon Timer' };
-  } catch {
-    return { targetMs: Date.now() + FORTY_EIGHT_HOURS_MS, modeLabel: '48-Hour Hackathon Timer' };
-  }
-}
-
 function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-function computeTimeLeft(targetMs: number, modeLabel: string): TimeLeft {
-  const diff = Math.max(0, targetMs - Date.now());
-  const totalHours = Math.floor(diff / (1000 * 60 * 60));
-  const minutes = Math.floor((diff / (1000 * 60)) % 60);
-  const seconds = Math.floor((diff / 1000) % 60);
+export function useHackathonCountdown(): TimeLeft {
+  const { timerState, remainingSeconds } = useHackathonTimer();
+
+  const totalHours = Math.floor(remainingSeconds / 3600);
+  const minutes = Math.floor((remainingSeconds % 3600) / 60);
+  const seconds = remainingSeconds % 60;
+
+  const modeLabel =
+    timerState.status === 'running'
+      ? 'Live Hackathon Timer'
+      : timerState.status === 'paused'
+        ? 'Hackathon Timer · Paused'
+        : timerState.status === 'ended'
+          ? 'Hackathon Ended'
+          : 'Hackathon Countdown · Ready';
 
   return {
     hours: pad(totalHours),
@@ -53,20 +39,6 @@ function computeTimeLeft(targetMs: number, modeLabel: string): TimeLeft {
     seconds: pad(seconds),
     modeLabel,
   };
-}
-
-export function useHackathonCountdown(): TimeLeft {
-  const [{ targetMs, modeLabel }] = useState(() => getTargetTimestamp());
-  const [timeLeft, setTimeLeft] = useState<TimeLeft>(() => computeTimeLeft(targetMs, modeLabel));
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setTimeLeft(computeTimeLeft(targetMs, modeLabel));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [targetMs, modeLabel]);
-
-  return timeLeft;
 }
 
 interface CountdownTimerProps {

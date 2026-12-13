@@ -14,8 +14,10 @@ export function AdminLoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [email, setEmail] = useState('admin@pixelhacks.dev');
-  const [password, setPassword] = useState('pixelhacks2026');
+  const [email, setEmail] = useState(
+    isSupabaseConfigured ? 'satyanandthigulla@gmail.com' : 'admin@pixelhacks.dev',
+  );
+  const [password, setPassword] = useState(isSupabaseConfigured ? '' : 'pixelhacks2026');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 

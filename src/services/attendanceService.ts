@@ -1,3 +1,4 @@
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { AttendanceRecord, ParticipantView } from '../types/admin';
 import { exportRowsToExcel } from './excelExport';
 import { getMockDb, pushActivity, subscribeMockDb, updateMockDb } from './mockStore';
@@ -61,11 +62,12 @@ export const attendanceService = {
       return { alreadyPresent: true, participant: current };
     }
 
+    const markedAt = new Date().toISOString();
     updateMockDb((draft) => {
       draft.attendance.unshift({
         id: `att-${Date.now()}`,
         participant_id: participantId,
-        marked_at: new Date().toISOString(),
+        marked_at: markedAt,
         method,
         marked_by: markedBy,
       });
@@ -75,6 +77,18 @@ export const attendanceService = {
         description: `${current.name} marked present via ${method.toUpperCase()}`,
       });
     });
+
+    if (isSupabaseConfigured && supabase) {
+      await supabase.from('attendance').upsert(
+        {
+          participant_id: participantId,
+          marked_at: markedAt,
+          method,
+          marked_by: markedBy,
+        },
+        { onConflict: 'participant_id' },
+      );
+    }
 
     const updated = buildParticipantViews().find((p) => p.id === participantId)!;
     return { alreadyPresent: false, participant: updated };

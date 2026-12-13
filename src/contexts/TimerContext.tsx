@@ -21,11 +21,19 @@ export function TimerProvider({ children }: { children: ReactNode }) {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
+    void timerService.fetchFromSupabase();
+    const syncInterval = window.setInterval(() => {
+      void timerService.fetchFromSupabase();
+    }, 20_000);
+
     const unsub = timerService.subscribe((next) => {
       setTimerState(next);
       setNowMs(Date.now());
     });
-    return unsub;
+    return () => {
+      window.clearInterval(syncInterval);
+      unsub();
+    };
   }, []);
 
   useEffect(() => {

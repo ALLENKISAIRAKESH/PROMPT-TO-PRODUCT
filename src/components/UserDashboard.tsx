@@ -15,6 +15,7 @@ import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { useAvatar } from '@/context/AvatarContext';
 import { getAvatarsByGender } from '@/data/avatars';
+import { supabaseSync } from '@/services/supabaseSync';
 import { findMemberConflict } from '@/utils/teamAccess';
 import { EVENT_INFO, PROBLEM_STATEMENTS } from '../data/hackathonData';
 import type {
@@ -22,6 +23,7 @@ import type {
   AttendanceCheckpoint,
   AuthSession,
   HackerApplication,
+  ProblemStatement,
   ProjectSubmission,
   RegistrationPayload,
   TeamDetails,
@@ -190,6 +192,53 @@ export function UserDashboard({
   const [workspace, setWorkspace] = useState<UserWorkspaceState | null>(() =>
     existingApplication ? loadWorkspace(existingApplication.email) : null,
   );
+  const [remoteProblems, setRemoteProblems] = useState<ProblemStatement[]>([]);
+  const [remoteTeamCounts, setRemoteTeamCounts] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    let active = true;
+    void supabaseSync.fetchPublishedProblems().then((res) => {
+      if (!active || !res) return;
+      if (res.problems.length > 0) {
+        setRemoteProblems(res.problems);
+      }
+      setRemoteTeamCounts(res.teamCounts);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!existingApplication) return;
+    let active = true;
+    const myEmail = existingApplication.email.toLowerCase();
+    const currentTeam = teams.find((t) => t.leadEmail.toLowerCase() === myEmail);
+
+    void supabaseSync.isLeaderCheckedIn().then((att) => {
+      if (!active || !att.checkedIn) return;
+      setWorkspace((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          attendance: prev.attendance.map((c, idx) =>
+            idx === 0 ? { ...c, checkedIn: true, checkedInAt: att.markedAt ?? c.checkedInAt } : c,
+          ),
+        };
+      });
+    });
+
+    if (currentTeam?.isFormed) {
+      void supabaseSync.fetchMySubmission(currentTeam.teamCode).then((sub) => {
+        if (!active || !sub) return;
+        setWorkspace((prev) => (prev ? { ...prev, submission: sub } : prev));
+      });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [existingApplication?.email, teams.length]);
 
   useEffect(() => {
     const nextGender = existingApplication?.gender ?? 'male';
@@ -362,9 +411,10 @@ export function UserDashboard({
     const myTeam =
       teams.find((t) => t.leadEmail.toLowerCase() === myEmail) ?? null;
 
+    const problemCatalog = remoteProblems.length > 0 ? remoteProblems : PROBLEM_STATEMENTS;
     const selectedProblemId = myTeam?.problemStatementId ?? null;
     const selectedProblem =
-      PROBLEM_STATEMENTS.find((ps) => ps.id === selectedProblemId) ?? null;
+      problemCatalog.find((ps) => ps.id === selectedProblemId) ?? null;
     const showFormedTeamView = Boolean(myTeam && myTeam.isFormed);
 
     const handleSelectProblem = (problemId: string) => {
@@ -373,6 +423,9 @@ export function UserDashboard({
       }
       onUpdateTeam({ ...myTeam, problemStatementId: problemId });
       setWorkspace((prev) => (prev ? { ...prev, problemStatementId: problemId } : prev));
+      if (myTeam.isFormed) {
+        void supabaseSync.selectProblemForTeam(myTeam.teamCode, problemId);
+      }
     };
 
     const handleClearProblem = () => {
@@ -381,6 +434,9 @@ export function UserDashboard({
       }
       onUpdateTeam({ ...myTeam, problemStatementId: undefined });
       setWorkspace((prev) => (prev ? { ...prev, problemStatementId: null } : prev));
+      if (myTeam.isFormed) {
+        void supabaseSync.clearProblemForTeam(myTeam.teamCode);
+      }
     };
 
     return (
@@ -581,6 +637,8 @@ export function UserDashboard({
               selectedProblemId={myTeam?.problemStatementId ?? null}
               myTeam={myTeam}
               allTeams={teams}
+              problems={problemCatalog}
+              remoteTeamCounts={remoteTeamCounts}
               onSelectProblem={handleSelectProblem}
               onClearProblem={handleClearProblem}
             />
@@ -630,9 +688,12 @@ export function UserDashboard({
               submission={workspace.submission}
               selectedProblem={selectedProblem}
               myTeam={myTeam}
-              onSaveSubmission={(nextSubmission) =>
-                setWorkspace((prev) => (prev ? { ...prev, submission: nextSubmission } : prev))
-              }
+              onSaveSubmission={(nextSubmission) => {
+                setWorkspace((prev) => (prev ? { ...prev, submission: nextSubmission } : prev));
+                if (myTeam?.isFormed) {
+                  void supabaseSync.saveSubmission(myTeam.teamCode, nextSubmission);
+                }
+              }}
               onGoToProblems={() => navigateSection('problems')}
             />
           )}

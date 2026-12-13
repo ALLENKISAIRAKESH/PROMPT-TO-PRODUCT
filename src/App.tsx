@@ -22,9 +22,7 @@ import { AdminLayout } from './layouts/AdminLayout';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AttendanceScanPage } from './pages/admin/AttendanceScanPage';
 import { DashboardPage } from './pages/admin/DashboardPage';
-import { EmailsPage } from './pages/admin/EmailsPage';
 import { ProblemsPage } from './pages/admin/ProblemsPage';
-import { SettingsPage } from './pages/admin/SettingsPage';
 import { SubmissionsPage } from './pages/admin/SubmissionsPage';
 import { TeamsPage } from './pages/admin/TeamsPage';
 import { TimerPage } from './pages/admin/TimerPage';
@@ -652,8 +650,6 @@ export function App() {
                     <Route path="timer" element={<TimerPage />} />
                     <Route path="submissions" element={<SubmissionsPage />} />
                     <Route path="winners" element={<WinnersPage />} />
-                    <Route path="emails" element={<EmailsPage />} />
-                    <Route path="settings" element={<SettingsPage />} />
                   </Route>
                 </Route>
 

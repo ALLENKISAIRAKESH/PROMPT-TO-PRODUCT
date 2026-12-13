@@ -12,7 +12,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   Badge,
   Button,
@@ -167,13 +166,10 @@ export function AttendanceScanPage() {
           <div className="flex items-center gap-2">
             <Info className="h-4 w-4 shrink-0" />
             <span>
-              <strong>Attendance scanning is currently set to optional</strong> in Settings. You can
-              still check in participants here.
+              <strong>Attendance scanning is currently set to optional</strong>. You can still check
+              in participants here.
             </span>
           </div>
-          <Link to="/admin/settings" className="font-semibold underline">
-            Change in Settings
-          </Link>
         </div>
       )}
 

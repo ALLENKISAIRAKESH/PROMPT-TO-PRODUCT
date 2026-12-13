@@ -22,13 +22,44 @@ export function computeRemainingSeconds(timer: HackathonTimerState, nowMs = Date
 async function syncTimerToSupabase(nextState: HackathonTimerState): Promise<void> {
   if (!isSupabaseConfigured || !supabase) return;
   try {
-    await supabase.from('hackathon_timer').upsert(nextState);
+    await supabase.from('hackathon_timer').upsert({
+      id: 'main',
+      status: nextState.status,
+      start_time: nextState.start_time,
+      duration_seconds: nextState.duration_seconds,
+      remaining_seconds_at_pause: nextState.remaining_seconds_at_pause,
+      checkpoint_interval_minutes: nextState.checkpoint_interval_minutes,
+      announcement: nextState.announcement,
+      announcement_updated_at: nextState.announcement_updated_at,
+      updated_at: nextState.updated_at,
+    });
   } catch {
     // Non-blocking when schema isn't provisioned yet
   }
 }
 
 export const timerService = {
+  async fetchFromSupabase(): Promise<void> {
+    if (!isSupabaseConfigured || !supabase) return;
+    try {
+      const { data, error } = await supabase
+        .from('hackathon_timer')
+        .select('*')
+        .eq('id', 'main')
+        .maybeSingle();
+      if (!error && data) {
+        updateMockDb((draft) => {
+          draft.hackathon_timer = {
+            ...draft.hackathon_timer,
+            ...(data as Partial<HackathonTimerState>),
+          };
+        });
+      }
+    } catch {
+      // Ignore transient network errors
+    }
+  },
+
   getState(): HackathonTimerState {
     return getMockDb().hackathon_timer;
   },
