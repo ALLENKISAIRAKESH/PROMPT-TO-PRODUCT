@@ -135,6 +135,7 @@ export function getActiveClient(): SupabaseClient | null {
 
 async function pingClient(client: SupabaseClient | null): Promise<boolean> {
   if (!client) return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
   try {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 4500);
@@ -241,6 +242,8 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
 
 if (typeof window !== 'undefined' && isSupabaseConfigured) {
   void checkSupabaseHealth();
+  window.addEventListener('offline', () => void checkSupabaseHealth());
+  window.addEventListener('online', () => void checkSupabaseHealth());
   window.setInterval(() => {
     void checkSupabaseHealth();
   }, 30_000);

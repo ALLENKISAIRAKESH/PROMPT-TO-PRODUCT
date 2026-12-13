@@ -1,4 +1,4 @@
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { getActiveSupabaseMode, isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { AuthSession, RegistrationPayload, UserGender } from '../types/auth';
 
 export interface ParticipantAuthResult {
@@ -214,21 +214,41 @@ export const participantAuthService = {
 
   async verifyActiveParticipant(expectedEmail?: string): Promise<boolean> {
     if (!isSupabaseConfigured || !supabase) return true;
-    const { data: userData } = await supabase.auth.getUser();
-    const uid = userData.user?.id;
-    if (!uid) return false;
-    const { data: participant, error } = await supabase
-      .from('participants')
-      .select('id, email, role, id_card_status')
-      .eq('auth_user_id', uid)
-      .maybeSingle();
-    if (error || !participant || participant.id_card_status === 'revoked') {
-      return false;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+    if (getActiveSupabaseMode() === 'backup-server') return true;
+    try {
+      const { data: userData, error: userErr } = await supabase.auth.getUser();
+      if (userErr) {
+        const msg = userErr.message?.toLowerCase() ?? '';
+        if (msg.includes('fetch') || msg.includes('network') || msg.includes('abort')) {
+          return true;
+        }
+      }
+      const uid = userData.user?.id;
+      if (!uid) return false;
+      const { data: participant, error } = await supabase
+        .from('participants')
+        .select('id, email, role, id_card_status')
+        .eq('auth_user_id', uid)
+        .maybeSingle();
+      if (error) {
+        const msg = error.message?.toLowerCase() ?? '';
+        if (msg.includes('fetch') || msg.includes('network') || msg.includes('abort')) {
+          return true;
+        }
+        return false;
+      }
+      if (!participant || participant.id_card_status === 'revoked') {
+        return false;
+      }
+      if (expectedEmail && participant.email.toLowerCase() !== expectedEmail.toLowerCase()) {
+        return false;
+      }
+      return true;
+    } catch {
+      // Keep active session intact during transient offline/network errors
+      return true;
     }
-    if (expectedEmail && participant.email.toLowerCase() !== expectedEmail.toLowerCase()) {
-      return false;
-    }
-    return true;
   },
 
   async signOutTeamLeader(): Promise<void> {
