@@ -23,8 +23,6 @@ export function AntigravityDotField() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
     let width = 0;
     let height = 0;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -46,7 +44,7 @@ export function AntigravityDotField() {
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const spacing = 34;
+      const spacing = 32;
       const cols = Math.ceil(width / spacing) + 1;
       const rows = Math.ceil(height / spacing) + 1;
       const offsetX = (width - (cols - 1) * spacing) / 2;
@@ -65,7 +63,7 @@ export function AntigravityDotField() {
             y: homeY,
             vx: 0,
             vy: 0,
-            baseRadius: 1.35,
+            baseRadius: 1.45,
             color,
             phase: (r * 0.45 + c * 0.35) % (Math.PI * 2),
           });
@@ -74,95 +72,101 @@ export function AntigravityDotField() {
       dots = nextDots;
     };
 
-    const handleMouseMove = (e: MouseEvent) => {
+    const updatePointer = (clientX: number, clientY: number) => {
       const rect = canvas.getBoundingClientRect();
-      pointer.x = e.clientX - rect.left;
-      pointer.y = e.clientY - rect.top;
+      pointer.x = clientX - rect.left;
+      pointer.y = clientY - rect.top;
       pointer.active =
-        pointer.x >= -80 &&
-        pointer.y >= -80 &&
-        pointer.x <= rect.width + 80 &&
-        pointer.y <= rect.height + 80;
+        pointer.x >= -100 &&
+        pointer.y >= -100 &&
+        pointer.x <= rect.width + 100 &&
+        pointer.y <= rect.height + 100;
     };
 
-    const handleMouseLeave = () => {
+    const handlePointerMove = (e: PointerEvent) => updatePointer(e.clientX, e.clientY);
+    const handleMouseMove = (e: MouseEvent) => updatePointer(e.clientX, e.clientY);
+    const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length > 0) {
+        updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    };
+    const handlePointerLeave = () => {
       pointer.active = false;
     };
 
     buildGrid();
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(buildGrid) : null;
+    resizeObserver?.observe(canvas);
+
     window.addEventListener('resize', buildGrid);
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
-    window.addEventListener('mouseleave', handleMouseLeave);
+    window.addEventListener('touchmove', handleTouchMove, { passive: true });
+    window.addEventListener('mouseleave', handlePointerLeave);
+    window.addEventListener('touchend', handlePointerLeave);
 
     let tick = 0;
-    const influenceRadius = 175;
+    const influenceRadius = 210;
 
     const render = () => {
-      tick += 0.02;
+      tick += 0.022;
       ctx.clearRect(0, 0, width, height);
 
       for (let i = 0; i < dots.length; i++) {
         const d = dots[i];
+        const ambientX = Math.sin(tick + d.phase) * 1.6;
+        const ambientY = Math.cos(tick * 0.9 + d.phase) * 1.6;
+        let targetX = d.homeX + ambientX;
+        let targetY = d.homeY + ambientY;
 
-        if (!prefersReducedMotion) {
-          const ambientX = Math.sin(tick + d.phase) * 1.4;
-          const ambientY = Math.cos(tick * 0.9 + d.phase) * 1.4;
-          let targetX = d.homeX + ambientX;
-          let targetY = d.homeY + ambientY;
-
-          let proximity = 0;
-          if (pointer.active) {
-            const dx = d.x - pointer.x;
-            const dy = d.y - pointer.y;
-            const dist = Math.hypot(dx, dy);
-            if (dist < influenceRadius && dist > 0.001) {
-              proximity = 1 - dist / influenceRadius;
-              const push = proximity * proximity * 34;
-              // Gentle radial repel + subtle tangential swirl (Antigravity feel)
-              const nx = dx / dist;
-              const ny = dy / dist;
-              targetX += nx * push - ny * proximity * 10;
-              targetY += ny * push + nx * proximity * 10;
-            }
+        let proximity = 0;
+        if (pointer.active) {
+          const dx = d.x - pointer.x;
+          const dy = d.y - pointer.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < influenceRadius && dist > 0.001) {
+            proximity = 1 - dist / influenceRadius;
+            const push = proximity * proximity * 64;
+            const nx = dx / dist;
+            const ny = dy / dist;
+            targetX += nx * push - ny * proximity * 16;
+            targetY += ny * push + nx * proximity * 16;
           }
-
-          d.vx = (d.vx + (targetX - d.x) * 0.12) * 0.78;
-          d.vy = (d.vy + (targetY - d.y) * 0.12) * 0.78;
-          d.x += d.vx;
-          d.y += d.vy;
-
-          const radius = d.baseRadius + proximity * 1.9;
-          ctx.beginPath();
-          ctx.arc(d.x, d.y, radius, 0, Math.PI * 2);
-          if (proximity > 0.08) {
-            ctx.fillStyle = d.color;
-            ctx.globalAlpha = 0.25 + proximity * 0.7;
-          } else {
-            ctx.fillStyle = '#ffffff';
-            ctx.globalAlpha = 0.14;
-          }
-          ctx.fill();
-        } else {
-          ctx.beginPath();
-          ctx.arc(d.homeX, d.homeY, d.baseRadius, 0, Math.PI * 2);
-          ctx.fillStyle = '#ffffff';
-          ctx.globalAlpha = 0.14;
-          ctx.fill();
         }
+
+        d.vx = (d.vx + (targetX - d.x) * 0.14) * 0.78;
+        d.vy = (d.vy + (targetY - d.y) * 0.14) * 0.78;
+        d.x += d.vx;
+        d.y += d.vy;
+
+        const radius = d.baseRadius + proximity * 2.2;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, radius, 0, Math.PI * 2);
+        if (proximity > 0.06) {
+          ctx.fillStyle = d.color;
+          ctx.globalAlpha = 0.3 + proximity * 0.7;
+        } else {
+          ctx.fillStyle = '#ffffff';
+          ctx.globalAlpha = 0.16;
+        }
+        ctx.fill();
       }
 
       ctx.globalAlpha = 1;
-      if (!prefersReducedMotion) {
-        rafId = window.requestAnimationFrame(render);
-      }
+      rafId = window.requestAnimationFrame(render);
     };
 
     render();
 
     return () => {
+      resizeObserver?.disconnect();
       window.removeEventListener('resize', buildGrid);
+      window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseleave', handleMouseLeave);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('mouseleave', handlePointerLeave);
+      window.removeEventListener('touchend', handlePointerLeave);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, []);
@@ -171,7 +175,7 @@ export function AntigravityDotField() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none h-full w-full block"
+      className="pointer-events-none block h-full w-full"
     />
   );
 }
