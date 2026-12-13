@@ -65,7 +65,7 @@ export function UserProblemStatementSection({
     myTeam?.members.find((m) => m.email?.toLowerCase() === myTeam.leadEmail.toLowerCase())
       ?.name ?? myTeam?.leadEmail;
 
-  const catalog = problems && problems.length > 0 ? problems : PROBLEM_STATEMENTS;
+  const catalog = problems !== undefined ? problems : PROBLEM_STATEMENTS;
   const selectedProblem =
     catalog.find((ps) => ps.id === selectedProblemId) ?? null;
 
@@ -405,9 +405,9 @@ export function UserProblemStatementSection({
                   </div>
 
                   <h4 className="mt-3 text-base font-bold text-white">{ps.title}</h4>
-                  <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#888]">
+                  <div className="mt-2.5 whitespace-pre-line text-xs leading-relaxed text-[#bbb]">
                     {ps.description}
-                  </p>
+                  </div>
                 </div>
 
                 <div className="mt-4 w-full space-y-2.5 border-t border-[#222] pt-3 text-xs">

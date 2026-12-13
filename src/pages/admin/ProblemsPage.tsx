@@ -273,7 +273,7 @@ export function ProblemsPage() {
                 </CardHeader>
 
                 <CardContent className="space-y-4">
-                  <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-100 bg-slate-50/70 p-3 text-xs leading-relaxed whitespace-pre-line text-slate-700 dark:border-[#222] dark:bg-[#0b0b0b] dark:text-[#ccc]">
+                  <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3.5 text-xs leading-relaxed whitespace-pre-line text-slate-700 dark:border-[#222] dark:bg-[#0b0b0b] dark:text-[#ccc]">
                     {ps.description}
                   </div>
 

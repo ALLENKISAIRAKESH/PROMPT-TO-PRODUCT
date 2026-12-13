@@ -192,22 +192,25 @@ export function UserDashboard({
   const [workspace, setWorkspace] = useState<UserWorkspaceState | null>(() =>
     existingApplication ? loadWorkspace(existingApplication.email) : null,
   );
-  const [remoteProblems, setRemoteProblems] = useState<ProblemStatement[]>([]);
+  const [remoteProblems, setRemoteProblems] = useState<ProblemStatement[] | undefined>(undefined);
   const [remoteTeamCounts, setRemoteTeamCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
     let active = true;
-    void supabaseSync.fetchPublishedProblems().then((res) => {
-      if (!active || !res) return;
-      if (res.problems.length > 0) {
+    const syncProblems = () => {
+      void supabaseSync.fetchPublishedProblems().then((res) => {
+        if (!active || !res) return;
         setRemoteProblems(res.problems);
-      }
-      setRemoteTeamCounts(res.teamCounts);
-    });
+        setRemoteTeamCounts(res.teamCounts);
+      });
+    };
+    syncProblems();
+    const interval = window.setInterval(syncProblems, 8000);
     return () => {
       active = false;
+      window.clearInterval(interval);
     };
-  }, []);
+  }, [activeSection]);
 
   useEffect(() => {
     if (!existingApplication) return;
@@ -411,7 +414,7 @@ export function UserDashboard({
     const myTeam =
       teams.find((t) => t.leadEmail.toLowerCase() === myEmail) ?? null;
 
-    const problemCatalog = remoteProblems.length > 0 ? remoteProblems : PROBLEM_STATEMENTS;
+    const problemCatalog = remoteProblems !== undefined ? remoteProblems : PROBLEM_STATEMENTS;
     const selectedProblemId = myTeam?.problemStatementId ?? null;
     const selectedProblem =
       problemCatalog.find((ps) => ps.id === selectedProblemId) ?? null;
