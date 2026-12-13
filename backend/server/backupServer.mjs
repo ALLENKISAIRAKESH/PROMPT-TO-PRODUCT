@@ -178,6 +178,18 @@ async function syncBetweenSupabases(source, target, direction) {
   let syncedTables = 0;
   let totalRows = 0;
 
+  let targetAuthById = new Set();
+  let targetAuthByEmail = new Map();
+  try {
+    const { data: authList } = await target.auth.admin.listUsers({ perPage: 1000 });
+    for (const u of authList?.users ?? []) {
+      targetAuthById.add(u.id);
+      if (u.email) targetAuthByEmail.set(u.email.toLowerCase(), u.id);
+    }
+  } catch {
+    // Non-blocking if auth admin list is unavailable
+  }
+
   for (const table of TABLES) {
     const conflictKey = table === 'ptp_verification_settings' ? 'event_id' : 'id';
     const { data, error: fetchErr } = await source.from(table).select('*');
@@ -187,10 +199,18 @@ async function syncBetweenSupabases(source, target, direction) {
       }
       continue;
     }
-    const rows = data ?? [];
+    let rows = data ?? [];
     if (rows.length === 0) {
       syncedTables += 1;
       continue;
+    }
+    if (table === 'participants') {
+      rows = rows.map((row) => {
+        if (!row.auth_user_id || targetAuthById.has(row.auth_user_id)) return row;
+        const emailKey = String(row.email ?? '').toLowerCase();
+        const mappedAuthId = targetAuthByEmail.get(emailKey) ?? null;
+        return { ...row, auth_user_id: mappedAuthId };
+      });
     }
     let failed = false;
     for (let i = 0; i < rows.length; i += 200) {
