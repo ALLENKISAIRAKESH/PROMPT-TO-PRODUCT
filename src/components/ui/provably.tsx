@@ -3474,6 +3474,7 @@ const LOGOS: Record< ProvablyLogoKey, { label: string; height: number; Mark: Com
 
 const TrustStrip = () => {
   const { ENTRANCE, TRUST } = useConfig()
+  const { verified } = useVerification()
 
   return (
     <div className='cv-container relative z-10 flex flex-col items-center pb-8 lg:pb-[max(28px,calc(46*var(--cv-u)))]'>
@@ -3498,7 +3499,12 @@ const TrustStrip = () => {
             <img
               src={item.src}
               alt={item.alt}
-              className='h-9 w-auto max-w-[140px] object-contain brightness-0 invert opacity-75 transition duration-200 hover:opacity-100 sm:h-11'
+              className={cn(
+                'h-9 w-auto max-w-[145px] object-contain transition duration-300 sm:h-11',
+                verified
+                  ? 'brightness-125 drop-shadow-[0_0_10px_rgba(255,255,255,0.32)] opacity-95 hover:opacity-100'
+                  : 'brightness-0 invert opacity-75 hover:opacity-100'
+              )}
             />
           </motion.li>
         ))}
