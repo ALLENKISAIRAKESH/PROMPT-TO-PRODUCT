@@ -158,7 +158,10 @@ export const problemsService = {
   },
 
   remove(id: string): void {
+    let targetCode: string | null = null;
     updateMockDb((draft) => {
+      const target = draft.problem_statements.find((ps) => ps.id === id);
+      targetCode = target?.code ?? null;
       draft.problem_statements = draft.problem_statements.filter((ps) => ps.id !== id);
       draft.problem_statement_selections = draft.problem_statement_selections.filter(
         (sel) => sel.problem_statement_id !== id,
@@ -170,22 +173,24 @@ export const problemsService = {
       });
     });
     if (isSupabaseConfigured && supabase) {
-      void supabase.from('problem_statements').delete().eq('id', id);
+      if (targetCode) {
+        void supabase.from('problem_statements').delete().eq('code', targetCode);
+      } else {
+        void supabase.from('problem_statements').delete().eq('id', id);
+      }
     }
   },
 
   removeAll(): void {
-    let ids: string[] = [];
     updateMockDb((draft) => {
-      ids = draft.problem_statements.map((ps) => ps.id);
       draft.problem_statements = [];
       draft.problem_statement_selections = [];
       draft.teams.forEach((team) => {
         team.problem_statement_id = null;
       });
     });
-    if (isSupabaseConfigured && supabase && ids.length > 0) {
-      void supabase.from('problem_statements').delete().in('id', ids);
+    if (isSupabaseConfigured && supabase) {
+      void supabase.from('problem_statements').delete().neq('code', '');
     }
   },
 
