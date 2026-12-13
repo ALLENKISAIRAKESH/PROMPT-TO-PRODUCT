@@ -25,10 +25,11 @@ export function Hero({
       brand={{ name: EVENT_INFO.name, href: '#top' }}
       navLinks={[]}
       copy={{
-        eyebrow: `GDG · ${EVENT_INFO.dates} · ${EVENT_INFO.location}`,
+        eyebrow: `${EVENT_INFO.dates} · ${EVENT_INFO.location}`,
         lines: ['PROMPT', 'TO'],
         lastWord: 'PRODUCT',
-        subtext: `Join 600+ builders, designers, and student innovators at ${EVENT_INFO.name} to ship ambitious AI-powered prototypes in 48 hours alongside Google Developer Experts.`,
+        subtext:
+          'Join aspiring developers, creative thinkers, and student innovators at Prompt to Product, a hands-on hackathon designed to transform ideas into real-world AI-powered products. Learn, collaborate, build, and innovate — because Anybody Can Code!',
       }}
       links={{
         explore: { label: 'Register as Team Leader', href: '#register' },
@@ -40,11 +41,11 @@ export function Hero({
         hint: { pointer: 'Click to launch', touch: 'Tap to launch' },
       }}
       stats={{
-        value: 50,
-        suffix: 'K',
-        word: 'Prize Pool',
-        states: { off: 'Locked', on: 'Live' },
-        note: '48-hour build sprint · Teams of 4–5',
+        value: 6,
+        suffix: 'HRS',
+        word: 'Build Sprint',
+        states: { off: 'Ready', on: 'Live' },
+        note: 'Dec 16, 2026 · Teams of 4–5',
       }}
       certificate={{
         kicker: 'Track Pass',
@@ -55,7 +56,7 @@ export function Hero({
         recipientNote: 'Includes mentorship, API credits & demo stage access',
         status: { on: 'Verified', off: 'Draft' },
         statusDetail: {
-          on: 'Confirmed for 48h build sprint & judging',
+          on: 'Confirmed for Dec 16 build sprint & showcase',
           off: 'Flip the switch to activate track perks',
         },
         hover: 'Inspect track details',
@@ -85,27 +86,27 @@ export function Hero({
           skills: ['Web & Mobile', 'Edge AI', 'Community Impact'],
         },
         {
-          title: 'Cloud & Dev Tools',
+          title: 'Cloud & Firebase Apps',
           recipient: 'Team Pulse',
           accent: '#34A853',
           icon: 'type',
-          skills: ['Cloud Run', 'Firebase', 'Realtime APIs'],
+          skills: ['Firebase', 'Cloud Run', 'Realtime APIs'],
         },
       ]}
       statusBadge={{
         off: 'PROMPT TO PRODUCT',
         on: 'READY TO SHIP',
-        tail: '48H BUILD SPRINT',
+        tail: 'DEC 16 · 6H SPRINT',
         stampTilt: -6,
         hint: 'Click to flip seal',
         back: {
           title: 'Prompt to Product 2026',
-          text: '48 hours of building, mentoring, and shipping real products with Google technologies.',
+          text: 'A hands-on hackathon on Dec 16, 2026 to turn ideas into real AI-powered products with Google AI tools.',
           action: 'Flip back',
         },
       }}
       trust={{
-        label: 'Built with Google technologies & community partners',
+        label: '',
         logos: [],
       }}
       autoplay={{ verifyAfter: 0.6, cycleAfter: 2.5, cycleEvery: 2.6 }}

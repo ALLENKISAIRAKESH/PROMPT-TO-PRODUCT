@@ -32,11 +32,11 @@ export const MAX_TEAM_SIZE = 5;
 
 export const EVENT_INFO = {
   name: 'Prompt to Product',
-  tagline: 'Build the Future in 48 Hours',
-  dates: 'October 16 – 18, 2026',
-  location: 'Innovation Hub & Virtual',
-  prizePool: '$50,000',
-  targetDateIso: '2026-10-16T18:00:00',
+  tagline: 'Anybody Can Code.',
+  dates: 'December 16, 2026',
+  location: '10:00 AM – 4:00 PM · MLRITM',
+  prizePool: 'Certificates & Recognition',
+  targetDateIso: '2026-12-16T10:00:00',
 };
 
 export const STATS = [
@@ -49,38 +49,38 @@ export const STATS = [
 export const TRACKS: Track[] = [
   {
     id: 'ai-agents',
-    title: 'AI & Autonomous Agents',
+    title: 'AI & Gemini Agents',
     tag: 'Track 01',
     description:
-      'Design intelligent copilots, multimodal tools, or multi-agent workflows that solve real-world bottlenecks.',
-    prize: '$12,000',
+      'Design intelligent copilots, multimodal tools, or agentic workflows with Google AI Studio.',
+    prize: 'AI Studio',
     accent: 'from-cyan-400 to-blue-500',
   },
   {
-    id: 'climate-tech',
-    title: 'Climate & Sustainability',
+    id: 'product-ux',
+    title: 'Product & UX Craft',
     tag: 'Track 02',
     description:
-      'Build hardware or software systems for clean energy, grid resilience, carbon tracking, and sustainable cities.',
-    prize: '$10,000',
+      'Turn ideas into intuitive, high-impact interfaces with rapid prototyping and user-first design.',
+    prize: 'Antigravity',
+    accent: 'from-rose-400 to-red-500',
+  },
+  {
+    id: 'cloud-firebase',
+    title: 'Cloud & Firebase Apps',
+    tag: 'Track 03',
+    description:
+      'Build scalable full-stack web or mobile products powered by Firebase and realtime APIs.',
+    prize: 'Firebase',
     accent: 'from-emerald-400 to-teal-500',
   },
   {
-    id: 'fintech-web3',
-    title: 'Open Finance & Security',
-    tag: 'Track 03',
-    description:
-      'Create transparent payment rails, fraud-detection tooling, privacy-preserving identity, or developer security.',
-    prize: '$10,000',
-    accent: 'from-violet-400 to-fuchsia-500',
-  },
-  {
-    id: 'social-impact',
-    title: 'Health & Accessibility',
+    id: 'open-innovation',
+    title: 'Open Innovation',
     tag: 'Track 04',
     description:
-      'Empower underserved communities with assistive interfaces, diagnostic aids, or accessible education tools.',
-    prize: '$10,000',
+      'Solve real campus, healthcare, sustainability, or community problems — because Anybody Can Code.',
+    prize: 'All Tools',
     accent: 'from-amber-400 to-orange-500',
   },
 ];
