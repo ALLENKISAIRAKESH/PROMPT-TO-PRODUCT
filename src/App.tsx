@@ -7,6 +7,7 @@ import { ProtectedAdminRoute } from './components/ProtectedAdminRoute';
 import { RoleDashboard } from './components/RoleDashboard';
 import { Tracks } from './components/Tracks';
 import ScrollTimeline, { type Milestone } from './components/ui/scroll-timeline';
+import Team01 from './components/ui/team-01';
 import { ToastProvider } from './components/ui/toast';
 import { isSupabaseConfigured } from './lib/supabase';
 import { participantAuthService } from './services/participantAuthService';
@@ -595,6 +596,7 @@ function PublicApp() {
               </div>
             </section>
             <Tracks />
+            <Team01 />
           </main>
           <Footer />
         </>
