@@ -219,10 +219,22 @@ async function syncBetweenSupabases(source, target, direction) {
       continue;
     }
     if (table === 'participants') {
-      rows = rows.map((row) => ({
-        ...row,
-        auth_user_id: mapAuthId(row.auth_user_id, row.email),
-      }));
+      const { data: existingTargetParticipants } = await target
+        .from('participants')
+        .select('email, auth_user_id');
+      const existingTargetAuthByEmail = new Map(
+        (existingTargetParticipants ?? [])
+          .filter((p) => p.email && p.auth_user_id)
+          .map((p) => [String(p.email).toLowerCase(), p.auth_user_id]),
+      );
+      rows = rows.map((row) => {
+        const emailKey = String(row.email ?? '').toLowerCase();
+        const mapped = mapAuthId(row.auth_user_id, row.email);
+        return {
+          ...row,
+          auth_user_id: mapped ?? existingTargetAuthByEmail.get(emailKey) ?? null,
+        };
+      });
     } else if (table === 'ptp_attendance_sessions') {
       rows = rows.map((row) => ({
         ...row,
