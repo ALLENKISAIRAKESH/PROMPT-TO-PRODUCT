@@ -199,9 +199,38 @@ async function syncBetweenSupabases(source, target, direction) {
         .from(table)
         .upsert(chunk, { onConflict: conflictKey, ignoreDuplicates: false });
       if (upsertErr) {
-        errors.push(`${table} write: ${upsertErr.message}`);
-        failed = true;
-        break;
+        if (
+          table === 'participants' &&
+          upsertErr.message.includes('participants_email_key')
+        ) {
+          // Handle pre-existing rows with same email but different UUID (e.g. seeded admin)
+          for (const row of chunk) {
+            const { error: singleErr } = await target
+              .from('participants')
+              .upsert(row, { onConflict: 'id', ignoreDuplicates: false });
+            if (singleErr && singleErr.message.includes('participants_email_key')) {
+              const { id: _omitId, ...rest } = row;
+              const { error: byEmailErr } = await target
+                .from('participants')
+                .update(rest)
+                .eq('email', row.email);
+              if (byEmailErr) {
+                errors.push(`${table} write: ${byEmailErr.message}`);
+                failed = true;
+                break;
+              }
+            } else if (singleErr) {
+              errors.push(`${table} write: ${singleErr.message}`);
+              failed = true;
+              break;
+            }
+          }
+          if (failed) break;
+        } else {
+          errors.push(`${table} write: ${upsertErr.message}`);
+          failed = true;
+          break;
+        }
       }
     }
     if (!failed) {

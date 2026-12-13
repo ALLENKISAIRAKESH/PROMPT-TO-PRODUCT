@@ -123,13 +123,11 @@ export const supabaseFailoverSync = {
     // Prefer server-side service_role sync on Render/local Backup Server to bypass client RLS limits
     try {
       const res = await fetch(`${backupServerUrl}/api/sync/primary-to-backup`, { method: 'POST' });
-      if (res.ok) {
-        const json = (await res.json()) as FailoverSyncResult;
-        lastSyncResult = json;
-        return json;
-      }
+      const json = (await res.json()) as FailoverSyncResult;
+      lastSyncResult = json;
+      return json;
     } catch {
-      // Fall back to client-side sync if server endpoint is unavailable
+      // Fall back to client-side sync only if server is unreachable
     }
     if (!primarySupabase || !backupSupabase) {
       return {
@@ -147,13 +145,11 @@ export const supabaseFailoverSync = {
   async syncBackupToPrimary(): Promise<FailoverSyncResult> {
     try {
       const res = await fetch(`${backupServerUrl}/api/sync/backup-to-primary`, { method: 'POST' });
-      if (res.ok) {
-        const json = (await res.json()) as FailoverSyncResult;
-        lastSyncResult = json;
-        return json;
-      }
+      const json = (await res.json()) as FailoverSyncResult;
+      lastSyncResult = json;
+      return json;
     } catch {
-      // Fall back to client-side sync if server endpoint is unavailable
+      // Fall back to client-side sync only if server is unreachable
     }
     if (!primarySupabase || !backupSupabase) {
       return {
