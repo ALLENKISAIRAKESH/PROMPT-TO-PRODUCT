@@ -110,6 +110,16 @@ export const participantsService = {
   },
 
   async removeTeamMember(teamId: string, participantId: string): Promise<void> {
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase
+        .from('team_members')
+        .delete()
+        .eq('team_id', teamId)
+        .eq('participant_id', participantId);
+      if (error) {
+        throw new Error(error.message);
+      }
+    }
     updateMockDb((draft) => {
       draft.team_members = draft.team_members.filter(
         (tm) => !(tm.team_id === teamId && tm.participant_id === participantId),
@@ -125,6 +135,33 @@ export const participantsService = {
     });
   },
 
+  async deleteParticipant(participantId: string): Promise<void> {
+    if (isSupabaseConfigured && supabase) {
+      const { data: rpcRes, error: rpcErr } = await supabase.rpc('ptp_admin_delete_participant', {
+        p_participant_id: participantId,
+      });
+      if (rpcErr) {
+        // Fallback if RPC is not deployed yet
+        await supabase.from('team_members').delete().eq('participant_id', participantId);
+        const { error } = await supabase
+          .from('participants')
+          .delete()
+          .eq('id', participantId)
+          .eq('role', 'participant');
+        if (error) {
+          throw new Error(error.message);
+        }
+      } else if (rpcRes && (rpcRes as { ok?: boolean; error?: string }).ok === false) {
+        throw new Error((rpcRes as { error?: string }).error || 'Failed to delete participant.');
+      }
+    }
+    updateMockDb((draft) => {
+      draft.participants = draft.participants.filter((p) => p.id !== participantId);
+      draft.team_members = draft.team_members.filter((tm) => tm.participant_id !== participantId);
+      draft.attendance = draft.attendance.filter((a) => a.participant_id !== participantId);
+    });
+  },
+
   async deleteTeam(teamId: string): Promise<void> {
     let remoteMemberIds: string[] = [];
     if (isSupabaseConfigured && supabase) {
@@ -134,13 +171,15 @@ export const participantsService = {
         .eq('team_id', teamId);
       remoteMemberIds = (memberRows ?? []).map((r: { participant_id: string }) => r.participant_id);
 
-      const { error } = await supabase.from('teams').delete().eq('id', teamId);
-      if (error) {
-        throw new Error(error.message);
-      }
-
-      if (remoteMemberIds.length > 0) {
-        // Best-effort cleanup of team participants (skips any with issued certs/attendance FK)
+      const { data: rpcRes, error: rpcErr } = await supabase.rpc('ptp_admin_delete_team', {
+        p_team_id: teamId,
+      });
+      if (rpcErr) {
+        // Fallback if RPC is not deployed yet
+        const { error } = await supabase.from('teams').delete().eq('id', teamId);
+        if (error) {
+          throw new Error(error.message);
+        }
         for (const pid of remoteMemberIds) {
           await supabase
             .from('participants')
@@ -148,6 +187,8 @@ export const participantsService = {
             .eq('id', pid)
             .eq('role', 'participant');
         }
+      } else if (rpcRes && (rpcRes as { ok?: boolean; error?: string }).ok === false) {
+        throw new Error((rpcRes as { error?: string }).error || 'Failed to delete team.');
       }
     }
     updateMockDb((draft) => {

@@ -20,6 +20,7 @@ import { useToast } from '../components/ui/toast';
 import { useAdminAuth } from '../contexts/AdminAuthContext';
 import { useHackathonTimer } from '../contexts/TimerContext';
 import { cn, formatDurationHMS, getInitials } from '../lib/utils';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { supabaseSync } from '../services/supabaseSync';
 
 const NAV_ITEMS = [
@@ -66,7 +67,34 @@ export function AdminLayout() {
     const interval = window.setInterval(() => {
       void supabaseSync.hydrateAdminStore(true);
     }, 25_000);
-    return () => window.clearInterval(interval);
+    if (!isSupabaseConfigured || !supabase) {
+      return () => window.clearInterval(interval);
+    }
+
+    const client = supabase;
+    const channel = client
+      .channel('admin-db-live-sync')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'participants' }, () => {
+        void supabaseSync.hydrateAdminStore(true);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'teams' }, () => {
+        void supabaseSync.hydrateAdminStore(true);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'team_members' }, () => {
+        void supabaseSync.hydrateAdminStore(true);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'problem_statements' }, () => {
+        void supabaseSync.hydrateAdminStore(true);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'submissions' }, () => {
+        void supabaseSync.hydrateAdminStore(true);
+      })
+      .subscribe();
+
+    return () => {
+      window.clearInterval(interval);
+      void client.removeChannel(channel);
+    };
   }, []);
 
   useEffect(() => {
