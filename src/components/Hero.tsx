@@ -36,6 +36,9 @@ export function Hero({
         howItWorks: { label: 'Explore Tracks', href: '#tracks' },
       }}
       onExploreClick={onOpenRegister}
+      onHowItWorksClick={() => {
+        document.getElementById('tracks')?.scrollIntoView({ behavior: 'smooth' });
+      }}
       toggle={{
         label: 'Ship to production',
         hint: { pointer: 'Click to launch', touch: 'Tap to launch' },
@@ -48,60 +51,60 @@ export function Hero({
         note: 'Prompt to Product · Build Sprint',
       }}
       certificate={{
-        kicker: 'Track Pass',
-        type: 'Hackathon Track',
-        sampleLabel: 'sample track',
-        demoNote: 'Verified Prompt to Product track pass',
-        recipientLabel: 'Team Lead',
-        recipientNote: 'Includes mentorship, API credits & demo stage access',
+        kicker: 'Domain Bank',
+        type: '23 Defined + 6 Open',
+        sampleLabel: 'domain track',
+        demoNote: 'Prompt to Product 2026 Problem Statement Bank',
+        recipientLabel: 'Scope',
+        recipientNote: 'Choose 1 problem statement · 5 team slots per statement',
         status: { on: 'Verified', off: 'Draft' },
         statusDetail: {
-          on: 'Confirmed for Dec 16 build sprint & showcase',
-          off: 'Flip the switch to activate track perks',
+          on: 'Software-only MVP with Google AI tools',
+          off: 'Flip the switch to view domain perks',
         },
-        hover: 'Inspect track details',
-        share: { idle: 'Copy track link', done: 'Copied!', locked: 'Switch on to share' },
+        hover: 'Inspect domain details',
+        share: { idle: 'Copy domain link', done: 'Copied!', locked: 'Switch on to share' },
         tilt: { rest: 9, verified: 4, hover: 0 },
       }}
       credentials={[
         {
           title: 'FinTech & Financial Inclusion',
-          recipient: 'Domain 01',
+          recipient: 'Domain 01 · 4 Defined + 1 Open',
           accent: '#4285F4',
           icon: 'chart',
           skills: ['Cash Flow', 'Literacy', 'Loan Clarity'],
         },
         {
           title: 'HealthTech & Personal Wellness',
-          recipient: 'Domain 02',
+          recipient: 'Domain 02 · 4 Defined + 1 Open',
           accent: '#EA4335',
           icon: 'pen',
           skills: ['Wellness', 'Care Tools', 'Open Track'],
         },
         {
           title: 'AgriTech & Sustainable Ag',
-          recipient: 'Domain 03',
+          recipient: 'Domain 03 · 3 Defined + 1 Open',
           accent: '#34A853',
           icon: 'chart',
           skills: ['Crop Insights', 'Sustainability', 'Open Track'],
         },
         {
           title: 'AI Agents & Automation',
-          recipient: 'Domain 04',
+          recipient: 'Domain 04 · 4 Defined + 1 Open',
           accent: '#4285F4',
           icon: 'type',
           skills: ['AI Studio', 'Copilots', 'Workflows'],
         },
         {
           title: 'Smart Education & Knowledge',
-          recipient: 'Domain 05',
+          recipient: 'Domain 05 · 3 Defined + 1 Open',
           accent: '#FBBC05',
           icon: 'pen',
           skills: ['Adaptive Learning', 'Assessments', 'Open Track'],
         },
         {
           title: 'Logistics & Supply Chain',
-          recipient: 'Domain 06',
+          recipient: 'Domain 06 · 5 Defined + 1 Open',
           accent: '#34A853',
           icon: 'chart',
           skills: ['Relief Routing', 'Reverse Logistics', 'Inventory'],
