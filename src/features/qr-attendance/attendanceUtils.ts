@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { exportRowsToPdf } from '../../services/excelExport';
 import type { AttendanceRecordRow } from './types';
 
 export const PTP_ATTENDANCE_PREFIX = 'PTP:ATT:v1:';
@@ -85,4 +86,20 @@ export function exportAttendanceXlsx(
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Attendance');
   XLSX.writeFile(workbook, fileName.endsWith('.xlsx') ? fileName : `${fileName}.xlsx`);
+}
+
+export function exportAttendancePdf(
+  rows: AttendanceRecordRow[],
+  fileName = 'ptp-attendance-export.pdf',
+): void {
+  const safeRows = rows.map((r) => ({
+    Session: r.session_name,
+    Name: r.participant_name,
+    'Roll No': r.roll_no,
+    Team: r.team_name ?? '-',
+    Source: r.source.toUpperCase(),
+    State: r.state.toUpperCase(),
+    'Marked At': new Date(r.marked_at).toLocaleString(),
+  }));
+  void exportRowsToPdf(safeRows, 'Attendance History', fileName);
 }

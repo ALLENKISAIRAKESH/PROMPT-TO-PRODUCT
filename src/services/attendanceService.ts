@@ -1,6 +1,6 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { AttendanceRecord, ParticipantView } from '../types/admin';
-import { exportRowsToExcel } from './excelExport';
+import { exportRowsToExcel, exportRowsToPdf } from './excelExport';
 import { getMockDb, pushActivity, subscribeMockDb, updateMockDb } from './mockStore';
 import { buildParticipantViews } from './participantsService';
 
@@ -118,7 +118,11 @@ export const attendanceService = {
     };
   },
 
-  exportAttendanceExcel(participants: ParticipantView[], checkIns: CheckedInEntry[]): void {
+  exportAttendanceExcel(
+    participants: ParticipantView[],
+    checkIns: CheckedInEntry[],
+    format: 'excel' | 'pdf' = 'excel',
+  ): void {
     const checkInMap = new Map(checkIns.map((c) => [c.participant.id, c.record]));
     const rows = participants.map((p) => {
       const record = checkInMap.get(p.id);
@@ -135,7 +139,11 @@ export const attendanceService = {
         'Marked By': record?.marked_by ?? '—',
       };
     });
-    exportRowsToExcel(rows, 'Attendance', 'pixelhacks-attendance.xlsx');
+    if (format === 'pdf') {
+      void exportRowsToPdf(rows, 'Attendance Records', 'ptp-attendance.pdf');
+    } else {
+      exportRowsToExcel(rows, 'Attendance', 'ptp-attendance.xlsx');
+    }
   },
 
   subscribe(listener: () => void): () => void {

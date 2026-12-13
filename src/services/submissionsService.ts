@@ -1,5 +1,5 @@
 import type { ProblemStatement, Submission, TeamView } from '../types/admin';
-import { exportRowsToExcel } from './excelExport';
+import { exportRowsToExcel, exportRowsToPdf } from './excelExport';
 import { getMockDb, subscribeMockDb } from './mockStore';
 import { buildTeamViews } from './participantsService';
 
@@ -21,7 +21,7 @@ export const submissionsService = {
     }));
   },
 
-  exportSubmissionsExcel(rows: SubmissionTeamRow[]): void {
+  exportSubmissionsExcel(rows: SubmissionTeamRow[], format: 'excel' | 'pdf' = 'excel'): void {
     const db = getMockDb();
     const psMap = new Map(db.problem_statements.map((ps) => [ps.id, ps]));
     const maxScore = db.settings.evaluation_criteria.reduce((sum, c) => sum + c.max_score, 0);
@@ -60,7 +60,11 @@ export const submissionsService = {
       'Judges Evaluated': evs.length,
       'Average Score': avgScore !== null ? `${avgScore} / ${maxScore}` : 'Pending',
     }));
-    exportRowsToExcel(formatted, 'Submissions', 'pixelhacks-submissions.xlsx');
+    if (format === 'pdf') {
+      void exportRowsToPdf(formatted, 'Hackathon Submissions', 'ptp-submissions.pdf');
+    } else {
+      exportRowsToExcel(formatted, 'Submissions', 'ptp-submissions.xlsx');
+    }
   },
 
   subscribe(listener: () => void): () => void {
