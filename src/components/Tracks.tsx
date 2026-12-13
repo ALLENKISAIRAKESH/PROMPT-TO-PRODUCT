@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bot, HeartHandshake, Leaf, ShieldCheck, Trophy } from 'lucide-react';
+import { Bot, GraduationCap, HeartPulse, Landmark, Sprout, Truck } from 'lucide-react';
 import {
   CardShuffleDeck,
   type ShuffleCardItem,
@@ -9,10 +9,12 @@ import { TRACKS } from '../data/hackathonData';
 const GOOGLE_COLORS = ['#4285F4', '#EA4335', '#FBBC05', '#34A853'] as const;
 
 const GOOGLE_TRACK_STYLES = [
+  { color: '#4285F4', Icon: Landmark },
+  { color: '#EA4335', Icon: HeartPulse },
+  { color: '#34A853', Icon: Sprout },
   { color: '#4285F4', Icon: Bot },
-  { color: '#34A853', Icon: Leaf },
-  { color: '#FBBC05', Icon: ShieldCheck },
-  { color: '#EA4335', Icon: HeartHandshake },
+  { color: '#FBBC05', Icon: GraduationCap },
+  { color: '#34A853', Icon: Truck },
 ] as const;
 
 export function Tracks() {
@@ -73,13 +75,12 @@ export function Tracks() {
 
           <div className="flex items-center justify-between border-t border-white/10 pt-3">
             <span className="text-[11px] font-medium text-[#71717a]">
-              Track Prize
+              Challenges
             </span>
             <span
               className="inline-flex items-center gap-1 text-sm font-bold"
               style={{ color: style.color }}
             >
-              <Trophy className="size-3.5" />
               {track.prize}
             </span>
           </div>
@@ -126,8 +127,8 @@ export function Tracks() {
               Pick a problem space that matters
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-[#a1a1aa] sm:text-base">
-              Click, drag, or flick the domain deck to explore each track. Every
-              project competes for track awards as well as the grand prize.
+              Click, drag, or flick the domain deck to explore each track. Build
+              and ship a working AI-powered product with Google AI tools.
             </p>
 
             <div className="mt-6 grid grid-cols-2 gap-2.5">

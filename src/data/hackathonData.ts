@@ -32,11 +32,11 @@ export const MAX_TEAM_SIZE = 5;
 
 export const EVENT_INFO = {
   name: 'Prompt to Product',
-  tagline: 'Build the Future in 48 Hours',
-  dates: 'October 16 – 18, 2026',
-  location: 'Innovation Hub & Virtual',
-  prizePool: '$50,000',
-  targetDateIso: '2026-10-16T18:00:00',
+  tagline: 'Anybody Can Code.',
+  dates: 'December 16, 2026',
+  location: '10:00 AM – 4:00 PM · Prompt to Product',
+  prizePool: 'Certificates & Recognition',
+  targetDateIso: '2026-12-16T10:00:00',
 };
 
 export const STATS = [
@@ -48,40 +48,58 @@ export const STATS = [
 
 export const TRACKS: Track[] = [
   {
-    id: 'ai-agents',
-    title: 'AI & Autonomous Agents',
-    tag: 'Track 01',
+    id: 'fintech-inclusion',
+    title: 'FinTech & Financial Inclusion',
+    tag: 'Domain 01',
     description:
-      'Design intelligent copilots, multimodal tools, or multi-agent workflows that solve real-world bottlenecks.',
-    prize: '$12,000',
+      'Irregular-income management, multilingual financial literacy, transparent loan comparisons, and emergency resilience.',
+    prize: '4 Defined + 1 Open',
     accent: 'from-cyan-400 to-blue-500',
   },
   {
-    id: 'climate-tech',
-    title: 'Climate & Sustainability',
-    tag: 'Track 02',
+    id: 'healthtech-wellness',
+    title: 'HealthTech & Personal Wellness',
+    tag: 'Domain 02',
     description:
-      'Build hardware or software systems for clean energy, grid resilience, carbon tracking, and sustainable cities.',
-    prize: '$10,000',
+      'Accessible personal wellness, preventive health guidance, care coordination, and patient-first digital tools.',
+    prize: '4 Defined + 1 Open',
+    accent: 'from-rose-400 to-red-500',
+  },
+  {
+    id: 'agritech-sustainability',
+    title: 'AgriTech & Sustainable Agriculture',
+    tag: 'Domain 03',
+    description:
+      'Smart farming intelligence, crop & resource optimization, and sustainable agricultural workflows.',
+    prize: '3 Defined + 1 Open',
     accent: 'from-emerald-400 to-teal-500',
   },
   {
-    id: 'fintech-web3',
-    title: 'Open Finance & Security',
-    tag: 'Track 03',
+    id: 'ai-agents-automation',
+    title: 'AI Agents & Intelligent Automation',
+    tag: 'Domain 04',
     description:
-      'Create transparent payment rails, fraud-detection tooling, privacy-preserving identity, or developer security.',
-    prize: '$10,000',
-    accent: 'from-violet-400 to-fuchsia-500',
+      'Design intelligent copilots, multimodal tools, and agentic workflows powered by Google AI Studio.',
+    prize: '4 Defined + 1 Open',
+    accent: 'from-blue-400 to-indigo-500',
   },
   {
-    id: 'social-impact',
-    title: 'Health & Accessibility',
-    tag: 'Track 04',
+    id: 'smart-education',
+    title: 'Smart Education & Knowledge Intelligence',
+    tag: 'Domain 05',
     description:
-      'Empower underserved communities with assistive interfaces, diagnostic aids, or accessible education tools.',
-    prize: '$10,000',
+      'Interactive learning platforms, adaptive assessments, and intelligent knowledge discovery.',
+    prize: '3 Defined + 1 Open',
     accent: 'from-amber-400 to-orange-500',
+  },
+  {
+    id: 'logistics-supply-chain',
+    title: 'Logistics & Supply Chain Intelligence',
+    tag: 'Domain 06',
+    description:
+      'Disaster relief allocation, reverse logistics, inventory visibility, and coordination workflows.',
+    prize: '5 Defined + 1 Open',
+    accent: 'from-violet-400 to-fuchsia-500',
   },
 ];
 

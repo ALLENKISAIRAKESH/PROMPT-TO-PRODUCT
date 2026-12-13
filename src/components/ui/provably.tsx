@@ -22,9 +22,6 @@ import {
   ArrowRightIcon,
   ArrowUpRightIcon,
   ChartColumnIcon,
-  CheckIcon,
-  LinkIcon,
-  LockIcon,
   MenuIcon,
   PenToolIcon,
   PlayIcon,
@@ -142,6 +139,8 @@ export interface ProvablyTrust {
   label: string
   /** Which wordmarks to show, left to right. */
   logos: ProvablyLogoKey[]
+  /** Optional custom image logos rendered in theme-synced pills. */
+  customLogos?: { src: string; alt: string }[]
 }
 
 export interface ProvablyWave {
@@ -1541,7 +1540,7 @@ const CredentialHintArrow = ({ delay, ...props }: HintArrowProps) => {
 
 /* ---- credential-logo-mark ---- */
 // The Provably mark: a white P on a rounded gradient tile, closed by a pale full stop like the headline's "official."
-const CredentialLogoMark = (props: SVGProps< SVGSVGElement>) => {
+export const CredentialLogoMark = (props: SVGProps< SVGSVGElement>) => {
   // Hooks
   const id = useId()
 
@@ -3055,9 +3054,6 @@ const CertificateCard = () => {
 const CredentialDialog = () => {
   const { CERTIFICATE, CREDENTIALS } = useConfig()
 
-  // States
-  const [copied, setCopied] = useState(false)
-
   // Refs
   const dialogRef = useRef< HTMLDivElement>(null)
   const closeRef = useRef< HTMLButtonElement>(null)
@@ -3102,20 +3098,6 @@ const CredentialDialog = () => {
 
     return () => window.removeEventListener('keydown', handleKey)
   }, [credentialOpen, setCredentialOpen])
-
-  // Copies a link to this sample (this page plus the certificate's name), then confirms in place for a moment
-  const handleShare = async () => {
-    const slug = credential.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}#credential-${slug}`)
-    } catch {
-      return
-    }
-
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1800)
-  }
 
   const handleClose = () => {
     setCredentialOpen(false)
@@ -3191,12 +3173,6 @@ const CredentialDialog = () => {
                   <XIcon className='size-[18px]' aria-hidden />
                 </button>
               </div>
-              <p
-                id='cv-credential-note'
-                className='bg-cv-lavender/60 text-cv-violet-deep mt-4 inline-flex rounded-full px-3 py-1 text-[12px] font-semibold'
-              >
-                {CERTIFICATE.sampleLabel} Ã‚Â· {CERTIFICATE.demoNote}
-              </p>
 
               <div className='mt-6'>
                 <p className='text-cv-muted text-[12px] font-medium'>{CERTIFICATE.recipientLabel}</p>
@@ -3264,35 +3240,6 @@ const CredentialDialog = () => {
                   />
                 </button>
               </div>
-              <button
-                type='button'
-                onClick={handleShare}
-                disabled={!verified}
-                className={cn(
-                  'cv-sweep mt-5 h-11 w-full gap-2 text-[14px] font-semibold',
-                  verified ? 'cv-outline' : 'text-cv-muted cursor-not-allowed border border-dashed border-white/15'
-                )}
-              >
-                <AnimatePresence initial={false} mode='popLayout'>
-                  <motion.span
-                    key={!verified ? 'locked' : copied ? 'done' : 'idle'}
-                    className='cv-label inline-flex items-center gap-2'
-                    initial={{ opacity: 0, transform: 'translateY(8px)' }}
-                    animate={{ opacity: 1, transform: 'translateY(0px)' }}
-                    exit={{ opacity: 0, transform: 'translateY(-8px)' }}
-                    transition={{ duration: 0.22 }}
-                  >
-                    {!verified ? (
-                      <LockIcon className='size-4' strokeWidth={2.2} aria-hidden />
-                    ) : copied ? (
-                      <CheckIcon className='size-4' strokeWidth={2.6} aria-hidden />
-                    ) : (
-                      <LinkIcon className='size-4' strokeWidth={2.2} aria-hidden />
-                    )}
-                    {!verified ? CERTIFICATE.share.locked : copied ? CERTIFICATE.share.done : CERTIFICATE.share.idle}
-                  </motion.span>
-                </AnimatePresence>
-              </button>
             </motion.div>
           </motion.div>
         </div>
@@ -3527,6 +3474,7 @@ const LOGOS: Record< ProvablyLogoKey, { label: string; height: number; Mark: Com
 
 const TrustStrip = () => {
   const { ENTRANCE, TRUST } = useConfig()
+  const { verified } = useVerification()
 
   return (
     <div className='cv-container relative z-10 flex flex-col items-center pb-8 lg:pb-[max(28px,calc(46*var(--cv-u)))]'>
@@ -3539,7 +3487,27 @@ const TrustStrip = () => {
       >
         {TRUST.label}
       </motion.p>
-      <ul className='cv-trust-logos mt-5 flex min-h-[29px] max-w-[340px] flex-wrap items-center justify-center sm:max-w-none sm:flex-nowrap lg:mt-[max(16px,calc(24*var(--cv-u)))]'>
+      <ul className='cv-trust-logos mt-5 flex min-h-[29px] max-w-[340px] flex-wrap items-center justify-center gap-6 sm:max-w-none sm:flex-nowrap sm:gap-10 lg:mt-[max(16px,calc(24*var(--cv-u)))]'>
+        {TRUST.customLogos?.map((item, index) => (
+          <motion.li
+            key={item.src}
+            className='cv-enter'
+            initial={{ opacity: 0, transform: 'translateY(8px)' }}
+            animate={{ opacity: 1, transform: 'translateY(0px)' }}
+            transition={{ duration: 0.45, delay: ENTRANCE.trust + 0.08 + index * 0.06, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <img
+              src={item.src}
+              alt={item.alt}
+              className={cn(
+                'h-9 w-auto max-w-[145px] object-contain transition duration-300 sm:h-11',
+                verified
+                  ? 'brightness-125 drop-shadow-[0_0_10px_rgba(255,255,255,0.32)] opacity-95 hover:opacity-100'
+                  : 'brightness-0 invert opacity-75 hover:opacity-100'
+              )}
+            />
+          </motion.li>
+        ))}
         {TRUST.logos.map((key, index) => {
           const { label, height, Mark } = LOGOS[key]
 
@@ -3627,33 +3595,43 @@ const HeroNavbar = () => {
     >
       <nav
         aria-label='Main'
-        className='cv-container grid h-16 grid-cols-[1fr_auto_1fr] items-center lg:h-[max(64px,calc(76*var(--cv-u)))] lg:pt-[calc(24*var(--cv-u))]'
+        className={`cv-container grid h-16 items-center lg:h-[max(64px,calc(76*var(--cv-u)))] lg:pt-[calc(24*var(--cv-u))] ${
+          NAV_LINKS.length > 0 ? 'grid-cols-[1fr_auto_1fr]' : 'grid-cols-[auto_1fr]'
+        }`}
       >
-        <ul className='-ml-3.5 hidden items-center gap-1 lg:flex'>
-          {NAV_LINKS.map(link => (
-            <li key={link.label}>
-              <a href={link.href} className='cv-sweep cv-sweep-link px-3.5 py-2 text-[14.5px] font-medium'>
-                {link.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-        {NAV_LINKS.length > 0 ? (
-          <button
-            type='button'
-            aria-expanded={menuOpen}
-            aria-controls='cv-mobile-menu'
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-            onClick={handleMenuToggle}
-            className='cv-sweep cv-outline size-11 justify-self-start lg:hidden'
-          >
-            {menuOpen ? <XIcon className='size-5' /> : <MenuIcon className='size-5' />}
-          </button>
-        ) : (
-          <span className='lg:hidden' />
+        {NAV_LINKS.length > 0 && (
+          <>
+            <ul className='-ml-3.5 hidden items-center gap-1 lg:flex'>
+              {NAV_LINKS.map(link => (
+                <li key={link.label}>
+                  <a href={link.href} className='cv-sweep cv-sweep-link px-3.5 py-2 text-[14.5px] font-medium'>
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <button
+              type='button'
+              aria-expanded={menuOpen}
+              aria-controls='cv-mobile-menu'
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              onClick={handleMenuToggle}
+              className='cv-sweep cv-outline size-11 justify-self-start lg:hidden'
+            >
+              {menuOpen ? <XIcon className='size-5' /> : <MenuIcon className='size-5' />}
+            </button>
+          </>
         )}
-        <a href={BRAND.href} className='flex items-center gap-2 whitespace-nowrap lg:gap-2.5' aria-label={`${BRAND.name} home`}>
-          <CredentialLogoMark className='h-7 w-auto shrink-0 sm:h-8 lg:h-[max(30px,calc(36*var(--cv-u)))]' />
+        <a
+          href={BRAND.href}
+          className='flex items-center gap-2.5 justify-self-start whitespace-nowrap lg:gap-3'
+          aria-label={`${BRAND.name} home`}
+        >
+          <img
+            src='/ptp-logo.jpg'
+            alt={BRAND.name}
+            className='h-10 w-10 shrink-0 rounded-full bg-white p-1 object-contain sm:h-11 sm:w-11'
+          />
           <span className='text-[17px] font-semibold tracking-[-0.03em] sm:text-[20px] lg:text-[max(19px,calc(24*var(--cv-u)))]'>
             {BRAND.name}
           </span>

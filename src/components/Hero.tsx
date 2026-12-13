@@ -25,88 +25,111 @@ export function Hero({
       brand={{ name: EVENT_INFO.name, href: '#top' }}
       navLinks={[]}
       copy={{
-        eyebrow: `GDG · ${EVENT_INFO.dates} · ${EVENT_INFO.location}`,
+        eyebrow: `${EVENT_INFO.dates} · ${EVENT_INFO.location}`,
         lines: ['PROMPT', 'TO'],
         lastWord: 'PRODUCT',
-        subtext: `Join 600+ builders, designers, and student innovators at ${EVENT_INFO.name} to ship ambitious AI-powered prototypes in 48 hours alongside Google Developer Experts.`,
+        subtext:
+          'Join aspiring developers, creative thinkers, and student innovators at Prompt to Product, a hands-on hackathon designed to transform ideas into real-world AI-powered products. Learn, collaborate, build, and innovate — because Anybody Can Code!',
       }}
       links={{
         explore: { label: 'Register as Team Leader', href: '#register' },
         howItWorks: { label: 'Explore Tracks', href: '#tracks' },
       }}
       onExploreClick={onOpenRegister}
+      onHowItWorksClick={() => {
+        document.getElementById('tracks')?.scrollIntoView({ behavior: 'smooth' });
+      }}
       toggle={{
         label: 'Ship to production',
         hint: { pointer: 'Click to launch', touch: 'Tap to launch' },
       }}
       stats={{
-        value: 50,
-        suffix: 'K',
-        word: 'Prize Pool',
-        states: { off: 'Locked', on: 'Live' },
-        note: '48-hour build sprint · Teams of 4–5',
+        value: 4,
+        suffix: '–5',
+        word: 'Team Size',
+        states: { off: 'Ready', on: 'Live' },
+        note: 'Prompt to Product · Build Sprint',
       }}
       certificate={{
-        kicker: 'Track Pass',
-        type: 'Hackathon Track',
-        sampleLabel: 'sample track',
-        demoNote: 'Verified Prompt to Product track pass',
-        recipientLabel: 'Team Lead',
-        recipientNote: 'Includes mentorship, API credits & demo stage access',
+        kicker: 'Domain Bank',
+        type: '23 Defined + 6 Open',
+        sampleLabel: 'domain track',
+        demoNote: 'Prompt to Product 2026 Problem Statement Bank',
+        recipientLabel: 'Scope',
+        recipientNote: 'Choose 1 problem statement · 5 team slots per statement',
         status: { on: 'Verified', off: 'Draft' },
         statusDetail: {
-          on: 'Confirmed for 48h build sprint & judging',
-          off: 'Flip the switch to activate track perks',
+          on: 'Software-only MVP with Google AI tools',
+          off: 'Flip the switch to view domain perks',
         },
-        hover: 'Inspect track details',
-        share: { idle: 'Copy track link', done: 'Copied!', locked: 'Switch on to share' },
+        hover: 'Inspect domain details',
+        share: { idle: 'Copy domain link', done: 'Copied!', locked: 'Switch on to share' },
         tilt: { rest: 9, verified: 4, hover: 0 },
       }}
       credentials={[
         {
-          title: 'AI & Gemini Agents',
-          recipient: 'Team Alpha',
+          title: 'FinTech & Financial Inclusion',
+          recipient: 'Domain 01 · 4 Defined + 1 Open',
           accent: '#4285F4',
           icon: 'chart',
-          skills: ['Gemini API', 'Agentic Workflows', 'RAG & Eval'],
+          skills: ['Cash Flow', 'Literacy', 'Loan Clarity'],
         },
         {
-          title: 'Product & UX Craft',
-          recipient: 'Team Nova',
+          title: 'HealthTech & Personal Wellness',
+          recipient: 'Domain 02 · 4 Defined + 1 Open',
           accent: '#EA4335',
           icon: 'pen',
-          skills: ['Design Systems', 'Rapid Prototyping', 'User Testing'],
+          skills: ['Wellness', 'Care Tools', 'Open Track'],
         },
         {
-          title: 'Open Innovation',
-          recipient: 'Team Spark',
-          accent: '#FBBC05',
-          icon: 'chart',
-          skills: ['Web & Mobile', 'Edge AI', 'Community Impact'],
-        },
-        {
-          title: 'Cloud & Dev Tools',
-          recipient: 'Team Pulse',
+          title: 'AgriTech & Sustainable Ag',
+          recipient: 'Domain 03 · 3 Defined + 1 Open',
           accent: '#34A853',
+          icon: 'chart',
+          skills: ['Crop Insights', 'Sustainability', 'Open Track'],
+        },
+        {
+          title: 'AI Agents & Automation',
+          recipient: 'Domain 04 · 4 Defined + 1 Open',
+          accent: '#4285F4',
           icon: 'type',
-          skills: ['Cloud Run', 'Firebase', 'Realtime APIs'],
+          skills: ['AI Studio', 'Copilots', 'Workflows'],
+        },
+        {
+          title: 'Smart Education & Knowledge',
+          recipient: 'Domain 05 · 3 Defined + 1 Open',
+          accent: '#FBBC05',
+          icon: 'pen',
+          skills: ['Adaptive Learning', 'Assessments', 'Open Track'],
+        },
+        {
+          title: 'Logistics & Supply Chain',
+          recipient: 'Domain 06 · 5 Defined + 1 Open',
+          accent: '#34A853',
+          icon: 'chart',
+          skills: ['Relief Routing', 'Reverse Logistics', 'Inventory'],
         },
       ]}
       statusBadge={{
         off: 'PROMPT TO PRODUCT',
         on: 'READY TO SHIP',
-        tail: '48H BUILD SPRINT',
+        tail: 'DEC 16 · BUILD SPRINT',
         stampTilt: -6,
         hint: 'Click to flip seal',
         back: {
-          title: 'Prompt to Product 2026',
-          text: '48 hours of building, mentoring, and shipping real products with Google technologies.',
+          title: 'Prompt to Product',
+          text: 'A hands-on hackathon on Dec 16, 2026 to turn ideas into real AI-powered products with Google AI tools.',
           action: 'Flip back',
         },
       }}
       trust={{
-        label: 'Built with Google technologies & community partners',
+        label: '',
         logos: [],
+        customLogos: [
+          { src: '/logos/iic.png', alt: "Institution's Innovation Council" },
+          { src: '/logos/mlrs-isf.png', alt: 'MLRS Innovation & Startup Foundation' },
+          { src: '/logos/mlrs-emblem.png', alt: 'MLRS Empowering Through Innovations' },
+        ],
       }}
       autoplay={{ verifyAfter: 0.6, cycleAfter: 2.5, cycleEvery: 2.6 }}
       backgroundSlot={

@@ -59,59 +59,67 @@ const DASHBOARD_HASH = '#/dashboard';
 
 const EVENT_MILESTONES: Milestone[] = [
   {
-    id: 'day1-checkin',
-    date: 'DAY 1 · 5:00 PM',
-    title: 'Check-in & Opening Keynote',
+    id: 'checkin',
+    date: '9:40 AM',
+    title: 'Check-in',
     description:
-      'Pick up your swag kit at the Main Atrium and join the opening keynote at Auditorium A.',
+      'Arrive at the venue, verify your QR attendance pass, and settle in with your team.',
     color: '#4285F4',
   },
   {
-    id: 'day1-mixer',
-    date: 'DAY 1 · 7:30 PM',
-    title: 'Team Mixer & Challenge Kickoff',
+    id: 'opening',
+    date: '10:00 AM',
+    title: 'Welcome and Opening',
     description:
-      'Meet fellow builders over dinner, lock in your team of 4–5, and explore the track problem statements.',
+      'Opening remarks, event overview, and kickoff for Prompt to Product.',
     color: '#EA4335',
   },
   {
-    id: 'day1-hacking',
-    date: 'DAY 1 · 8:30 PM',
-    title: 'Hacking Officially Begins',
+    id: 'allocation',
+    date: '11:30 AM',
+    title: 'Build Space Allocation',
     description:
-      '48 hours on the clock — start prototyping with Gemini APIs, Cloud credits, and mentor guidance.',
+      'Teams move to their allocated build spaces and start building.',
     color: '#FBBC05',
   },
   {
-    id: 'day2-workshops',
-    date: 'DAY 2 · 2:00 PM',
-    title: 'AI Workshops & Mentor Hours',
+    id: 'build-starts',
+    date: '11:40 AM',
+    title: 'Official Build Starts',
     description:
-      'Hands-on sessions on Rapid AI Prototyping and Pitching Your MVP with Google Developer Experts.',
+      'Start ideating, prototyping, and building with AI Studio, Antigravity, and Firebase.',
     color: '#34A853',
   },
   {
-    id: 'day2-midnight',
-    date: 'DAY 2 · 11:59 PM',
-    title: 'Midnight Checkpoint & Fuel',
+    id: 'lunch',
+    date: '12:25 PM',
+    title: 'Lunch Break',
     description:
-      'Late-night snacks, hardware lab access, and architecture reviews as teams polish their builds.',
+      'Take a break for lunch and recharge before the afternoon build sprint.',
     color: '#4285F4',
   },
   {
-    id: 'day3-expo',
-    date: 'DAY 3 · 9:00 AM',
-    title: 'Submissions & Live Expo Judging',
+    id: 'build-resume',
+    date: '1:00 PM',
+    title: 'Build Resumes',
     description:
-      'Submit your final project, demo live at the Main Expo Floor, and present to the judging panel.',
+      'Resume building, polish your product features, and prepare your final demo.',
     color: '#EA4335',
   },
   {
-    id: 'day3-finals',
-    date: 'DAY 3 · 2:00 PM',
-    title: 'Finalist Demos & Awards Ceremony',
+    id: 'submission',
+    date: '3:30 PM',
+    title: 'Submission',
     description:
-      'Top finalist teams pitch on the Auditorium A stage, followed by prize announcements and closing.',
+      'Submit your GitHub repository, project summary, and demo proof before the deadline.',
+    color: '#FBBC05',
+  },
+  {
+    id: 'results',
+    date: 'UPCOMING',
+    title: 'Results',
+    description:
+      'Results will be announced soon.',
     color: '#34A853',
   },
 ];
@@ -600,7 +608,7 @@ function PublicApp() {
               />
               <div className="relative z-10 mx-auto mb-8 max-w-4xl px-4 text-center sm:mb-12">
                 <p className="font-mono text-xs tracking-[0.24em] text-[#4285F4] uppercase">
-                  {EVENT_INFO.dates} · 48 Hours
+                  {EVENT_INFO.dates} · 10:00 AM – 4:00 PM
                 </p>
                 <h2 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-5xl">
                   Event Timeline Flow
