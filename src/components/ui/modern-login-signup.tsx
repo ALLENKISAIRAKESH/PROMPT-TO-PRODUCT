@@ -77,7 +77,12 @@ export function DotMatrixBackground() {
       const { width, height } = getDimensions();
       const dotVec = isLightRef.current ? [0, 0, 0] : [1, 1, 1];
 
-      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false });
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false });
+      } catch {
+        // Gracefully skip WebGL background if browser context limit is reached
+        return;
+      }
       renderer.setPixelRatio(window.devicePixelRatio);
       renderer.setSize(width, height);
 

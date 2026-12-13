@@ -1,4 +1,5 @@
 import { Download, ShieldCheck, Users } from 'lucide-react';
+import QRCode from 'qrcode';
 import { useState } from 'react';
 import { QrCodeSvg } from '@/components/QrCodeSvg';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
@@ -10,30 +11,6 @@ import type { HackerApplication, TeamDetails } from '../../types/auth';
 interface UserIdCardProps {
   application: HackerApplication;
   team: TeamDetails | null;
-}
-
-function buildQrCells(seedText: string): boolean[] {
-  const size = 7;
-  const cells: boolean[] = [];
-  let hash = 2166136261;
-  for (let i = 0; i < seedText.length; i += 1) {
-    hash ^= seedText.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-
-  for (let row = 0; row < size; row += 1) {
-    for (let col = 0; col < size; col += 1) {
-      const isCornerMarker =
-        (row < 2 && col < 2) || (row < 2 && col >= size - 2) || (row >= size - 2 && col < 2);
-      if (isCornerMarker) {
-        cells.push(true);
-      } else {
-        const bit = ((hash >> ((row * size + col) % 24)) ^ (row * 7 + col * 13)) & 1;
-        cells.push(bit === 1);
-      }
-    }
-  }
-  return cells;
 }
 
 function escapeXml(value: string): string {
@@ -80,12 +57,14 @@ async function exportCardToPng({
   height,
   filename,
   teamPhoto,
+  qrDataUrl,
 }: {
   svg: string;
   width: number;
   height: number;
   filename: string;
   teamPhoto: string | null;
+  qrDataUrl: string;
 }) {
   const scale = 2;
   const canvas = document.createElement('canvas');
@@ -145,6 +124,21 @@ async function exportCardToPng({
     }
   }
 
+  if (qrDataUrl) {
+    try {
+      const qrImg = await loadImage(qrDataUrl);
+      ctx.save();
+      drawRoundedRectPath(ctx, 314, 480, 77, 77, 8);
+      ctx.clip();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(314, 480, 77, 77);
+      ctx.drawImage(qrImg, 317, 483, 71, 71);
+      ctx.restore();
+    } catch {
+      // Ignore QR draw errors
+    }
+  }
+
   const triggerDownload = (href: string) => {
     const link = document.createElement('a');
     link.href = href;
@@ -180,21 +174,17 @@ export function UserIdCard({ application, team }: UserIdCardProps) {
   const branchSec = [application.branch, application.section ? `Sec ${application.section}` : '']
     .filter(Boolean)
     .join(' · ');
-  const qrSeed = team ? `${team.teamCode}-${team.teamName}` : `${passCode}-${application.email}`;
-  const qrCells = buildQrCells(qrSeed);
+  const qrPayload = team ? `PTP:TEAM:v1:${team.teamCode}` : passCode;
 
   const handleDownloadCard = async () => {
     if (isDownloading) return;
     setIsDownloading(true);
     try {
-      const qrSvgRects = qrCells
-        .map((filled, idx) => {
-          if (!filled) return '';
-          const row = Math.floor(idx / 7);
-          const col = idx % 7;
-          return `<rect x="${322 + col * 9}" y="${488 + row * 9}" width="7" height="7" rx="1" fill="#000000"/>`;
-        })
-        .join('');
+      const qrDataUrl = await QRCode.toDataURL(qrPayload, {
+        width: 256,
+        margin: 1,
+        color: { dark: '#000000', light: '#ffffff' },
+      });
 
       if (team) {
         const memberLines = team.members
@@ -248,7 +238,6 @@ export function UserIdCard({ application, team }: UserIdCardProps) {
   <text x="28" y="532" fill="#ededed" font-family="monospace" font-size="22" font-weight="bold">${escapeXml(team.teamCode)}</text>
   <text x="28" y="556" fill="#888888" font-family="Arial, sans-serif" font-size="11">STATUS: ${team.isFormed ? 'LOCKED' : 'DRAFT'}</text>
   <rect x="314" y="480" width="77" height="77" rx="8" fill="#ffffff"/>
-  ${qrSvgRects}
 </svg>`;
 
         await exportCardToPng({
@@ -257,6 +246,7 @@ export function UserIdCard({ application, team }: UserIdCardProps) {
           height: 590,
           filename: `${team.teamCode}-team-id-card.png`,
           teamPhoto,
+          qrDataUrl,
         });
         return;
       }
@@ -294,7 +284,6 @@ export function UserIdCard({ application, team }: UserIdCardProps) {
   <text x="28" y="505" fill="#888888" font-family="Arial, sans-serif" font-size="11">PASS ID</text>
   <text x="28" y="528" fill="#ededed" font-family="monospace" font-size="16" font-weight="bold">${escapeXml(passCode)}</text>
   <rect x="314" y="480" width="77" height="77" rx="8" fill="#ffffff"/>
-  ${qrSvgRects}
 </svg>`;
 
       await exportCardToPng({
@@ -303,6 +292,7 @@ export function UserIdCard({ application, team }: UserIdCardProps) {
         height: 580,
         filename: `${passCode}-id-card.png`,
         teamPhoto: null,
+        qrDataUrl,
       });
     } finally {
       setIsDownloading(false);
