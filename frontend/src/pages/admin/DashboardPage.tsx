@@ -365,8 +365,8 @@ export function DashboardPage() {
       {/* Primary + Backup Supabase Failover & Synchronization */}
       <Card>
         <CardContent className="space-y-4 p-5">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <div className="flex items-start gap-3">
+          <div className="flex flex-col justify-between gap-3 border-b border-slate-200/80 pb-4 sm:flex-row sm:items-center dark:border-slate-800">
+            <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-500">
                 <ArrowLeftRight className="h-5 w-5" />
               </div>
@@ -391,110 +391,89 @@ export function DashboardPage() {
                         ? 'Backup Supabase'
                         : 'Backup Server'}
                   </Badge>
-                  {dbStatus.activeMode !== 'primary' && (
-                    <Badge variant={dbStatus.primaryHealthy ? 'default' : 'danger'}>
-                      Primary: {dbStatus.primaryConfigured ? (dbStatus.primaryHealthy ? 'Standby' : 'Offline') : 'Not Set'}
-                    </Badge>
-                  )}
-                  {dbStatus.activeMode !== 'backup' && (
-                    <Badge variant="default">
-                      Backup Supabase:{' '}
-                      {dbStatus.backupConfigured
-                        ? dbStatus.backupHealthy
-                          ? 'Standby'
-                          : 'Offline'
-                        : 'Not Configured'}
-                    </Badge>
-                  )}
-                  {dbStatus.activeMode !== 'backup-server' && (
-                    <Badge variant="default">
-                      Backup Server: {dbStatus.backupServerHealthy ? 'Standby (Synced)' : 'Offline'}
-                    </Badge>
-                  )}
                 </div>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                   Only one backend serves live traffic at a time. Standby nodes stay synced and
-                  take over automatically if the active connection fails.
+                  take over automatically on failure.
                 </p>
               </div>
             </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="self-start sm:self-auto"
+              onClick={() => void checkSupabaseHealth()}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Check Health
+            </Button>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => void checkSupabaseHealth()}
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Check Health
-              </Button>
-              {dbStatus.backupServerHealthy && (
-                <>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={syncingDirection !== null}
-                    onClick={async () => {
-                      setSyncingDirection('server-pull');
-                      try {
-                        const r = await triggerBackupServerPull();
-                        setLastSyncInfo({
-                          ok: r.ok,
-                          direction: 'primary-to-backup',
-                          syncedTables: 13,
-                          totalRows: r.pulledRows ?? 0,
-                          errors: r.error ? [r.error] : [],
-                          completedAt: new Date().toISOString(),
-                        });
-                      } finally {
-                        setSyncingDirection(null);
-                      }
-                    }}
-                  >
-                    {syncingDirection === 'server-pull' ? 'Mirroring...' : 'Mirror to Backup Server'}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={syncingDirection !== null}
-                    onClick={async () => {
-                      setSyncingDirection('server-push');
-                      try {
-                        const r = await triggerBackupServerPush();
-                        setLastSyncInfo({
-                          ok: r.ok,
-                          direction: 'backup-to-primary',
-                          syncedTables: 13,
-                          totalRows: r.pushedRows ?? 0,
-                          errors: r.error ? [r.error] : [],
-                          completedAt: new Date().toISOString(),
-                        });
-                      } finally {
-                        setSyncingDirection(null);
-                      }
-                    }}
-                  >
-                    {syncingDirection === 'server-push' ? 'Pushing...' : 'Push Server → Supabase'}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={dbStatus.activeMode === 'backup-server' ? 'primary' : 'danger'}
-                    onClick={() =>
-                      setActiveSupabaseMode(
-                        dbStatus.activeMode === 'backup-server' ? 'primary' : 'backup-server',
-                        dbStatus.activeMode !== 'backup-server',
-                      )
-                    }
-                  >
-                    <ShieldAlert className="h-3.5 w-3.5" />
-                    {dbStatus.activeMode === 'backup-server'
-                      ? 'Restore Primary'
-                      : 'Use Backup Server'}
-                  </Button>
-                </>
+          <div className="grid gap-3 md:grid-cols-3">
+            {/* Node 1: Primary Supabase */}
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                  1. Primary Supabase
+                </span>
+                <Badge
+                  variant={
+                    dbStatus.activeMode === 'primary'
+                      ? 'success'
+                      : dbStatus.primaryHealthy
+                        ? 'default'
+                        : 'danger'
+                  }
+                >
+                  {dbStatus.activeMode === 'primary'
+                    ? 'Active'
+                    : dbStatus.primaryHealthy
+                      ? 'Standby'
+                      : 'Offline'}
+                </Badge>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Main live PostgreSQL &amp; Auth database.
+              </p>
+              {dbStatus.activeMode !== 'primary' && (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => setActiveSupabaseMode('primary', false)}
+                >
+                  Restore Primary
+                </Button>
               )}
-              {dbStatus.backupConfigured && (
-                <>
+            </div>
+
+            {/* Node 2: Backup Supabase */}
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                  2. Backup Supabase
+                </span>
+                <Badge
+                  variant={
+                    dbStatus.activeMode === 'backup'
+                      ? 'warning'
+                      : !dbStatus.backupConfigured
+                        ? 'default'
+                        : dbStatus.backupHealthy
+                          ? 'default'
+                          : 'danger'
+                  }
+                >
+                  {dbStatus.activeMode === 'backup'
+                    ? 'Active'
+                    : !dbStatus.backupConfigured
+                      ? 'Not Set'
+                      : dbStatus.backupHealthy
+                        ? 'Standby'
+                        : 'Offline'}
+                </Badge>
+              </div>
+              {dbStatus.backupConfigured ? (
+                <div className="flex flex-wrap gap-1.5">
                   <Button
                     size="sm"
                     variant="outline"
@@ -525,27 +504,116 @@ export function DashboardPage() {
                   >
                     {syncingDirection === 'b2p' ? 'Syncing...' : 'Sync Backup → Primary'}
                   </Button>
+                  {dbStatus.activeMode !== 'backup' && (
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => setActiveSupabaseMode('backup', true)}
+                    >
+                      <ShieldAlert className="h-3.5 w-3.5" />
+                      Switch to Backup
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Add backup Supabase keys in environment to enable.
+                </p>
+              )}
+            </div>
+
+            {/* Node 3: Render Backup Server */}
+            <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5 dark:border-slate-800 dark:bg-slate-950/40">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                  3. Backup Server
+                </span>
+                <Badge
+                  variant={
+                    dbStatus.activeMode === 'backup-server'
+                      ? 'danger'
+                      : dbStatus.backupServerHealthy
+                        ? 'default'
+                        : 'danger'
+                  }
+                >
+                  {dbStatus.activeMode === 'backup-server'
+                    ? 'Active'
+                    : dbStatus.backupServerHealthy
+                      ? 'Standby (Synced)'
+                      : 'Offline'}
+                </Badge>
+              </div>
+              {dbStatus.backupServerHealthy ? (
+                <div className="flex flex-wrap gap-1.5">
                   <Button
                     size="sm"
-                    variant={dbStatus.activeMode === 'backup' ? 'primary' : 'danger'}
-                    onClick={() =>
-                      setActiveSupabaseMode(
-                        dbStatus.activeMode === 'primary' ? 'backup' : 'primary',
-                        dbStatus.activeMode === 'primary',
-                      )
-                    }
+                    variant="outline"
+                    disabled={syncingDirection !== null}
+                    onClick={async () => {
+                      setSyncingDirection('server-pull');
+                      try {
+                        const r = await triggerBackupServerPull();
+                        setLastSyncInfo({
+                          ok: r.ok,
+                          direction: 'primary-to-backup',
+                          syncedTables: 13,
+                          totalRows: r.pulledRows ?? 0,
+                          errors: r.error ? [r.error] : [],
+                          completedAt: new Date().toISOString(),
+                        });
+                      } finally {
+                        setSyncingDirection(null);
+                      }
+                    }}
                   >
-                    <ShieldAlert className="h-3.5 w-3.5" />
-                    {dbStatus.activeMode === 'primary' ? 'Switch to Backup' : 'Restore Primary'}
+                    {syncingDirection === 'server-pull' ? 'Mirroring...' : 'Mirror Now'}
                   </Button>
-                </>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={syncingDirection !== null}
+                    onClick={async () => {
+                      setSyncingDirection('server-push');
+                      try {
+                        const r = await triggerBackupServerPush();
+                        setLastSyncInfo({
+                          ok: r.ok,
+                          direction: 'backup-to-primary',
+                          syncedTables: 13,
+                          totalRows: r.pushedRows ?? 0,
+                          errors: r.error ? [r.error] : [],
+                          completedAt: new Date().toISOString(),
+                        });
+                      } finally {
+                        setSyncingDirection(null);
+                      }
+                    }}
+                  >
+                    {syncingDirection === 'server-push' ? 'Pushing...' : 'Push → Supabase'}
+                  </Button>
+                  {dbStatus.activeMode !== 'backup-server' && (
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => setActiveSupabaseMode('backup-server', true)}
+                    >
+                      <ShieldAlert className="h-3.5 w-3.5" />
+                      Use Backup Server
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Backup server unreachable ({dbStatus.backupServerUrl}).
+                </p>
               )}
             </div>
           </div>
 
           {lastSyncInfo && (
             <div
-              className={`rounded-lg border px-3 py-2 text-xs ${
+              className={`rounded-lg border px-3 py-2 text-xs break-words ${
                 lastSyncInfo.ok
                   ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                   : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
