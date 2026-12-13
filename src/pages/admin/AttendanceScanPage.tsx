@@ -185,20 +185,36 @@ export function AttendanceScanPage() {
           <Badge variant="success">{summary.present} Present</Badge>
           <Badge variant="warning">{Math.max(0, summary.total - summary.present)} Remaining</Badge>
         </div>
-        <Button
-          variant="outline"
-          onClick={() => {
-            attendanceService.exportAttendanceExcel(participants, checkIns);
-            toast({
-              title: 'Attendance exported',
-              description: `Exported ${participants.length} participant attendance records.`,
-              type: 'success',
-            });
-          }}
-        >
-          <Download className="h-4 w-4" />
-          Export to Excel
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => {
+              attendanceService.exportAttendanceExcel(participants, checkIns, 'excel');
+              toast({
+                title: 'Attendance exported (Excel)',
+                description: `Exported ${participants.length} participant attendance records.`,
+                type: 'success',
+              });
+            }}
+          >
+            <Download className="h-4 w-4" />
+            Export Excel
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              attendanceService.exportAttendanceExcel(participants, checkIns, 'pdf');
+              toast({
+                title: 'Attendance exported (PDF)',
+                description: `Exported ${participants.length} participant attendance records.`,
+                type: 'success',
+              });
+            }}
+          >
+            <Download className="h-4 w-4" />
+            Export PDF
+          </Button>
+        </div>
       </div>
 
       {/* Counter Banner */}

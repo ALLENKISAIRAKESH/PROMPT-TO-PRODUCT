@@ -544,29 +544,54 @@ export function TeamsPage() {
           </button>
         </div>
 
-        <Button
-          variant="outline"
-          onClick={() => {
-            if (tab === 'participants') {
-              participantsService.exportParticipantsExcel(filteredParticipants);
-              toast({
-                title: 'Exported Participants',
-                description: `Downloaded ${filteredParticipants.length} rows to Excel.`,
-                type: 'success',
-              });
-            } else {
-              participantsService.exportTeamsExcel(filteredTeams);
-              toast({
-                title: 'Exported Teams',
-                description: `Downloaded ${filteredTeams.length} teams to Excel.`,
-                type: 'success',
-              });
-            }
-          }}
-        >
-          <Download className="h-4 w-4" />
-          Export to Excel
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (tab === 'participants') {
+                participantsService.exportParticipantsExcel(filteredParticipants, 'excel');
+                toast({
+                  title: 'Exported Participants (Excel)',
+                  description: `Downloaded ${filteredParticipants.length} rows as Excel.`,
+                  type: 'success',
+                });
+              } else {
+                participantsService.exportTeamsExcel(filteredTeams, 'excel');
+                toast({
+                  title: 'Exported Teams (Excel)',
+                  description: `Downloaded ${filteredTeams.length} teams as Excel.`,
+                  type: 'success',
+                });
+              }
+            }}
+          >
+            <Download className="h-4 w-4" />
+            Export Excel
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (tab === 'participants') {
+                participantsService.exportParticipantsExcel(filteredParticipants, 'pdf');
+                toast({
+                  title: 'Exported Participants (PDF)',
+                  description: `Downloaded ${filteredParticipants.length} rows as PDF.`,
+                  type: 'success',
+                });
+              } else {
+                participantsService.exportTeamsExcel(filteredTeams, 'pdf');
+                toast({
+                  title: 'Exported Teams (PDF)',
+                  description: `Downloaded ${filteredTeams.length} teams as PDF.`,
+                  type: 'success',
+                });
+              }
+            }}
+          >
+            <Download className="h-4 w-4" />
+            Export PDF
+          </Button>
+        </div>
       </div>
 
       {/* Filters card */}

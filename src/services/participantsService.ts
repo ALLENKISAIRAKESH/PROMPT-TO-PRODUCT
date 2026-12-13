@@ -1,6 +1,6 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { ParticipantView, Team, TeamView } from '../types/admin';
-import { exportRowsToExcel } from './excelExport';
+import { exportRowsToExcel, exportRowsToPdf } from './excelExport';
 import { getMockDb, pushActivity, subscribeMockDb, updateMockDb } from './mockStore';
 
 export function buildParticipantViews(): ParticipantView[] {
@@ -175,7 +175,7 @@ export const participantsService = {
     });
   },
 
-  exportParticipantsExcel(participants: ParticipantView[]): void {
+  exportParticipantsExcel(participants: ParticipantView[], format: 'excel' | 'pdf' = 'excel'): void {
     const rows = participants.map((p) => ({
       Name: p.name,
       Email: p.email,
@@ -188,10 +188,14 @@ export const participantsService = {
       'ID Card': p.id_card_status.toUpperCase(),
       'QR Code': p.qr_code,
     }));
-    exportRowsToExcel(rows, 'Participants', 'pixelhacks-participants.xlsx');
+    if (format === 'pdf') {
+      void exportRowsToPdf(rows, 'Registered Participants', 'ptp-participants.pdf');
+    } else {
+      exportRowsToExcel(rows, 'Participants', 'ptp-participants.xlsx');
+    }
   },
 
-  exportTeamsExcel(teams: TeamView[]): void {
+  exportTeamsExcel(teams: TeamView[], format: 'excel' | 'pdf' = 'excel'): void {
     const rows = teams.map((t) => ({
       'Team Name': t.name,
       'Team Code': t.code,
@@ -203,7 +207,11 @@ export const participantsService = {
         : 'Not selected',
       Submission: t.submission_status.toUpperCase(),
     }));
-    exportRowsToExcel(rows, 'Teams', 'pixelhacks-teams.xlsx');
+    if (format === 'pdf') {
+      void exportRowsToPdf(rows, 'Hackathon Teams', 'ptp-teams.pdf');
+    } else {
+      exportRowsToExcel(rows, 'Teams', 'ptp-teams.xlsx');
+    }
   },
 
   subscribe(listener: () => void): () => void {

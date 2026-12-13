@@ -347,20 +347,36 @@ export function SubmissionsPage() {
               Clear selection
             </Button>
           )}
-          <Button
-            variant="outline"
-            onClick={() => {
-              submissionsService.exportSubmissionsExcel(rows);
-              toast({
-                title: 'Submissions exported',
-                description: `Exported ${rows.length} teams grouped by problem statement with scores.`,
-                type: 'success',
-              });
-            }}
-          >
-            <Download className="h-4 w-4" />
-            Export to Excel sheet
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                submissionsService.exportSubmissionsExcel(rows, 'excel');
+                toast({
+                  title: 'Submissions exported (Excel)',
+                  description: `Exported ${rows.length} teams grouped by problem statement with scores.`,
+                  type: 'success',
+                });
+              }}
+            >
+              <Download className="h-4 w-4" />
+              Export Excel
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                submissionsService.exportSubmissionsExcel(rows, 'pdf');
+                toast({
+                  title: 'Submissions exported (PDF)',
+                  description: `Exported ${rows.length} teams grouped by problem statement with scores.`,
+                  type: 'success',
+                });
+              }}
+            >
+              <Download className="h-4 w-4" />
+              Export PDF
+            </Button>
+          </div>
         </div>
       </div>
 

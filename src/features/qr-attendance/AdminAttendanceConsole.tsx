@@ -28,7 +28,7 @@ import {
 } from '../../components/ui/primitives';
 import { useToast } from '../../components/ui/toast';
 import { attendanceApi } from './attendanceApi';
-import { exportAttendanceXlsx, parseTeamQrPayload } from './attendanceUtils';
+import { exportAttendancePdf, exportAttendanceXlsx, parseTeamQrPayload } from './attendanceUtils';
 import type {
   AttendanceParticipantOption,
   AttendanceRecordRow,
@@ -792,7 +792,19 @@ export function AdminAttendanceConsole() {
                 )
               }
             >
-              <Download className="h-4 w-4" /> Export XLSX
+              <Download className="h-4 w-4" /> Excel
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                exportAttendancePdf(
+                  sessionRecords,
+                  `ptp-attendance-${selectedSession?.name.toLowerCase().replace(/\s+/g, '-') ?? 'all'}.pdf`,
+                )
+              }
+            >
+              <Download className="h-4 w-4" /> PDF
             </Button>
           </div>
         </CardHeader>
