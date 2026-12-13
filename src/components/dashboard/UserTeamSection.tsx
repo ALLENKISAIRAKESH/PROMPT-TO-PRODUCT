@@ -34,6 +34,7 @@ export interface ManualMemberPayload {
   branch: string;
   section: string;
   email: string;
+  mobileNumber: string;
   gender: UserGender;
 }
 
@@ -69,6 +70,7 @@ export function UserTeamSection({
   const [memberBranch, setMemberBranch] = useState('');
   const [memberSection, setMemberSection] = useState('');
   const [memberEmail, setMemberEmail] = useState('');
+  const [memberMobile, setMemberMobile] = useState('');
   const [memberGender, setMemberGender] = useState<UserGender>('male');
   const [addFeedback, setAddFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
@@ -231,6 +233,7 @@ export function UserTeamSection({
     memberName.trim() &&
       memberRollNo.trim() &&
       memberEmail.trim() &&
+      memberMobile.trim() &&
       memberBranch.trim() &&
       memberSection.trim() &&
       memberGender,
@@ -243,7 +246,8 @@ export function UserTeamSection({
       !memberRollNo.trim() ||
       !memberBranch.trim() ||
       !memberSection.trim() ||
-      !memberEmail.trim()
+      !memberEmail.trim() ||
+      !memberMobile.trim()
     ) {
       setAddFeedback({ type: 'err', text: 'Please fill in all member details.' });
       return;
@@ -252,11 +256,11 @@ export function UserTeamSection({
     if (isSupabaseConfigured && supabase) {
       const { data: dupRes } = await supabase.rpc('ptp_check_duplicate_participant', {
         p_email: memberEmail.trim(),
-        p_phone: '',
+        p_phone: memberMobile.trim(),
         p_roll_no: memberRollNo.trim(),
       });
       if (dupRes && dupRes.ok === false) {
-        const msg = (dupRes.message as string) || 'Email or Roll Number is already in use.';
+        const msg = (dupRes.message as string) || 'Email, Phone Number, or Roll Number is already in use.';
         setAddFeedback({ type: 'err', text: msg });
         toast({ title: 'Already in Use', description: msg, type: 'error' });
         return;
@@ -269,6 +273,7 @@ export function UserTeamSection({
       branch: memberBranch.trim(),
       section: memberSection.trim(),
       email: memberEmail.trim(),
+      mobileNumber: memberMobile.trim(),
       gender: memberGender,
     });
 
@@ -289,6 +294,7 @@ export function UserTeamSection({
     setMemberBranch('');
     setMemberSection('');
     setMemberEmail('');
+    setMemberMobile('');
     setMemberGender('male');
   };
 
@@ -417,6 +423,7 @@ export function UserTeamSection({
                           <p className="mt-0.5 text-xs text-[#888]">
                             Roll No: {member.rollNo} · {member.branchSection}
                             {member.email ? ` · ${member.email}` : ''}
+                            {member.mobileNumber ? ` · ${member.mobileNumber}` : ''}
                           </p>
                         </div>
                       </div>
@@ -635,6 +642,24 @@ export function UserTeamSection({
 
                       <div>
                         <label
+                          htmlFor="mem-mobile"
+                          className="mb-1 block text-[11px] font-medium text-[#aaa]"
+                        >
+                          Mobile Number
+                        </label>
+                        <input
+                          id="mem-mobile"
+                          type="tel"
+                          required
+                          value={memberMobile}
+                          onChange={(e) => setMemberMobile(e.target.value)}
+                          placeholder="Enter the mobile number"
+                          className="w-full rounded-md border border-[#333] bg-black px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label
                           htmlFor="mem-branch"
                           className="mb-1 block text-[11px] font-medium text-[#aaa]"
                         >
@@ -762,6 +787,7 @@ export function UserTeamSection({
                           <p className="mt-0.5 text-xs text-[#888]">
                             Roll No: {member.rollNo} · {member.branchSection}
                             {member.email ? ` · ${member.email}` : ''}
+                            {member.mobileNumber ? ` · ${member.mobileNumber}` : ''}
                           </p>
                         </div>
                       </div>

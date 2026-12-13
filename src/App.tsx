@@ -159,6 +159,7 @@ function buildMemberFromApp(app: HackerApplication, role: string): TeamMember {
     id: `mem-${app.id}`,
     name: app.name,
     email: app.email,
+    mobileNumber: app.mobileNumber,
     rollNo: app.rollNo || 'N/A',
     branchSection: branchSection || 'N/A',
     role,
@@ -397,6 +398,16 @@ function PublicApp() {
         : `${member.name} (or this email/roll no) is already part of ${conflictTeam.teamName}.`;
     }
 
+    const cleanPhone = member.mobileNumber.replace(/\D/g, '');
+    if (cleanPhone) {
+      const phoneConflict = targetTeam.members.some(
+        (m) => (m.mobileNumber ?? '').replace(/\D/g, '') === cleanPhone,
+      );
+      if (phoneConflict) {
+        return 'Phone number is already in use in your team.';
+      }
+    }
+
     const branchSection = [member.branch, member.section ? `Sec ${member.section}` : '']
       .filter(Boolean)
       .join(' - ');
@@ -405,6 +416,7 @@ function PublicApp() {
       id: `mem-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       name: member.name,
       email: member.email,
+      mobileNumber: member.mobileNumber,
       gender: member.gender,
       rollNo: member.rollNo,
       branchSection: branchSection || 'N/A',
