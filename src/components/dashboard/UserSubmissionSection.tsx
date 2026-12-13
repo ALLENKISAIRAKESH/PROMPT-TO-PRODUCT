@@ -262,7 +262,14 @@ export function UserSubmissionSection({
             </div>
 
             <div className="space-y-4 rounded-lg border border-[#222] bg-black p-5">
-              <h4 className="text-base font-bold text-white">{submission.projectTitle}</h4>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-base font-bold text-white">{submission.projectTitle}</h4>
+                {displayCode && (
+                  <span className="rounded border border-[#333] bg-[#121212] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#ededed]">
+                    PS ID: {displayCode}
+                  </span>
+                )}
+              </div>
 
               {submission.toolsUsed && (
                 <div>
@@ -346,19 +353,34 @@ export function UserSubmissionSection({
             onSubmit={handleSubmit}
             className="space-y-4"
           >
-            <div>
-              <label htmlFor="sub-title" className="block text-xs font-medium text-[#aaa]">
-                Project Title <span className="text-rose-400">*</span>
-              </label>
-              <input
-                id="sub-title"
-                type="text"
-                required
-                value={projectTitle}
-                onChange={(e) => setProjectTitle(e.target.value)}
-                placeholder="Enter the project title"
-                className="mt-1.5 w-full rounded-md border border-[#333] bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
-              />
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label htmlFor="sub-ps-id" className="block text-xs font-medium text-[#aaa]">
+                  PS ID
+                </label>
+                <input
+                  id="sub-ps-id"
+                  type="text"
+                  readOnly
+                  value={displayCode || 'Not selected'}
+                  className="mt-1.5 w-full rounded-md border border-[#333] bg-[#121212] px-3.5 py-2.5 font-mono text-sm font-semibold text-[#ededed] focus:outline-none"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="sub-title" className="block text-xs font-medium text-[#aaa]">
+                  Project Title <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  id="sub-title"
+                  type="text"
+                  required
+                  value={projectTitle}
+                  onChange={(e) => setProjectTitle(e.target.value)}
+                  placeholder="Enter the project title"
+                  className="mt-1.5 w-full rounded-md border border-[#333] bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
+                />
+              </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
