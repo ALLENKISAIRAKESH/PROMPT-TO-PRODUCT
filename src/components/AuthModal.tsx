@@ -315,7 +315,7 @@ export function AuthModal({
                   required
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="leader@college.edu"
+                  placeholder="Enter the email"
                   className="w-full rounded-md border border-[#333] bg-black px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
                 />
               </div>
@@ -411,7 +411,7 @@ export function AuthModal({
                     required
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
-                    placeholder="Enter your name"
+                    placeholder="Enter the name"
                     className="w-full rounded-md border border-[#333] bg-black px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
                   />
                 </div>
@@ -426,7 +426,7 @@ export function AuthModal({
                     required
                     value={rollNo}
                     onChange={(e) => setRollNo(e.target.value)}
-                    placeholder="e.g. 22CS101"
+                    placeholder="Enter the roll no"
                     className="w-full rounded-md border border-[#333] bg-black px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
                   />
                 </div>
@@ -443,7 +443,7 @@ export function AuthModal({
                     required
                     value={branch}
                     onChange={(e) => setBranch(e.target.value)}
-                    placeholder="e.g. CSE"
+                    placeholder="Enter the branch"
                     className="w-full rounded-md border border-[#333] bg-black px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
                   />
                 </div>
@@ -458,7 +458,7 @@ export function AuthModal({
                     required
                     value={section}
                     onChange={(e) => setSection(e.target.value)}
-                    placeholder="e.g. A"
+                    placeholder="Enter the section"
                     className="w-full rounded-md border border-[#333] bg-black px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
                   />
                 </div>
@@ -475,7 +475,7 @@ export function AuthModal({
                     required
                     value={mobileNumber}
                     onChange={(e) => setMobileNumber(e.target.value)}
-                    placeholder="e.g. 9876543210"
+                    placeholder="Enter the mobile number"
                     className="w-full rounded-md border border-[#333] bg-black px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
                   />
                 </div>
@@ -490,7 +490,7 @@ export function AuthModal({
                     required
                     value={regEmail}
                     onChange={(e) => setRegEmail(e.target.value)}
-                    placeholder="name@work-email.com"
+                    placeholder="Enter the email"
                     className="w-full rounded-md border border-[#333] bg-black px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
                   />
                 </div>

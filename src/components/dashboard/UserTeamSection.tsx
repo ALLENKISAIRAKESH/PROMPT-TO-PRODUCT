@@ -169,7 +169,7 @@ export function UserTeamSection({
               required
               value={newTeamName}
               onChange={(e) => setNewTeamName(e.target.value)}
-              placeholder="e.g. NeuralNinjas"
+              placeholder="Enter the team name"
               className="mt-1.5 w-full rounded-md border border-[#333] bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
             />
           </div>
@@ -583,7 +583,7 @@ export function UserTeamSection({
                           required
                           value={memberName}
                           onChange={(e) => setMemberName(e.target.value)}
-                          placeholder="e.g. Rohan Mehta"
+                          placeholder="Enter the member name"
                           className="w-full rounded-md border border-[#333] bg-black px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
                         />
                       </div>
@@ -601,7 +601,7 @@ export function UserTeamSection({
                           required
                           value={memberRollNo}
                           onChange={(e) => setMemberRollNo(e.target.value)}
-                          placeholder="e.g. 22CS205"
+                          placeholder="Enter the roll no"
                           className="w-full rounded-md border border-[#333] bg-black px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
                         />
                       </div>
@@ -619,7 +619,7 @@ export function UserTeamSection({
                           required
                           value={memberEmail}
                           onChange={(e) => setMemberEmail(e.target.value)}
-                          placeholder="member@college.edu"
+                          placeholder="Enter the email"
                           className="w-full rounded-md border border-[#333] bg-black px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
                         />
                       </div>
@@ -637,7 +637,7 @@ export function UserTeamSection({
                           required
                           value={memberBranch}
                           onChange={(e) => setMemberBranch(e.target.value)}
-                          placeholder="e.g. CSE"
+                          placeholder="Enter the branch"
                           className="w-full rounded-md border border-[#333] bg-black px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
                         />
                       </div>
@@ -655,7 +655,7 @@ export function UserTeamSection({
                           required
                           value={memberSection}
                           onChange={(e) => setMemberSection(e.target.value)}
-                          placeholder="e.g. A"
+                          placeholder="Enter the section"
                           className="w-full rounded-md border border-[#333] bg-black px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
                         />
                       </div>
