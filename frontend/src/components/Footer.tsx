@@ -19,18 +19,11 @@ export function Footer() {
       ],
     },
     {
-      title: 'Coordinators',
+      title: 'Need Help?',
       links: [
         { name: 'Allenki Sai Rakesh · +91 90329 08217', href: 'tel:+919032908217' },
         { name: 'Patta SVS Abhinav · +91 70758 53225', href: 'tel:+917075853225' },
-      ],
-    },
-    {
-      title: 'Contact',
-      links: [
         { name: 'prompttoproduct.16@gmail.com', href: 'mailto:prompttoproduct.16@gmail.com' },
-        { name: '+91 90329 08217', href: 'tel:+919032908217' },
-        { name: '+91 70758 53225', href: 'tel:+917075853225' },
       ],
     },
   ];
@@ -43,7 +36,7 @@ export function Footer() {
         alt: 'Prompt to Product',
         title: 'Prompt to Product',
       }}
-      description="From ideas to real-world AI-powered solutions · Marri Laxman Reddy Institute of Technology and Management (MLRITM), Hyderabad."
+      description="From ideas to real-world AI-powered solutions · Marri Laxman Reddy Institute of Technology and Management, Hyderabad."
       socialLinks={[
         {
           icon: <Mail className="size-4 text-[#EA4335]" />,

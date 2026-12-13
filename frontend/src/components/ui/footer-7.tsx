@@ -129,7 +129,11 @@ export const Footer7 = ({
             </ul>
           </div>
 
-          <div className="grid w-full gap-5 sm:grid-cols-3 lg:gap-8">
+          <div
+            className={`grid w-full gap-5 lg:gap-8 ${
+              sections.length === 2 ? 'sm:grid-cols-2 lg:max-w-lg' : 'sm:grid-cols-3'
+            }`}
+          >
             {sections.map((section, sectionIdx) => (
               <div key={sectionIdx}>
                 <h3 className="mb-2 text-sm font-bold tracking-wide text-white uppercase">
