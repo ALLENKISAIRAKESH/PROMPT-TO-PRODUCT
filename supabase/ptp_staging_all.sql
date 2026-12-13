@@ -48,6 +48,13 @@ create table if not exists public.teams (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.problem_statement_selections (
+  id uuid primary key default gen_random_uuid(),
+  team_id uuid not null unique references public.teams(id) on delete cascade,
+  problem_statement_id uuid not null references public.problem_statements(id) on delete cascade,
+  selected_at timestamptz not null default now()
+);
+
 create table if not exists public.team_members (
   id uuid primary key default gen_random_uuid(),
   team_id uuid not null references public.teams(id) on delete cascade,
@@ -70,7 +77,7 @@ create table if not exists public.hackathon_timer (
   start_time timestamptz,
   duration_seconds integer not null default 21600,
   remaining_seconds_at_pause integer,
-  checkpoint_interval_minutes integer not null default 30 check (checkpoint_interval_minutes in (15, 30)),
+  checkpoint_interval_minutes integer not null default 30 check (checkpoint_interval_minutes > 0),
   announcement text not null default '',
   announcement_updated_at timestamptz,
   updated_at timestamptz not null default now()
@@ -1543,8 +1550,8 @@ values (
   jsonb_build_object(
     'pageTitle', 'Prompt to Product Verification',
     'heading', 'Certificate Verification',
-    'subtitle', 'Verify any Prompt to Product certificate issued by MLRITM using its unique Certificate ID or scanned QR link. No sign-in is required.',
-    'issuerName', 'Prompt to Product · MLRITM',
+    'subtitle', 'Verify any Prompt to Product certificate using its unique Certificate ID or scanned QR link. No sign-in is required.',
+    'issuerName', 'Prompt to Product',
     'accentColor', '#10b981',
     'validBadgeLabel', 'VERIFIED',
     'validMessage', 'This certificate is authentic and was issued for Prompt to Product 2026.',
@@ -2734,7 +2741,7 @@ update public.ptp_verification_settings
 set published_config = jsonb_set(
   published_config,
   '{issuerName}',
-  to_jsonb('Prompt to Product · MLRITM'::text)
+  to_jsonb('Prompt to Product'::text)
 )
 where event_id = 'PTP-2026';
 
