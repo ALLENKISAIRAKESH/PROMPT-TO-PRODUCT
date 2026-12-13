@@ -550,7 +550,7 @@ function PublicApp() {
               </div>
             </section>
             <Tracks />
-            {Boolean(timerState.committee_visible) && <Team01 />}
+            {(timerState.committee_visible ?? true) && <Team01 />}
           </main>
           <Footer />
         </>

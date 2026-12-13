@@ -74,7 +74,7 @@ export function DashboardPage() {
   const { timerState } = useHackathonTimer();
   const attendanceFrozen = Boolean(timerState.attendance_frozen);
   const submissionsFrozen = Boolean(timerState.submissions_frozen);
-  const committeeVisible = Boolean(timerState.committee_visible);
+  const committeeVisible = timerState.committee_visible ?? true;
 
   useEffect(() => {
     const unsub = subscribeSupabaseStatus(() => setDbStatus(getSupabaseStatus()));

@@ -55,6 +55,7 @@ export function createInitialMockDatabase(): MockDatabase {
     checkpoint_interval_minutes: 30,
     announcement: '',
     announcement_updated_at: null,
+    committee_visible: true,
     updated_at: new Date().toISOString(),
   };
 

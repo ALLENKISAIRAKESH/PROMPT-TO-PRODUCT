@@ -962,27 +962,27 @@ const PROVABLY_CSS = `
 }
 
 .cv-eyebrow {
-  margin-bottom: max(14px, calc(20 * var(--cv-u)));
+  margin-bottom: max(10px, calc(14 * var(--cv-u)));
 }
 
 .cv-subtext {
-  margin-top: 38px;
+  margin-top: 24px;
   font-size: 14.5px;
   line-height: 1.55;
 }
 
 .cv-actions {
-  margin-top: 26px;
+  margin-top: 20px;
 }
 
 @media (min-width: 1024px) {
   .cv-subtext {
-    margin-top: max(28px, calc(34 * var(--cv-u)));
+    margin-top: max(20px, calc(26 * var(--cv-u)));
     font-size: clamp(15px, calc(17.5 * var(--cv-u)), 17.5px);
   }
 
   .cv-actions {
-    margin-top: max(26px, calc(38 * var(--cv-u)));
+    margin-top: max(20px, calc(28 * var(--cv-u)));
   }
 }
 
@@ -3586,6 +3586,10 @@ const HeroNavbar = () => {
     setMenuOpen(false)
   }
 
+  if (!BRAND.name && NAV_LINKS.length === 0 && !NAV_RIGHT && !NAV_CTA) {
+    return null
+  }
+
   return (
     <motion.header
       className='cv-enter relative z-30'
@@ -3622,20 +3626,24 @@ const HeroNavbar = () => {
             </button>
           </>
         )}
-        <a
-          href={BRAND.href}
-          className='flex items-center gap-2.5 justify-self-start whitespace-nowrap lg:gap-3'
-          aria-label={`${BRAND.name} home`}
-        >
-          <img
-            src='/ptp-logo.jpg'
-            alt={BRAND.name}
-            className='h-10 w-10 shrink-0 rounded-full bg-white p-1 object-contain sm:h-11 sm:w-11'
-          />
-          <span className='text-[17px] font-semibold tracking-[-0.03em] sm:text-[20px] lg:text-[max(19px,calc(24*var(--cv-u)))]'>
-            {BRAND.name}
-          </span>
-        </a>
+        {BRAND.name ? (
+          <a
+            href={BRAND.href}
+            className='flex items-center gap-2.5 justify-self-start whitespace-nowrap lg:gap-3'
+            aria-label={`${BRAND.name} home`}
+          >
+            <img
+              src='/ptp-logo.jpg'
+              alt={BRAND.name}
+              className='h-10 w-10 shrink-0 rounded-full bg-white p-1 object-contain sm:h-11 sm:w-11'
+            />
+            <span className='text-[17px] font-semibold tracking-[-0.03em] sm:text-[20px] lg:text-[max(19px,calc(24*var(--cv-u)))]'>
+              {BRAND.name}
+            </span>
+          </a>
+        ) : (
+          <span />
+        )}
         {/* Just the arrow on phones, where the label would crowd the logo */}
         {NAV_RIGHT ? (
           <div className='flex items-center gap-2 justify-self-end'>{NAV_RIGHT}</div>
@@ -3827,7 +3835,7 @@ const HeroLayout = ({ className }: { className?: string }) => {
         <HeroNavbar />
         <section
           aria-labelledby='cv-hero-title'
-          className='relative flex flex-1 flex-col justify-center pt-10 pb-8 lg:pt-[calc(40*var(--cv-u))] lg:pb-[calc(30*var(--cv-u))]'
+          className='relative flex flex-1 flex-col justify-center pt-4 pb-6 lg:pt-[calc(14*var(--cv-u))] lg:pb-[calc(20*var(--cv-u))]'
         >
           <div className='relative w-full'>
             <HeroCopy />

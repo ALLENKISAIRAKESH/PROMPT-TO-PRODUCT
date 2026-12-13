@@ -360,11 +360,7 @@ export function AuthModal({
             </div>
 
             <p className="mt-2 text-center text-[11px] leading-relaxed text-[#666]">
-              By proceeding, you agree to {EVENT_INFO.name}&apos;s{' '}
-              <a href="#faq" onClick={handleCloseAll} className="text-[#888] hover:text-white">
-                Event Rules
-              </a>
-              .
+              By proceeding, you agree to {EVENT_INFO.name}&apos;s Event Rules.
             </p>
           </motion.div>
         ) : (
@@ -568,11 +564,7 @@ export function AuthModal({
             </div>
 
             <p className="mt-2 text-center text-[11px] leading-relaxed text-[#666]">
-              By proceeding, you agree to {EVENT_INFO.name}&apos;s{' '}
-              <a href="#faq" onClick={handleCloseAll} className="text-[#888] hover:text-white">
-                Event Rules
-              </a>
-              .
+              By proceeding, you agree to {EVENT_INFO.name}&apos;s Event Rules.
             </p>
           </motion.div>
         )}

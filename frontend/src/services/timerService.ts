@@ -40,7 +40,7 @@ async function syncTimerToSupabase(nextState: HackathonTimerState): Promise<void
       ...basePayload,
       attendance_frozen: Boolean(nextState.attendance_frozen),
       submissions_frozen: Boolean(nextState.submissions_frozen),
-      committee_visible: Boolean(nextState.committee_visible),
+      committee_visible: nextState.committee_visible ?? true,
     });
     if (error && error.message?.toLowerCase().includes('column')) {
       await supabase.from('hackathon_timer').upsert(basePayload);

@@ -260,11 +260,7 @@ export function LoginModal({
         )}
 
         <p className="mt-3 text-center text-xs leading-relaxed text-[#666]">
-          By proceeding, you agree to HackSphere&apos;s{' '}
-          <a href="#faq" onClick={onClose} className="text-[#888] hover:text-white">
-            Event Rules
-          </a>
-          .
+          By proceeding, you agree to HackSphere&apos;s Event Rules.
         </p>
       </div>
     </div>

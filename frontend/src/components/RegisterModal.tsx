@@ -284,11 +284,7 @@ export function RegisterModal({
         )}
 
         <p className="mt-2 text-center text-[11px] leading-relaxed text-[#666]">
-          By proceeding, you agree to HackSphere&apos;s{' '}
-          <a href="#faq" onClick={handleResetAndClose} className="text-[#888] hover:text-white">
-            Event Rules
-          </a>
-          .
+          By proceeding, you agree to HackSphere&apos;s Event Rules.
         </p>
       </div>
     </div>

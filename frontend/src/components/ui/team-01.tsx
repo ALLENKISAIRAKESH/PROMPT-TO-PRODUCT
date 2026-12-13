@@ -1,6 +1,5 @@
 "use client";
 import { Badge } from "@/components/ui/badge";
-import { Globe } from "lucide-react";
 import { motion } from "motion/react";
 
 const LinkedinIcon = ({ size = 16 }: { size?: number }) => (
@@ -37,43 +36,39 @@ type team = {
 
 const teamData: team = [
   {
-    name: "Satyanand T",
-    role: "Lead Developer",
-    image:
-      "https://cdn.21st.dev/assets/localized/a15173e6535b3403cf75d3a251b152b66cb158540ae6fe0cef584477d25c296d.png",
+    name: "Patta SVS Abhinav",
+    role: "Core Committee",
+    image: "/team/patta-svs-abhinav.jpg",
     socials: {
       website: "#",
-      linkedin: "#",
+      linkedin: "https://www.linkedin.com/in/patta-svs-abhinav-315067329/",
     },
   },
   {
-    name: "Saranya K",
-    role: "Admin Panel Developer",
-    image:
-      "https://cdn.21st.dev/assets/localized/642c6a86e5fbd3b161614c1493159ed72ba9f28fd64bbd3dac1aaf902841acbb.png",
+    name: "Allenki Sai Rakesh",
+    role: "Core Committee",
+    image: "/team/allenki-sai-rakesh.jpg",
     socials: {
       website: "#",
-      linkedin: "#",
+      linkedin: "https://www.linkedin.com/in/allenkisairakesh/",
     },
   },
   {
-    name: "Sai Rakesh A",
-    role: "Committee & UI Lead",
-    image:
-      "https://cdn.21st.dev/assets/localized/16f617e9aa4511f685dd437418d90bcb53817ed5031cd822d60db98848ad536f.png",
+    name: "Satyanand Thigulla",
+    role: "Tech Lead",
+    image: "/team/satyanand-thigulla.jpg",
     socials: {
       website: "#",
-      linkedin: "#",
+      linkedin: "https://www.linkedin.com/in/satyanandthigulla",
     },
   },
   {
-    name: "Dr. Kavitha Rao",
-    role: "Committee Chair",
-    image:
-      "https://cdn.21st.dev/assets/localized/90f8eb479a4a56a4da83ebf6be45a9ff73515b0af2cff481f665ea40189a8137.png",
+    name: "Saranya Kavitapu",
+    role: "Tech Lead",
+    image: "/team/saranya-kavitapu.jpg",
     socials: {
       website: "#",
-      linkedin: "#",
+      linkedin: "https://www.linkedin.com/in/saranya-kavitapu-753865340",
     },
   },
 ];
@@ -99,9 +94,6 @@ const Team = () => {
             >
               Developed &amp; Committee
             </Badge>
-            <h2 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl md:text-5xl">
-              Meet the creative minds behind our success
-            </h2>
           </motion.div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 w-full">
             {teamData?.map((value, index) => {
@@ -133,14 +125,6 @@ const Team = () => {
                       </p>
                     </div>
                     <div className="flex gap-2">
-                      <a
-                        href={value.socials.website}
-                        className="p-2 hover:bg-white/10 rounded-full text-[#ccc] hover:text-white transition"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <Globe size={16} />
-                      </a>
                       <a
                         href={value.socials.linkedin}
                         className="p-2 hover:bg-white/10 rounded-full text-[#ccc] hover:text-white transition"
