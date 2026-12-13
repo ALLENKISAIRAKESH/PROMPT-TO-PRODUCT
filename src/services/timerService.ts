@@ -21,18 +21,26 @@ export function computeRemainingSeconds(timer: HackathonTimerState, nowMs = Date
 
 async function syncTimerToSupabase(nextState: HackathonTimerState): Promise<void> {
   if (!isSupabaseConfigured || !supabase) return;
+  const basePayload = {
+    id: 'main',
+    status: nextState.status,
+    start_time: nextState.start_time,
+    duration_seconds: nextState.duration_seconds,
+    remaining_seconds_at_pause: nextState.remaining_seconds_at_pause,
+    checkpoint_interval_minutes: nextState.checkpoint_interval_minutes,
+    announcement: nextState.announcement,
+    announcement_updated_at: nextState.announcement_updated_at,
+    updated_at: nextState.updated_at,
+  };
   try {
-    await supabase.from('hackathon_timer').upsert({
-      id: 'main',
-      status: nextState.status,
-      start_time: nextState.start_time,
-      duration_seconds: nextState.duration_seconds,
-      remaining_seconds_at_pause: nextState.remaining_seconds_at_pause,
-      checkpoint_interval_minutes: nextState.checkpoint_interval_minutes,
-      announcement: nextState.announcement,
-      announcement_updated_at: nextState.announcement_updated_at,
-      updated_at: nextState.updated_at,
+    const { error } = await supabase.from('hackathon_timer').upsert({
+      ...basePayload,
+      attendance_frozen: Boolean(nextState.attendance_frozen),
+      submissions_frozen: Boolean(nextState.submissions_frozen),
     });
+    if (error && error.message?.toLowerCase().includes('column')) {
+      await supabase.from('hackathon_timer').upsert(basePayload);
+    }
   } catch {
     // Non-blocking when schema isn't provisioned yet
   }
@@ -236,6 +244,23 @@ export const timerService = {
         ...draft.hackathon_timer,
         announcement: message.trim(),
         announcement_updated_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      result = draft.hackathon_timer;
+    });
+    void syncTimerToSupabase(result);
+    return result;
+  },
+
+  setWindowFreeze(patch: {
+    attendance_frozen?: boolean;
+    submissions_frozen?: boolean;
+  }): HackathonTimerState {
+    let result!: HackathonTimerState;
+    updateMockDb((draft) => {
+      draft.hackathon_timer = {
+        ...draft.hackathon_timer,
+        ...patch,
         updated_at: new Date().toISOString(),
       };
       result = draft.hackathon_timer;

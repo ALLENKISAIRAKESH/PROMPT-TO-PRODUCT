@@ -1,6 +1,8 @@
 import {
   FolderGit2,
   Lightbulb,
+  Lock,
+  Unlock,
   UserCheck,
   UserPlus,
   Users,
@@ -9,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Badge,
+  Button,
   Card,
   CardContent,
   CardDescription,
@@ -18,11 +21,13 @@ import {
   Progress,
   Skeleton,
 } from '../../components/ui/primitives';
+import { useHackathonTimer } from '../../contexts/TimerContext';
 import {
   dashboardService,
   type DashboardMetrics,
   type ProblemStatementProgressItem,
 } from '../../services/dashboardService';
+import { timerService } from '../../services/timerService';
 
 interface DomainProgressGroup {
   domain: string;
@@ -42,6 +47,9 @@ function getProgressBarColor(percent: number, isFull: boolean): string {
 export function DashboardPage() {
   const navigate = useNavigate();
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
+  const { timerState } = useHackathonTimer();
+  const attendanceFrozen = Boolean(timerState.attendance_frozen);
+  const submissionsFrozen = Boolean(timerState.submissions_frozen);
 
   useEffect(() => {
     setMetrics(dashboardService.getMetrics());
@@ -154,6 +162,83 @@ export function DashboardPage() {
             </Card>
           );
         })}
+      </div>
+
+      {/* Window Freeze Controls */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Card>
+          <CardContent className="flex items-center justify-between gap-4 p-5">
+            <div>
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Attendance Window
+                </p>
+                <Badge variant={attendanceFrozen ? 'danger' : 'success'}>
+                  {attendanceFrozen ? 'Frozen' : 'Open'}
+                </Badge>
+              </div>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {attendanceFrozen
+                  ? 'Participants see full-screen Attendance Locked.'
+                  : 'Participants can view and present attendance QR passes.'}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant={attendanceFrozen ? 'outline' : 'danger'}
+              onClick={() =>
+                timerService.setWindowFreeze({ attendance_frozen: !attendanceFrozen })
+              }
+            >
+              {attendanceFrozen ? (
+                <>
+                  <Unlock className="h-3.5 w-3.5" /> Unfreeze
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3.5 w-3.5" /> Freeze Attendance
+                </>
+              )}
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="flex items-center justify-between gap-4 p-5">
+            <div>
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Submission Window
+                </p>
+                <Badge variant={submissionsFrozen ? 'danger' : 'success'}>
+                  {submissionsFrozen ? 'Frozen' : 'Open'}
+                </Badge>
+              </div>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {submissionsFrozen
+                  ? 'Participants see full-screen Submission Locked.'
+                  : 'Teams can create and edit project submissions.'}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant={submissionsFrozen ? 'outline' : 'danger'}
+              onClick={() =>
+                timerService.setWindowFreeze({ submissions_frozen: !submissionsFrozen })
+              }
+            >
+              {submissionsFrozen ? (
+                <>
+                  <Unlock className="h-3.5 w-3.5" /> Unfreeze
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3.5 w-3.5" /> Freeze Submission
+                </>
+              )}
+            </Button>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Row 2: Domain & Individual Problem Statement Progress */}

@@ -11,7 +11,9 @@ import {
 import { useEffect, useState, type FormEvent } from 'react';
 import { DotMatrixBackground } from '@/components/ui/modern-login-signup';
 import { useTheme } from '@/context/ThemeContext';
+import { useHackathonTimer } from '@/contexts/TimerContext';
 import type { ProblemStatement, ProjectSubmission, TeamDetails } from '../../types/auth';
+import { WindowLockedOverlay } from './WindowLockedOverlay';
 
 interface UserSubmissionSectionProps {
   submission: ProjectSubmission | null;
@@ -29,6 +31,7 @@ export function UserSubmissionSection({
   onGoToProblems,
 }: UserSubmissionSectionProps) {
   const { theme } = useTheme();
+  const { timerState } = useHackathonTimer();
   const isLight = theme === 'light';
   const [isEditing, setIsEditing] = useState(!submission);
   const [justSubmitted, setJustSubmitted] = useState(false);
@@ -59,8 +62,18 @@ export function UserSubmissionSection({
     return () => window.clearTimeout(timer);
   }, [justSubmitted]);
 
+  if (timerState.submissions_frozen) {
+    return (
+      <WindowLockedOverlay
+        title="Submission Locked"
+        description="The project submission window has been frozen by the organizers. Submissions are currently closed."
+      />
+    );
+  }
+
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (timerState.submissions_frozen) return;
     if (
       !selectedProblem ||
       !projectTitle.trim() ||
