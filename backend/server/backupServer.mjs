@@ -13,9 +13,21 @@ const SUPABASE_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?
 const SUPABASE_KEY =
   process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.VITE_SUPABASE_ANON_KEY ?? '';
 
+const BACKUP_SUPABASE_URL =
+  process.env.BACKUP_SUPABASE_URL ?? process.env.VITE_BACKUP_SUPABASE_URL ?? '';
+const BACKUP_SUPABASE_KEY =
+  process.env.BACKUP_SUPABASE_SERVICE_ROLE_KEY ?? process.env.VITE_BACKUP_SUPABASE_ANON_KEY ?? '';
+
 const supabaseAdmin =
   SUPABASE_URL && SUPABASE_KEY
     ? createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      })
+    : null;
+
+const backupSupabaseAdmin =
+  BACKUP_SUPABASE_URL && BACKUP_SUPABASE_KEY
+    ? createClient(BACKUP_SUPABASE_URL, BACKUP_SUPABASE_KEY, {
         auth: { persistSession: false, autoRefreshToken: false },
       })
     : null;
@@ -147,6 +159,65 @@ async function pushToSupabase() {
   db.lastPushAt = new Date().toISOString();
   saveDb();
   return { ok: errors.length === 0, pushedRows, errors, lastPushAt: db.lastPushAt };
+}
+
+async function syncBetweenSupabases(source, target, direction) {
+  if (!source || !target) {
+    return {
+      ok: false,
+      direction,
+      syncedTables: 0,
+      totalRows: 0,
+      errors: [
+        'BACKUP_SUPABASE_URL and BACKUP_SUPABASE_SERVICE_ROLE_KEY must be set on the backend server.',
+      ],
+      completedAt: new Date().toISOString(),
+    };
+  }
+  const errors = [];
+  let syncedTables = 0;
+  let totalRows = 0;
+
+  for (const table of TABLES) {
+    const conflictKey = table === 'ptp_verification_settings' ? 'event_id' : 'id';
+    const { data, error: fetchErr } = await source.from(table).select('*');
+    if (fetchErr) {
+      if (!fetchErr.message.toLowerCase().includes('does not exist')) {
+        errors.push(`${table} read: ${fetchErr.message}`);
+      }
+      continue;
+    }
+    const rows = data ?? [];
+    if (rows.length === 0) {
+      syncedTables += 1;
+      continue;
+    }
+    let failed = false;
+    for (let i = 0; i < rows.length; i += 200) {
+      const chunk = rows.slice(i, i + 200);
+      const { error: upsertErr } = await target
+        .from(table)
+        .upsert(chunk, { onConflict: conflictKey, ignoreDuplicates: false });
+      if (upsertErr) {
+        errors.push(`${table} write: ${upsertErr.message}`);
+        failed = true;
+        break;
+      }
+    }
+    if (!failed) {
+      syncedTables += 1;
+      totalRows += rows.length;
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    direction,
+    syncedTables,
+    totalRows,
+    errors,
+    completedAt: new Date().toISOString(),
+  };
 }
 
 function sendJson(res, status, payload, extraHeaders = {}) {
@@ -295,6 +366,24 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/sync/push' && req.method === 'POST') {
     const result = await pushToSupabase();
     return sendJson(res, result.ok ? 200 : 502, result);
+  }
+
+  if (pathname === '/api/sync/primary-to-backup' && req.method === 'POST') {
+    const result = await syncBetweenSupabases(
+      supabaseAdmin,
+      backupSupabaseAdmin,
+      'primary-to-backup',
+    );
+    return sendJson(res, result.ok ? 200 : 400, result);
+  }
+
+  if (pathname === '/api/sync/backup-to-primary' && req.method === 'POST') {
+    const result = await syncBetweenSupabases(
+      backupSupabaseAdmin,
+      supabaseAdmin,
+      'backup-to-primary',
+    );
+    return sendJson(res, result.ok ? 200 : 400, result);
   }
 
   // Offline Auth fallback for GoTrue /auth/v1/token & /auth/v1/user

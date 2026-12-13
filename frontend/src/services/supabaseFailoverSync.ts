@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  backupServerUrl,
   backupSupabase,
   isBackupSupabaseConfigured,
   isPrimarySupabaseConfigured,
@@ -20,7 +21,7 @@ const SYNC_TABLES: { table: string; conflictKey: string }[] = [
   { table: 'ptp_certificate_rules', conflictKey: 'id' },
   { table: 'ptp_certificate_entitlements', conflictKey: 'id' },
   { table: 'ptp_certificates', conflictKey: 'id' },
-  { table: 'ptp_verification_settings', conflictKey: 'id' },
+  { table: 'ptp_verification_settings', conflictKey: 'event_id' },
 ];
 
 export interface FailoverSyncResult {
@@ -119,6 +120,17 @@ export const supabaseFailoverSync = {
   },
 
   async syncPrimaryToBackup(): Promise<FailoverSyncResult> {
+    // Prefer server-side service_role sync on Render/local Backup Server to bypass client RLS limits
+    try {
+      const res = await fetch(`${backupServerUrl}/api/sync/primary-to-backup`, { method: 'POST' });
+      if (res.ok) {
+        const json = (await res.json()) as FailoverSyncResult;
+        lastSyncResult = json;
+        return json;
+      }
+    } catch {
+      // Fall back to client-side sync if server endpoint is unavailable
+    }
     if (!primarySupabase || !backupSupabase) {
       return {
         ok: false,
@@ -133,6 +145,16 @@ export const supabaseFailoverSync = {
   },
 
   async syncBackupToPrimary(): Promise<FailoverSyncResult> {
+    try {
+      const res = await fetch(`${backupServerUrl}/api/sync/backup-to-primary`, { method: 'POST' });
+      if (res.ok) {
+        const json = (await res.json()) as FailoverSyncResult;
+        lastSyncResult = json;
+        return json;
+      }
+    } catch {
+      // Fall back to client-side sync if server endpoint is unavailable
+    }
     if (!primarySupabase || !backupSupabase) {
       return {
         ok: false,
