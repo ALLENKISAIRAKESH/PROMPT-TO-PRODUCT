@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { QrCodeSvg } from '../../components/QrCodeSvg';
 import type { HackerApplication, TeamDetails } from '../../types/auth';
 import { attendanceApi } from './attendanceApi';
-import { formatCountdown } from './attendanceUtils';
 import type { ParticipantSessionStatus } from './types';
 
 interface ParticipantAttendancePassProps {
@@ -18,9 +17,11 @@ export function ParticipantAttendancePass({
   const configured = attendanceApi.isConfigured();
 
   const [activeQrTab, setActiveQrTab] = useState<'checkin' | 'p1' | 'p2'>('checkin');
+  const [selectedMemberRoll, setSelectedMemberRoll] = useState<string>(
+    () => application.rollNo || team?.members[0]?.rollNo || '',
+  );
+  const [memberQrCache, setMemberQrCache] = useState<Record<string, string>>({});
   const [payload, setPayload] = useState<string | null>(null);
-  const [expiresAt, setExpiresAt] = useState<number | null>(null);
-  const [secondsLeft, setSecondsLeft] = useState<number>(0);
   const [minting, setMinting] = useState(false);
   const [mintError, setMintError] = useState<string | null>(null);
 
@@ -29,27 +30,46 @@ export function ParticipantAttendancePass({
 
   const mintInFlightRef = useRef(false);
 
-  const refreshPass = useCallback(async () => {
+  const selectedMember =
+    team?.members.find((m) => m.rollNo === selectedMemberRoll) ??
+    team?.members[0] ??
+    null;
+
+  const refreshPass = useCallback(async (forceRefresh = false) => {
     if (!configured || mintInFlightRef.current) return;
+
+    const targetRoll = selectedMember?.rollNo || application.rollNo || 'self';
+    if (!forceRefresh && memberQrCache[targetRoll]) {
+      setPayload(memberQrCache[targetRoll]);
+      setMintError(null);
+      return;
+    }
+
     mintInFlightRef.current = true;
     setMinting(true);
     setMintError(null);
 
     try {
-      const res = await attendanceApi.mintAttendanceToken();
+      const isSelf =
+        !selectedMember ||
+        selectedMember.rollNo.toLowerCase() === (application.rollNo ?? '').toLowerCase();
+
+      const res =
+        team && !isSelf
+          ? await attendanceApi.mintTeamMemberQr(team.teamCode, selectedMember.rollNo)
+          : await attendanceApi.mintAttendanceToken();
+
       if (!res.ok) {
         setMintError(res.error);
         return;
       }
       setPayload(res.payload);
-      const expMs = new Date(res.expiresAt).getTime();
-      setExpiresAt(expMs);
-      setSecondsLeft(Math.max(0, Math.ceil((expMs - Date.now()) / 1000)));
+      setMemberQrCache((prev) => ({ ...prev, [targetRoll]: res.payload }));
     } finally {
       setMinting(false);
       mintInFlightRef.current = false;
     }
-  }, [configured]);
+  }, [configured, selectedMember, application.rollNo, team, memberQrCache]);
 
   const loadSessionStatus = useCallback(async () => {
     if (!configured) return;
@@ -69,19 +89,6 @@ export function ParticipantAttendancePass({
     void refreshPass();
     void loadSessionStatus();
   }, [configured, refreshPass, loadSessionStatus]);
-
-  // Countdown tick + auto-refresh when <= 15s remaining
-  useEffect(() => {
-    if (!expiresAt) return;
-    const timer = window.setInterval(() => {
-      const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
-      setSecondsLeft(remaining);
-      if (remaining <= 15 && !mintInFlightRef.current) {
-        void refreshPass();
-      }
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [expiresAt, refreshPass]);
 
   if (!configured) {
     return (
@@ -137,31 +144,50 @@ export function ParticipantAttendancePass({
                   ? 'Phase 1 Attendance Pass'
                   : 'Phase 2 Attendance Pass'}
             </span>
-            <span
-              className={`font-mono text-xs font-semibold ${
-                activeQrTab === 'checkin' && team
-                  ? 'text-emerald-300'
-                  : secondsLeft <= 20
-                    ? 'text-amber-400'
-                    : 'text-[#aaa]'
-              }`}
-            >
-              {activeQrTab === 'checkin' && team
-                ? team.teamCode
-                : expiresAt
-                  ? `Expires in ${formatCountdown(secondsLeft)}`
-                  : 'Loading...'}
+            <span className="font-mono text-xs font-semibold text-emerald-300">
+              {activeQrTab === 'checkin' && team ? team.teamCode : 'Active · No Expiry'}
             </span>
           </div>
 
+          {activeQrTab !== 'checkin' && team && team.members.length > 0 && (
+            <div className="mt-3 text-left">
+              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#888]">
+                Select Participant
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {team.members.map((m) => {
+                  const isActive = (selectedMember?.rollNo ?? '') === m.rollNo;
+                  return (
+                    <button
+                      key={m.rollNo || m.name}
+                      type="button"
+                      onClick={() => setSelectedMemberRoll(m.rollNo)}
+                      className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+                        isActive
+                          ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200'
+                          : 'border-[#2a2a2a] bg-[#121212] text-[#aaa] hover:border-[#444] hover:text-white'
+                      }`}
+                    >
+                      {m.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="mt-4 text-left">
             <p className="truncate text-base font-bold text-white">
-              {activeQrTab === 'checkin' && team ? team.teamName : application.name}
+              {activeQrTab === 'checkin' && team
+                ? team.teamName
+                : selectedMember?.name ?? application.name}
             </p>
             <p className="text-xs text-[#888]">
               {activeQrTab === 'checkin' && team
                 ? `Team Check-in (${team.teamCode}) · ${team.members.length} members`
-                : `${application.rollNo || 'No Roll No'}${team ? ` · ${team.teamName} (${team.teamCode})` : ''}`}
+                : `${selectedMember?.rollNo || application.rollNo || 'No Roll No'}${
+                    team ? ` · ${team.teamName} (${team.teamCode})` : ''
+                  }`}
             </p>
           </div>
         </div>
@@ -191,12 +217,12 @@ export function ParticipantAttendancePass({
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => void refreshPass()}
+              onClick={() => void refreshPass(true)}
               disabled={minting}
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[#333] bg-[#141414] px-3 py-2 text-xs font-semibold text-white transition hover:border-[#555] hover:bg-[#1c1c1c] disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${minting ? 'animate-spin' : ''}`} />
-              Refresh QR
+              Regenerate QR
             </button>
             <button
               type="button"
@@ -208,7 +234,7 @@ export function ParticipantAttendancePass({
             </button>
           </div>
           <p className="text-[11px] text-[#666]">
-            Token rotates automatically every 90s. Present this QR at the check-in desk.
+            Permanent attendance QR (no expiry). Present this QR at the check-in desk.
           </p>
         </div>
       </div>
