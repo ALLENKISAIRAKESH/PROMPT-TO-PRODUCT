@@ -38,19 +38,13 @@ function formatBodyLines(rawLines: string[]): string {
   const out: string[] = [];
   let inList = false;
 
-  for (const line of rawLines) {
+  for (const rawLine of rawLines) {
+    const line = rawLine.trim();
     const lower = line.toLowerCase();
     if (SECTION_HEADERS.has(lower)) {
-      if (lower === 'what participants are asked to build') {
-        inList = false;
-        continue;
-      }
       if (out.length > 0) out.push('');
       out.push(`${line}:`);
       inList = lower === 'core features' || lower === 'optional innovations' || lower === 'core expectations';
-      continue;
-    }
-    if (lower.startsWith('develop a functional software product addressing')) {
       continue;
     }
     out.push(inList ? `• ${line}` : line);
