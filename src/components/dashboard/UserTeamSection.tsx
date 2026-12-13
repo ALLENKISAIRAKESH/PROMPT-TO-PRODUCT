@@ -22,6 +22,8 @@ import { DotMatrixBackground } from '@/components/ui/modern-login-signup';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
 import { useAvatar } from '@/context/AvatarContext';
 import { getAvatarsByGender } from '@/data/avatars';
+import { isSupabaseConfigured, supabase } from '../../lib/supabase';
+import { useToast } from '../ui/toast';
 import { launchConfetti } from '@/utils/confetti';
 import { MAX_TEAM_SIZE, MIN_TEAM_SIZE } from '../../data/hackathonData';
 import type { HackerApplication, TeamDetails, TeamMember, UserGender } from '../../types/auth';
@@ -50,13 +52,16 @@ export function UserTeamSection({
   currentUser,
   myTeam,
   allApplications,
+  availableTeams,
   onCreateTeam,
   onAddTeamMember,
   onUpdateTeam,
   onDisbandTeam,
 }: UserTeamSectionProps) {
   const { setUserAvatar } = useAvatar();
+  const { toast } = useToast();
   const [newTeamName, setNewTeamName] = useState('');
+  const [createTeamError, setCreateTeamError] = useState('');
   const [editTeamName, setEditTeamName] = useState(myTeam?.teamName ?? '');
 
   const [memberName, setMemberName] = useState('');
@@ -100,10 +105,35 @@ export function UserTeamSection({
   /* CASE 1: TEAM LEADER HAS NOT CREATED A TEAM YET                 */
   /* ─────────────────────────────────────────────────────────────── */
   if (!myTeam) {
-    const handleCreateSubmit = (e: FormEvent<HTMLFormElement>) => {
+    const handleCreateSubmit = async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
-      if (!newTeamName.trim()) return;
-      onCreateTeam(newTeamName.trim());
+      const trimmedName = newTeamName.trim();
+      if (!trimmedName) return;
+      setCreateTeamError('');
+
+      const localDup = availableTeams.some(
+        (t) => t.teamName.trim().toLowerCase() === trimmedName.toLowerCase(),
+      );
+      if (localDup) {
+        const msg = 'Team name is already in use.';
+        setCreateTeamError(msg);
+        toast({ title: 'Already in Use', description: msg, type: 'error' });
+        return;
+      }
+
+      if (isSupabaseConfigured && supabase) {
+        const { data: dupRes } = await supabase.rpc('ptp_check_duplicate_team_name', {
+          p_team_name: trimmedName,
+        });
+        if (dupRes && dupRes.ok === false) {
+          const msg = (dupRes.message as string) || 'Team name is already in use.';
+          setCreateTeamError(msg);
+          toast({ title: 'Already in Use', description: msg, type: 'error' });
+          return;
+        }
+      }
+
+      onCreateTeam(trimmedName);
       setNewTeamName('');
     };
 
@@ -159,6 +189,9 @@ export function UserTeamSection({
               Create Team &amp; Add Members
             </button>
           </div>
+          {createTeamError && (
+            <p className="text-xs font-medium text-rose-400">{createTeamError}</p>
+          )}
         </form>
       </section>
     );
@@ -194,7 +227,7 @@ export function UserTeamSection({
     }
   };
 
-  const handleManualAddMember = (e: FormEvent<HTMLFormElement>) => {
+  const handleManualAddMember = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (
       !memberName.trim() ||
@@ -205,6 +238,20 @@ export function UserTeamSection({
     ) {
       setAddFeedback({ type: 'err', text: 'Please fill in all member details.' });
       return;
+    }
+
+    if (isSupabaseConfigured && supabase) {
+      const { data: dupRes } = await supabase.rpc('ptp_check_duplicate_participant', {
+        p_email: memberEmail.trim(),
+        p_phone: '',
+        p_roll_no: memberRollNo.trim(),
+      });
+      if (dupRes && dupRes.ok === false) {
+        const msg = (dupRes.message as string) || 'Email or Roll Number is already in use.';
+        setAddFeedback({ type: 'err', text: msg });
+        toast({ title: 'Already in Use', description: msg, type: 'error' });
+        return;
+      }
     }
 
     const err = onAddTeamMember(myTeam.teamCode, {
@@ -218,6 +265,7 @@ export function UserTeamSection({
 
     if (err) {
       setAddFeedback({ type: 'err', text: err });
+      toast({ title: 'Already in Use', description: err, type: 'error' });
       return;
     }
 

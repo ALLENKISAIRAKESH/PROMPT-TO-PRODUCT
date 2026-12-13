@@ -24,6 +24,15 @@ export const participantAuthService = {
       };
     }
 
+    const { data: dupData } = await supabase.rpc('ptp_check_duplicate_participant', {
+      p_email: email,
+      p_phone: (payload.mobileNumber ?? '').trim(),
+      p_roll_no: (payload.rollNo ?? '').trim(),
+    });
+    if (dupData && dupData.ok === false && dupData.message) {
+      throw new Error(dupData.message as string);
+    }
+
     let authUserId: string | null = null;
     let hasSession = false;
 
@@ -98,7 +107,7 @@ export const participantAuthService = {
         auth_user_id: authUserId,
         name: payload.name.trim(),
         email,
-        roll_no: (payload.rollNo ?? '').trim().toUpperCase(),
+        roll_no: (payload.rollNo ?? '').trim(),
         branch: (payload.branch ?? '').trim(),
         section: (payload.section ?? '').trim(),
         gender: (payload.gender ?? 'male') as UserGender,

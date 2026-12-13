@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ShieldCheck, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { DotMatrixBackground } from '@/components/ui/modern-login-signup';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
@@ -9,6 +9,7 @@ import { EVENT_INFO } from '../data/hackathonData';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { participantAuthService } from '../services/participantAuthService';
 import { findMemberConflict } from '../utils/teamAccess';
+import { useToast } from './ui/toast';
 import type {
   AuthSession,
   RegistrationPayload,
@@ -69,6 +70,7 @@ export function AuthModal({
   onSubmitApplication,
 }: AuthModalProps) {
   const { setUserAvatar } = useAvatar();
+  const { toast } = useToast();
   const prevModeRef = useRef<AuthModalMode | null>(null);
   const [flipDirection, setFlipDirection] = useState(0);
 
@@ -240,7 +242,15 @@ export function AuthModal({
       onSubmitApplication(result.application);
       handleCloseAll();
     } catch (err) {
-      setRegError(err instanceof Error ? err.message : 'Unable to register right now.');
+      const msg = err instanceof Error ? err.message : 'Unable to register right now.';
+      setRegError(msg);
+      if (/already in use|already registered/i.test(msg)) {
+        toast({
+          title: 'Already in Use',
+          description: msg,
+          type: 'error',
+        });
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -333,34 +343,6 @@ export function AuthModal({
                 className="mt-1 w-full rounded-md bg-[#ededed] py-2 text-sm font-medium text-black transition hover:bg-white disabled:opacity-60 cursor-pointer"
               >
                 {isSubmitting ? 'Signing In...' : 'Sign In'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setLoginEmail('leader.demo@college.edu');
-                  setLoginPassword('demo1234');
-                  setLoginError('');
-                }}
-                className="w-full rounded-md border border-[#333] bg-black py-2 text-xs font-semibold text-[#ccc] transition hover:border-[#666] hover:text-white cursor-pointer"
-              >
-                Fill Demo Login
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onLogin({
-                    name: 'Event Organizer',
-                    email: 'admin@pixelhacks.dev',
-                    role: 'admin',
-                  });
-                  handleCloseAll();
-                }}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-[#333] bg-black py-2 text-xs font-semibold text-[#ccc] transition hover:border-[#666] hover:text-white cursor-pointer"
-              >
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Open Admin Panel (Testing)
               </button>
             </form>
 
@@ -567,25 +549,6 @@ export function AuthModal({
                 className="mt-1 w-full rounded-md bg-[#ededed] py-2 text-sm font-medium text-black transition hover:bg-white disabled:opacity-60 cursor-pointer"
               >
                 {isSubmitting ? 'Creating Account...' : 'Submit & Go to Team Lead Dashboard'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const tag = Math.floor(100 + Math.random() * 900);
-                  setRegName('Alex Rivera');
-                  setRollNo(`22CS${tag}`);
-                  setBranch('CSE');
-                  setSection('A');
-                  setMobileNumber(`9876543${tag}`);
-                  setRegEmail(`leader${tag}@college.edu`);
-                  setRegPassword('demo1234');
-                  handleGenderChange('male');
-                  setRegError('');
-                }}
-                className="w-full rounded-md border border-[#333] bg-black py-2 text-xs font-semibold text-[#ccc] transition hover:border-[#666] hover:text-white cursor-pointer"
-              >
-                Fill Demo Details
               </button>
             </form>
 
