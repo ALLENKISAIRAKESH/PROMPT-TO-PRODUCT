@@ -13,7 +13,10 @@ export function computeRemainingSeconds(timer: HackathonTimerState, nowMs = Date
     return Math.max(0, timer.remaining_seconds_at_pause ?? timer.duration_seconds);
   }
   if (timer.status === 'running' && timer.start_time) {
-    const elapsedSec = Math.floor((nowMs - new Date(timer.start_time).getTime()) / 1000);
+    const elapsedSec = Math.max(
+      0,
+      Math.floor((nowMs - new Date(timer.start_time).getTime()) / 1000),
+    );
     return Math.max(0, timer.duration_seconds - elapsedSec);
   }
   return timer.duration_seconds;

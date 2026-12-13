@@ -24,8 +24,19 @@ export function useHackathonCountdown(): TimeLeft {
   const minutes = Math.floor((remainingSeconds % 3600) / 60);
   const seconds = remainingSeconds % 60;
 
-  const modeLabel =
-    timerState.status === 'running'
+  const isScheduledFuture =
+    timerState.status === 'running' &&
+    Boolean(timerState.start_time) &&
+    new Date(timerState.start_time!).getTime() > Date.now();
+
+  const modeLabel = isScheduledFuture
+    ? `Scheduled · ${new Date(timerState.start_time!).toLocaleString([], {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })}`
+    : timerState.status === 'running'
       ? 'Live Hackathon Timer'
       : timerState.status === 'paused'
         ? 'Hackathon Timer · Paused'

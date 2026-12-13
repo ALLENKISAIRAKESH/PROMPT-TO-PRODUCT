@@ -396,13 +396,44 @@ export function TimerPage() {
 
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-                    Optional Custom Start Time
+                    Scheduled Start Date &amp; Time (Auto-starts at exact time)
                   </label>
-                  <Input
-                    type="datetime-local"
-                    value={customStartTime}
-                    onChange={(e) => setCustomStartTime(e.target.value)}
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                      type="datetime-local"
+                      value={customStartTime}
+                      onChange={(e) => setCustomStartTime(e.target.value)}
+                      className="flex-1 min-w-[200px]"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setCustomStartTime('2026-12-16T10:00')}
+                    >
+                      Dec 16, 10:00 AM
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      disabled={!customStartTime}
+                      onClick={() => {
+                        if (!customStartTime) return;
+                        const startIso = new Date(customStartTime).toISOString();
+                        timerService.start(manualTotalSeconds, startIso);
+                        toast({
+                          title: 'Timer scheduled',
+                          description: `Countdown will automatically start at ${new Date(
+                            customStartTime,
+                          ).toLocaleString()}.`,
+                          type: 'success',
+                        });
+                      }}
+                    >
+                      Schedule Start
+                    </Button>
+                  </div>
                 </div>
               </div>
 
