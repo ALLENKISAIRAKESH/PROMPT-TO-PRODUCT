@@ -4,7 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
-const PORT = Number(process.env.BACKUP_SERVER_PORT ?? 4000);
+const PORT = Number(process.env.PORT ?? process.env.BACKUP_SERVER_PORT ?? 4000);
 const HOST = process.env.BACKUP_SERVER_HOST ?? '0.0.0.0';
 const DATA_DIR = path.resolve(process.cwd(), 'backend', 'server', 'data');
 const DB_FILE = path.join(DATA_DIR, 'backup-db.json');

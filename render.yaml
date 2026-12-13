@@ -1,0 +1,51 @@
+services:
+  # 1. Frontend Static Site (React + Vite)
+  - type: web
+    name: prompt-to-product-web
+    runtime: static
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false
+      - key: VITE_BACKUP_SUPABASE_URL
+        sync: false
+      - key: VITE_BACKUP_SUPABASE_ANON_KEY
+        sync: false
+      - key: VITE_BACKUP_SERVER_URL
+        sync: false
+
+  # 2. Tier-3 Backup & Failover Server
+  - type: web
+    name: prompt-to-product-backup-server
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: node backend/server/backupServer.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+
+  # 3. Certificate PDF Generation Worker
+  - type: worker
+    name: prompt-to-product-cert-worker
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: node backend/worker/certificateWorker.mjs
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: CANONICAL_PUBLIC_URL
+        sync: false
