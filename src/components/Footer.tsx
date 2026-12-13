@@ -23,9 +23,11 @@ export function Footer() {
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           {/* Brand & Event */}
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#333] bg-[#111] text-xs font-bold text-white">
-              HS
-            </span>
+            <img
+              src="/ptp-logo.jpg"
+              alt={EVENT_INFO.name}
+              className="h-9 w-9 shrink-0 rounded-full border border-[#333] bg-white p-0.5 object-contain"
+            />
             <div>
               <div className="flex items-center gap-2">
                 <p className="font-display text-base font-bold tracking-tight text-white">

@@ -3171,12 +3171,6 @@ const CredentialDialog = () => {
                   <XIcon className='size-[18px]' aria-hidden />
                 </button>
               </div>
-              <p
-                id='cv-credential-note'
-                className='bg-cv-lavender/60 text-cv-violet-deep mt-4 inline-flex rounded-full px-3 py-1 text-[12px] font-semibold'
-              >
-                {CERTIFICATE.sampleLabel} · {CERTIFICATE.demoNote}
-              </p>
 
               <div className='mt-6'>
                 <p className='text-cv-muted text-[12px] font-medium'>{CERTIFICATE.recipientLabel}</p>
