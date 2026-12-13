@@ -27,6 +27,36 @@ const DIFFICULTY_BADGE: Record<ProblemStatement['difficulty'], string> = {
 
 const DOMAIN_ACCENTS = ['#4285F4', '#34A853', '#FBBC05', '#EA4335'];
 
+function ParticipantGuidelinesCard({ className }: { className?: string }) {
+  return (
+    <div className={className}>
+      <p className="text-xs font-semibold uppercase tracking-wider text-[#888]">
+        Participant Preparation and Development Guidelines
+      </p>
+      <ul className="mt-2.5 space-y-2 text-xs leading-relaxed text-[#ccc] sm:text-sm">
+        <li>
+          <strong className="text-white">Resource Preparation:</strong> Participants must arrange the required datasets, reference materials, API keys, software and service access before the event.
+        </li>
+        <li>
+          <strong className="text-white">Technology Requirements:</strong> Participants should meaningfully utilize Google developer tools, such as Google AI Studio, Antigravity, Stitch, Gemini Canvas, Jules, AppSheet, Apps Script, Colab, Android Studio, Flutter, Firebase, Gemini API and Google Cloud, or any Google-developed tools. Additional technologies are permitted.
+        </li>
+        <li>
+          <strong className="text-white">Development Scope:</strong> Teams may introduce additional features, creative approaches and technical innovations while addressing the core problem statement.
+        </li>
+        <li>
+          <strong className="text-white">Originality:</strong> Research and environment setup are permitted beforehand, but primary product development must take place during the event. Pre-built projects are not permitted.
+        </li>
+        <li>
+          <strong className="text-white">Final Deliverable:</strong> Teams must develop and demonstrate a functional prototype within the allotted time and complete all mandatory requirements mentioned in the Project Submission Checklist.
+        </li>
+        <li>
+          <strong className="text-white">Learning and Innovation:</strong> Participants are encouraged to explore, experiment, collaborate and develop their products to the maximum extent of their capabilities.
+        </li>
+      </ul>
+    </div>
+  );
+}
+
 export function UserProblemStatementSection({
   currentUserEmail,
   selectedProblemId,
@@ -190,20 +220,13 @@ export function UserProblemStatementSection({
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#888]">
                   Problem Description
                 </p>
-                <p className="mt-2 text-sm leading-relaxed text-[#ccc]">
+                <div className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#ccc]">
                   {selectedProblem.description}
-                </p>
+                </div>
               </div>
             </div>
 
-            <div className="rounded-lg border border-[#222] bg-[#121212]/90 p-5 backdrop-blur-xs">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#888]">
-                Expected Deliverable
-              </p>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#eee]">
-                {selectedProblem.deliverable}
-              </p>
-            </div>
+            <ParticipantGuidelinesCard className="rounded-lg border border-[#222] bg-[#121212]/90 p-5 backdrop-blur-xs" />
           </div>
         </motion.article>
       </div>
@@ -546,31 +569,7 @@ export function UserProblemStatementSection({
                   </div>
                 </div>
 
-                <div className="w-full rounded-xl border border-[#222] bg-black/90 p-5 backdrop-blur-xs">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#888]">
-                    Participant Preparation and Development Guidelines
-                  </p>
-                  <ul className="mt-2.5 space-y-2 text-xs leading-relaxed text-[#ccc] sm:text-sm">
-                    <li>
-                      <strong className="text-white">Resource Preparation:</strong> Participants must arrange the required datasets, reference materials, API keys, software and service access before the event.
-                    </li>
-                    <li>
-                      <strong className="text-white">Technology Requirements:</strong> Participants should meaningfully utilize Google developer tools, such as Google AI Studio, Antigravity, Stitch, Gemini Canvas, Jules, AppSheet, Apps Script, Colab, Android Studio, Flutter, Firebase, Gemini API and Google Cloud, or any Google-developed tools. Additional technologies are permitted.
-                    </li>
-                    <li>
-                      <strong className="text-white">Development Scope:</strong> Teams may introduce additional features, creative approaches and technical innovations while addressing the core problem statement.
-                    </li>
-                    <li>
-                      <strong className="text-white">Originality:</strong> Research and environment setup are permitted beforehand, but primary product development must take place during the event. Pre-built projects are not permitted.
-                    </li>
-                    <li>
-                      <strong className="text-white">Final Deliverable:</strong> Teams must develop and demonstrate a functional prototype within the allotted time and complete all mandatory requirements mentioned in the Project Submission Checklist.
-                    </li>
-                    <li>
-                      <strong className="text-white">Learning and Innovation:</strong> Participants are encouraged to explore, experiment, collaborate and develop their products to the maximum extent of their capabilities.
-                    </li>
-                  </ul>
-                </div>
+                <ParticipantGuidelinesCard className="w-full rounded-xl border border-[#222] bg-black/90 p-5 backdrop-blur-xs" />
 
                 <div className="w-full space-y-2 rounded-xl border border-[#222] bg-black/90 px-4 py-3.5 text-xs backdrop-blur-xs">
                   <div className="flex items-center justify-between">
