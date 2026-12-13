@@ -178,10 +178,17 @@ async function syncBetweenSupabases(source, target, direction) {
   let syncedTables = 0;
   let totalRows = 0;
 
+  let sourceAuthEmailById = new Map();
   let targetAuthById = new Set();
   let targetAuthByEmail = new Map();
   try {
-    const { data: authList } = await target.auth.admin.listUsers({ perPage: 1000 });
+    const [{ data: srcAuthList }, { data: authList }] = await Promise.all([
+      source.auth.admin.listUsers({ perPage: 1000 }),
+      target.auth.admin.listUsers({ perPage: 1000 }),
+    ]);
+    for (const u of srcAuthList?.users ?? []) {
+      if (u.email) sourceAuthEmailById.set(u.id, u.email.toLowerCase());
+    }
     for (const u of authList?.users ?? []) {
       targetAuthById.add(u.id);
       if (u.email) targetAuthByEmail.set(u.email.toLowerCase(), u.id);
@@ -189,6 +196,13 @@ async function syncBetweenSupabases(source, target, direction) {
   } catch {
     // Non-blocking if auth admin list is unavailable
   }
+
+  const mapAuthId = (uid, fallbackEmail) => {
+    if (!uid) return null;
+    if (targetAuthById.has(uid)) return uid;
+    const email = sourceAuthEmailById.get(uid) ?? (fallbackEmail ? String(fallbackEmail).toLowerCase() : null);
+    return email ? (targetAuthByEmail.get(email) ?? null) : null;
+  };
 
   for (const table of TABLES) {
     const conflictKey = table === 'ptp_verification_settings' ? 'event_id' : 'id';
@@ -205,12 +219,20 @@ async function syncBetweenSupabases(source, target, direction) {
       continue;
     }
     if (table === 'participants') {
-      rows = rows.map((row) => {
-        if (!row.auth_user_id || targetAuthById.has(row.auth_user_id)) return row;
-        const emailKey = String(row.email ?? '').toLowerCase();
-        const mappedAuthId = targetAuthByEmail.get(emailKey) ?? null;
-        return { ...row, auth_user_id: mappedAuthId };
-      });
+      rows = rows.map((row) => ({
+        ...row,
+        auth_user_id: mapAuthId(row.auth_user_id, row.email),
+      }));
+    } else if (table === 'ptp_attendance_sessions') {
+      rows = rows.map((row) => ({
+        ...row,
+        created_by: mapAuthId(row.created_by),
+      }));
+    } else if (table === 'ptp_attendance_records') {
+      rows = rows.map((row) => ({
+        ...row,
+        marked_by: mapAuthId(row.marked_by),
+      }));
     }
     let failed = false;
     for (let i = 0; i < rows.length; i += 200) {
