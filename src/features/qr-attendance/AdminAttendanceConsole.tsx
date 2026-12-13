@@ -782,30 +782,54 @@ export function AdminAttendanceConsole() {
               value={historySearch}
               onChange={(e) => setHistorySearch(e.target.value)}
             />
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                exportAttendanceXlsx(
-                  sessionRecords,
-                  `ptp-attendance-${selectedSession?.name.toLowerCase().replace(/\s+/g, '-') ?? 'all'}.xlsx`,
-                )
-              }
-            >
-              <Download className="h-4 w-4" /> Excel
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                exportAttendancePdf(
-                  sessionRecords,
-                  `ptp-attendance-${selectedSession?.name.toLowerCase().replace(/\s+/g, '-') ?? 'all'}.pdf`,
-                )
-              }
-            >
-              <Download className="h-4 w-4" /> PDF
-            </Button>
+            {[
+              {
+                label: 'Check-in',
+                matcher: (name: string) =>
+                  /check-?in|primary/i.test(name) && !/p1|p2|morning|afternoon/i.test(name),
+                slug: 'checkin',
+              },
+              {
+                label: 'P1',
+                matcher: (name: string) => /p1|phase\s*1|morning/i.test(name),
+                slug: 'p1',
+              },
+              {
+                label: 'P2',
+                matcher: (name: string) => /p2|phase\s*2|afternoon/i.test(name),
+                slug: 'p2',
+              },
+            ].map((item) => {
+              const targetSession = sessions.find((s) => item.matcher(s.name));
+              const targetRows = targetSession
+                ? records.filter((r) => r.session_id === targetSession.id)
+                : [];
+              return (
+                <div key={item.slug} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 dark:border-slate-800">
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    {item.label}:
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      exportAttendanceXlsx(targetRows, `ptp-attendance-${item.slug}.xlsx`)
+                    }
+                  >
+                    <Download className="h-3.5 w-3.5" /> Excel
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      exportAttendancePdf(targetRows, `ptp-attendance-${item.slug}.pdf`)
+                    }
+                  >
+                    <Download className="h-3.5 w-3.5" /> PDF
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         </CardHeader>
         <CardContent>

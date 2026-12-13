@@ -51,6 +51,7 @@ export interface TeamMember {
   id: string;
   name: string;
   email?: string;
+  mobileNumber?: string;
   gender?: UserGender;
   rollNo: string;
   branchSection: string;

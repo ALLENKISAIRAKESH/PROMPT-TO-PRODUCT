@@ -54,6 +54,7 @@ export const userTeamService = {
       return {
         name: m.name,
         email: m.email ?? '',
+        phone: m.mobileNumber ?? '',
         rollNo: m.rollNo,
         branch,
         section,
