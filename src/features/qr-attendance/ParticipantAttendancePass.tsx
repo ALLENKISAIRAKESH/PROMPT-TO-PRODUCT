@@ -52,7 +52,10 @@ export function ParticipantAttendancePass({
     try {
       const isSelf =
         !selectedMember ||
-        selectedMember.rollNo.toLowerCase() === (application.rollNo ?? '').toLowerCase();
+        (selectedMember.email &&
+          selectedMember.email.toLowerCase() === application.email.toLowerCase()) ||
+        (Boolean(application.rollNo) &&
+          selectedMember.rollNo.toLowerCase() === (application.rollNo ?? '').toLowerCase());
 
       const res =
         team && !isSelf
@@ -60,7 +63,11 @@ export function ParticipantAttendancePass({
           : await attendanceApi.mintAttendanceToken();
 
       if (!res.ok) {
-        setMintError(res.error);
+        const friendly =
+          res.error.includes('schema cache') || res.error.includes('ptp_mint_team_member_qr')
+            ? 'Run the latest SQL migration in Supabase SQL Editor to enable individual member QR passes.'
+            : res.error;
+        setMintError(friendly);
         return;
       }
       setPayload(res.payload);
@@ -69,7 +76,7 @@ export function ParticipantAttendancePass({
       setMinting(false);
       mintInFlightRef.current = false;
     }
-  }, [configured, selectedMember, application.rollNo, team, memberQrCache]);
+  }, [configured, selectedMember, application.rollNo, application.email, team, memberQrCache]);
 
   const loadSessionStatus = useCallback(async () => {
     if (!configured) return;
