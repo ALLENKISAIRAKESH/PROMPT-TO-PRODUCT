@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Clock, Lock, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { QrCodeSvg } from '../../components/QrCodeSvg';
 import type { HackerApplication, TeamDetails } from '../../types/auth';
@@ -34,6 +34,27 @@ export function ParticipantAttendancePass({
     team?.members.find((m) => m.rollNo === selectedMemberRoll) ??
     team?.members[0] ??
     null;
+
+  const matchedSession = sessions.find((s) => {
+    const n = s.name.toLowerCase();
+    if (activeQrTab === 'checkin') return n.includes('primary') || n.includes('check-in') && !n.includes('morning') && !n.includes('afternoon');
+    if (activeQrTab === 'p1') return n.includes('morning') || n.includes('p1');
+    return n.includes('afternoon') || n.includes('p2');
+  });
+
+  const nowMs = Date.now();
+  const isTabWindowOpen = matchedSession
+    ? matchedSession.sessionState === 'open' &&
+      nowMs >= new Date(matchedSession.opensAt).getTime() &&
+      nowMs <= new Date(matchedSession.closesAt).getTime()
+    : true;
+
+  const windowScheduleLabel =
+    activeQrTab === 'checkin'
+      ? '16 Dec 2026 · 9:00 AM – 12:00 PM'
+      : activeQrTab === 'p1'
+        ? '16 Dec 2026 · 11:00 AM – 12:25 PM'
+        : '16 Dec 2026 · 1:00 PM – 3:30 PM';
 
   const refreshPass = useCallback(async (forceRefresh = false) => {
     if (!configured || mintInFlightRef.current) return;
@@ -200,7 +221,14 @@ export function ParticipantAttendancePass({
         </div>
 
         <div className="my-5 flex flex-col items-center justify-center">
-          {activeQrTab === 'checkin' && team ? (
+          {!isTabWindowOpen ? (
+            <div className="flex h-[200px] w-[220px] flex-col items-center justify-center rounded-xl border border-amber-500/30 bg-[#121212] p-4 text-center">
+              <Lock className="mb-2 h-7 w-7 text-amber-400" />
+              <p className="text-xs font-semibold text-white">QR Not Active Yet</p>
+              <p className="mt-1 text-[11px] text-[#999]">Valid only during:</p>
+              <p className="mt-0.5 text-[11px] font-medium text-amber-300">{windowScheduleLabel}</p>
+            </div>
+          ) : activeQrTab === 'checkin' && team ? (
             <div className="rounded-xl border border-[#333] bg-white p-3 shadow-sm">
               <QrCodeSvg value={`PTP:TEAM:v1:${team.teamCode}`} size={176} />
             </div>
