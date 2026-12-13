@@ -1,4 +1,5 @@
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { getActiveSupabaseMode, isSupabaseConfigured, supabase } from '../lib/supabase';
+import { supabaseFailoverSync } from './supabaseFailoverSync';
 import type {
   AttendanceRecord,
   Evaluation,
@@ -25,6 +26,15 @@ export const supabaseSync = {
     if (!isSupabaseConfigured || !supabase) return;
     if (!force && Date.now() - lastSyncMs < 5000) return;
     lastSyncMs = Date.now();
+
+    // Keep Backup Supabase synchronized in the background when running on Primary
+    if (getActiveSupabaseMode() === 'primary' && supabaseFailoverSync.isReady()) {
+      const lastBackup = supabaseFailoverSync.getLastSync();
+      const elapsed = lastBackup ? Date.now() - new Date(lastBackup.completedAt).getTime() : Infinity;
+      if (elapsed > 60_000) {
+        void supabaseFailoverSync.syncPrimaryToBackup();
+      }
+    }
 
     // Purge any teamless users older than 4 hours before loading admin data
     try {
