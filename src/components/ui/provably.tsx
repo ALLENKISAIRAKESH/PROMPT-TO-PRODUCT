@@ -22,9 +22,6 @@ import {
   ArrowRightIcon,
   ArrowUpRightIcon,
   ChartColumnIcon,
-  CheckIcon,
-  LinkIcon,
-  LockIcon,
   MenuIcon,
   PenToolIcon,
   PlayIcon,
@@ -3055,9 +3052,6 @@ const CertificateCard = () => {
 const CredentialDialog = () => {
   const { CERTIFICATE, CREDENTIALS } = useConfig()
 
-  // States
-  const [copied, setCopied] = useState(false)
-
   // Refs
   const dialogRef = useRef< HTMLDivElement>(null)
   const closeRef = useRef< HTMLButtonElement>(null)
@@ -3102,20 +3096,6 @@ const CredentialDialog = () => {
 
     return () => window.removeEventListener('keydown', handleKey)
   }, [credentialOpen, setCredentialOpen])
-
-  // Copies a link to this sample (this page plus the certificate's name), then confirms in place for a moment
-  const handleShare = async () => {
-    const slug = credential.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}${window.location.pathname}#credential-${slug}`)
-    } catch {
-      return
-    }
-
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1800)
-  }
 
   const handleClose = () => {
     setCredentialOpen(false)
@@ -3195,7 +3175,7 @@ const CredentialDialog = () => {
                 id='cv-credential-note'
                 className='bg-cv-lavender/60 text-cv-violet-deep mt-4 inline-flex rounded-full px-3 py-1 text-[12px] font-semibold'
               >
-                {CERTIFICATE.sampleLabel} Ã‚Â· {CERTIFICATE.demoNote}
+                {CERTIFICATE.sampleLabel} · {CERTIFICATE.demoNote}
               </p>
 
               <div className='mt-6'>
@@ -3264,35 +3244,6 @@ const CredentialDialog = () => {
                   />
                 </button>
               </div>
-              <button
-                type='button'
-                onClick={handleShare}
-                disabled={!verified}
-                className={cn(
-                  'cv-sweep mt-5 h-11 w-full gap-2 text-[14px] font-semibold',
-                  verified ? 'cv-outline' : 'text-cv-muted cursor-not-allowed border border-dashed border-white/15'
-                )}
-              >
-                <AnimatePresence initial={false} mode='popLayout'>
-                  <motion.span
-                    key={!verified ? 'locked' : copied ? 'done' : 'idle'}
-                    className='cv-label inline-flex items-center gap-2'
-                    initial={{ opacity: 0, transform: 'translateY(8px)' }}
-                    animate={{ opacity: 1, transform: 'translateY(0px)' }}
-                    exit={{ opacity: 0, transform: 'translateY(-8px)' }}
-                    transition={{ duration: 0.22 }}
-                  >
-                    {!verified ? (
-                      <LockIcon className='size-4' strokeWidth={2.2} aria-hidden />
-                    ) : copied ? (
-                      <CheckIcon className='size-4' strokeWidth={2.6} aria-hidden />
-                    ) : (
-                      <LinkIcon className='size-4' strokeWidth={2.2} aria-hidden />
-                    )}
-                    {!verified ? CERTIFICATE.share.locked : copied ? CERTIFICATE.share.done : CERTIFICATE.share.idle}
-                  </motion.span>
-                </AnimatePresence>
-              </button>
             </motion.div>
           </motion.div>
         </div>
@@ -3662,7 +3613,7 @@ const HeroNavbar = () => {
           <img
             src='/ptp-logo.jpg'
             alt={BRAND.name}
-            className='h-9 w-auto shrink-0 rounded-lg bg-white p-0.5 object-contain sm:h-11'
+            className='h-10 w-10 shrink-0 rounded-full bg-white p-1 object-contain sm:h-11 sm:w-11'
           />
           <span className='text-[17px] font-semibold tracking-[-0.03em] sm:text-[20px] lg:text-[max(19px,calc(24*var(--cv-u)))]'>
             {BRAND.name}
