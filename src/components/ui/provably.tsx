@@ -1541,7 +1541,7 @@ const CredentialHintArrow = ({ delay, ...props }: HintArrowProps) => {
 
 /* ---- credential-logo-mark ---- */
 // The Provably mark: a white P on a rounded gradient tile, closed by a pale full stop like the headline's "official."
-const CredentialLogoMark = (props: SVGProps< SVGSVGElement>) => {
+export const CredentialLogoMark = (props: SVGProps< SVGSVGElement>) => {
   // Hooks
   const id = useId()
 
@@ -3627,33 +3627,43 @@ const HeroNavbar = () => {
     >
       <nav
         aria-label='Main'
-        className='cv-container grid h-16 grid-cols-[1fr_auto_1fr] items-center lg:h-[max(64px,calc(76*var(--cv-u)))] lg:pt-[calc(24*var(--cv-u))]'
+        className={`cv-container grid h-16 items-center lg:h-[max(64px,calc(76*var(--cv-u)))] lg:pt-[calc(24*var(--cv-u))] ${
+          NAV_LINKS.length > 0 ? 'grid-cols-[1fr_auto_1fr]' : 'grid-cols-[auto_1fr]'
+        }`}
       >
-        <ul className='-ml-3.5 hidden items-center gap-1 lg:flex'>
-          {NAV_LINKS.map(link => (
-            <li key={link.label}>
-              <a href={link.href} className='cv-sweep cv-sweep-link px-3.5 py-2 text-[14.5px] font-medium'>
-                {link.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-        {NAV_LINKS.length > 0 ? (
-          <button
-            type='button'
-            aria-expanded={menuOpen}
-            aria-controls='cv-mobile-menu'
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-            onClick={handleMenuToggle}
-            className='cv-sweep cv-outline size-11 justify-self-start lg:hidden'
-          >
-            {menuOpen ? <XIcon className='size-5' /> : <MenuIcon className='size-5' />}
-          </button>
-        ) : (
-          <span className='lg:hidden' />
+        {NAV_LINKS.length > 0 && (
+          <>
+            <ul className='-ml-3.5 hidden items-center gap-1 lg:flex'>
+              {NAV_LINKS.map(link => (
+                <li key={link.label}>
+                  <a href={link.href} className='cv-sweep cv-sweep-link px-3.5 py-2 text-[14.5px] font-medium'>
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <button
+              type='button'
+              aria-expanded={menuOpen}
+              aria-controls='cv-mobile-menu'
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              onClick={handleMenuToggle}
+              className='cv-sweep cv-outline size-11 justify-self-start lg:hidden'
+            >
+              {menuOpen ? <XIcon className='size-5' /> : <MenuIcon className='size-5' />}
+            </button>
+          </>
         )}
-        <a href={BRAND.href} className='flex items-center gap-2 whitespace-nowrap lg:gap-2.5' aria-label={`${BRAND.name} home`}>
-          <CredentialLogoMark className='h-7 w-auto shrink-0 sm:h-8 lg:h-[max(30px,calc(36*var(--cv-u)))]' />
+        <a
+          href={BRAND.href}
+          className='flex items-center gap-2.5 justify-self-start whitespace-nowrap lg:gap-3'
+          aria-label={`${BRAND.name} home`}
+        >
+          <img
+            src='/ptp-logo.jpg'
+            alt={BRAND.name}
+            className='h-9 w-auto shrink-0 rounded-lg bg-white p-0.5 object-contain sm:h-11'
+          />
           <span className='text-[17px] font-semibold tracking-[-0.03em] sm:text-[20px] lg:text-[max(19px,calc(24*var(--cv-u)))]'>
             {BRAND.name}
           </span>
