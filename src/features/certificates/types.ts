@@ -92,6 +92,10 @@ export interface IssuedCertificateRow {
 
 export interface MyCertificateItem {
   entitlementId: string;
+  participantId?: string;
+  recipientName?: string;
+  rollNo?: string;
+  memberRole?: string;
   category: string;
   eligible: boolean;
   eligibilityReasons: string[];

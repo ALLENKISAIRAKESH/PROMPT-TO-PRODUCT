@@ -1,0 +1,127 @@
+-- Allow Team Leaders to fetch all teammates' certificates & eligibility status once published
+create or replace function public.ptp_get_my_team_certificates(p_event_id text default 'PTP-2026')
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_participant_id uuid;
+  v_team_id uuid;
+  v_is_published boolean := false;
+  v_has_submitted boolean := false;
+  v_items jsonb;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'code', 'UNAUTHENTICATED', 'error', 'Authentication required.');
+  end if;
+
+  select id into v_participant_id
+  from public.participants
+  where auth_user_id = v_uid
+  limit 1;
+
+  if v_participant_id is null then
+    return jsonb_build_object('ok', false, 'code', 'NOT_REGISTERED', 'error', 'Participant registration not found.');
+  end if;
+
+  select tm.team_id into v_team_id
+  from public.team_members tm
+  where tm.participant_id = v_participant_id
+  limit 1;
+
+  select exists (
+    select 1 from public.ptp_certificate_rules
+    where event_id = p_event_id and is_released = true
+  ) into v_is_published;
+
+  if v_team_id is not null then
+    select exists (
+      select 1 from public.submissions where team_id = v_team_id
+    ) into v_has_submitted;
+  end if;
+
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'entitlementId', e.id,
+        'participantId', p.id,
+        'recipientName', p.name,
+        'rollNo', p.roll_no,
+        'memberRole', coalesce(tm.role, 'participant'),
+        'category', e.category,
+        'eligible', e.eligible,
+        'eligibilityReasons', e.eligibility_reasons,
+        'latestJob', (
+          select jsonb_build_object('id', j.id, 'status', j.status, 'attempts', j.attempts, 'lastError', j.last_error)
+          from public.ptp_certificate_jobs j
+          where j.entitlement_id = e.id
+          order by j.issuance_revision desc
+          limit 1
+        ),
+        'certificate', (
+          select jsonb_build_object(
+            'id', c.id,
+            'publicId', c.public_id,
+            'status', c.status,
+            'issuedAt', c.issued_at,
+            'revokedAt', c.revoked_at,
+            'revocationReason', c.revocation_reason,
+            'storageKey', c.storage_key,
+            'revision', c.revision
+          )
+          from public.ptp_certificates c
+          where c.entitlement_id = e.id
+          order by c.revision desc
+          limit 1
+        )
+      )
+      order by case when tm.role = 'leader' then 0 else 1 end, p.name asc
+    ),
+    '[]'::jsonb
+  )
+  into v_items
+  from public.ptp_certificate_entitlements e
+  join public.participants p on p.id = e.participant_id
+  left join public.team_members tm on tm.participant_id = p.id and tm.team_id = v_team_id
+  where e.event_id = p_event_id
+    and (
+      e.participant_id = v_participant_id
+      or (v_team_id is not null and tm.team_id = v_team_id)
+    );
+
+  return jsonb_build_object(
+    'ok', true,
+    'isPublished', v_is_published,
+    'hasSubmitted', v_has_submitted,
+    'items', v_items
+  );
+end;
+$$;
+
+revoke all on function public.ptp_get_my_team_certificates(text) from public;
+grant execute on function public.ptp_get_my_team_certificates(text) to authenticated;
+
+-- Allow authenticated team leaders to create signed URLs for their teammates' issued PDFs
+drop policy if exists "ptp_certs_storage_read_own" on storage.objects;
+create policy "ptp_certs_storage_read_own" on storage.objects
+  for select using (
+    bucket_id = 'ptp-certificates'
+    and (
+      public.is_admin()
+      or exists (
+        select 1
+        from public.ptp_certificates c
+        join public.participants me on me.auth_user_id = auth.uid()
+        left join public.team_members my_tm on my_tm.participant_id = me.id
+        left join public.team_members target_tm on target_tm.participant_id = c.participant_id
+        where c.storage_key = storage.objects.name
+          and (
+            c.participant_id = me.id
+            or (my_tm.team_id is not null and my_tm.team_id = target_tm.team_id)
+          )
+      )
+    )
+  );
