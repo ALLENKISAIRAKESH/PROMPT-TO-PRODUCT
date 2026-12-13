@@ -227,6 +227,15 @@ export function UserTeamSection({
     }
   };
 
+  const isMemberFormComplete = Boolean(
+    memberName.trim() &&
+      memberRollNo.trim() &&
+      memberEmail.trim() &&
+      memberBranch.trim() &&
+      memberSection.trim() &&
+      memberGender,
+  );
+
   const handleManualAddMember = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (
@@ -695,7 +704,8 @@ export function UserTeamSection({
                     <div className="flex flex-wrap items-center gap-2.5">
                       <button
                         type="submit"
-                        className="inline-flex items-center gap-1.5 rounded-md bg-[#ededed] px-4 py-2 text-xs font-semibold text-black transition hover:bg-white cursor-pointer"
+                        disabled={!isMemberFormComplete}
+                        className="inline-flex items-center gap-1.5 rounded-md bg-[#ededed] px-4 py-2 text-xs font-semibold text-black transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
                       >
                         <UserPlus className="h-3.5 w-3.5" />
                         Add Member to Team

@@ -14,7 +14,7 @@ function generateQrCode(rollNo: string): string {
 
 export const participantAuthService = {
   async signUpTeamLeader(payload: RegistrationPayload): Promise<ParticipantAuthResult> {
-    const email = payload.email.trim().toLowerCase();
+    const email = payload.email.trim();
     const password = payload.password ?? '';
 
     if (!isSupabaseConfigured || !supabase) {
