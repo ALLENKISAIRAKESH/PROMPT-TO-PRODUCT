@@ -32,7 +32,7 @@ export function AdminLoginPage() {
       const user = await signIn(email, password);
       toast({
         title: `Welcome back, ${user.name}`,
-        description: 'Signed in to PixelHacks Admin Console.',
+        description: 'Signed in to Prompt to Product Admin Console.',
         type: 'success',
       });
       const redirectTo = (location.state as { from?: string } | null)?.from || '/admin/dashboard';
@@ -53,11 +53,11 @@ export function AdminLoginPage() {
 
       <div className="relative z-[2] w-full max-w-md space-y-6">
         <div className="text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-[#333] bg-[#111] text-sm font-bold text-white">
-            HS
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-[#333] bg-[#111] text-xs font-bold text-white">
+            PTP
           </div>
           <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-white">
-            HackSphere Admin Login
+            Prompt to Product Admin Login
           </h1>
           <p className="mt-1.5 text-sm text-[#888]">
             Sign in with your organizer credentials to manage the hackathon.

@@ -82,7 +82,7 @@ export function AdminLayout() {
   const isTeamDetail = /^\/admin\/teams\/.+/.test(location.pathname);
   const pageTitle = isTeamDetail
     ? 'Team Details'
-    : ROUTE_TITLES[location.pathname] ?? 'PixelHacks Admin';
+    : ROUTE_TITLES[location.pathname] ?? 'Prompt to Product Admin';
 
   const breadcrumbs = isTeamDetail
     ? [
@@ -112,12 +112,12 @@ export function AdminLayout() {
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center justify-between border-b border-[#222] px-5">
         <Link to="/admin/dashboard" className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#333] bg-[#111] text-xs font-bold text-white">
-            HS
+          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#333] bg-[#111] text-[11px] font-bold text-white">
+            PTP
           </span>
           <div>
             <span className="block font-display text-base font-bold tracking-tight text-white">
-              HackSphere
+              Prompt to Product
             </span>
             <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#888]">
               Admin Console

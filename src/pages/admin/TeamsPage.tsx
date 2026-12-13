@@ -227,7 +227,7 @@ function TeamDetailContent({
             >
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-widest text-cyan-300">
-                  PixelHacks 2026 Pass
+                  Prompt to Product 2026 Pass
                 </p>
                 <p className="mt-1 truncate text-sm font-bold">{member.name}</p>
                 <p className="truncate text-[11px] text-slate-300">{member.roll_no}</p>
@@ -920,7 +920,7 @@ export function TeamsPage() {
         {qrPreviewParticipant && (
           <div className="flex flex-col items-center rounded-2xl bg-gradient-to-br from-slate-900 to-indigo-950 p-6 text-center text-white">
             <span className="text-[10px] font-semibold uppercase tracking-widest text-cyan-300">
-              PixelHacks 2026 • Official Pass
+              Prompt to Product 2026 • Official Pass
             </span>
             <h4 className="mt-2 font-display text-lg font-bold">{qrPreviewParticipant.name}</h4>
             <p className="text-xs text-slate-300">{qrPreviewParticipant.branch || '—'}</p>
