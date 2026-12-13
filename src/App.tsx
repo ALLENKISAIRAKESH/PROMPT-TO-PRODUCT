@@ -21,6 +21,7 @@ import { TimerProvider } from './contexts/TimerContext';
 import { AdminLayout } from './layouts/AdminLayout';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AttendanceScanPage } from './pages/admin/AttendanceScanPage';
+import { CredentialsPage } from './pages/admin/CredentialsPage';
 import { DashboardPage } from './pages/admin/DashboardPage';
 import { ProblemsPage } from './pages/admin/ProblemsPage';
 import { SubmissionsPage } from './pages/admin/SubmissionsPage';
@@ -41,7 +42,6 @@ const PublicVerifyPage = lazy(() =>
 import {
   EVENT_INFO,
   MAX_TEAM_SIZE,
-  MIN_TEAM_SIZE,
 } from './data/hackathonData';
 import type {
   ApplicationStatus,
@@ -419,87 +419,6 @@ function PublicApp() {
     return null;
   };
 
-  const handleAddDemoMembers = (teamCode: string): number => {
-    const targetTeam = teams.find((t) => t.teamCode === teamCode);
-    if (!targetTeam || targetTeam.members.length >= MAX_TEAM_SIZE) return 0;
-
-    const targetCount =
-      targetTeam.members.length < MIN_TEAM_SIZE
-        ? MIN_TEAM_SIZE
-        : Math.min(MAX_TEAM_SIZE, targetTeam.members.length + 1);
-    const needed = targetCount - targetTeam.members.length;
-    if (needed <= 0) return 0;
-
-    const demoRoles = ['Frontend', 'Backend', 'UI / UX', 'AI / ML'];
-    const freeApplicants = applications.filter(
-      (app) => !findTeamForParticipant(teams, app.email, app.rollNo),
-    );
-
-    const addedMembers: TeamMember[] = [];
-    for (const app of freeApplicants) {
-      if (addedMembers.length >= needed) break;
-      const role = demoRoles[(targetTeam.members.length + addedMembers.length - 1) % demoRoles.length] ?? 'Member';
-      addedMembers.push(buildMemberFromApp(app, role));
-    }
-
-    const fallbackPeers: TeamMember[] = [
-      {
-        id: `demo-mem-1-${Date.now()}`,
-        name: 'Rohan Mehta',
-        email: 'rohan.demo@college.edu',
-        rollNo: '22CS301',
-        branchSection: 'CSE - Sec A',
-        role: 'Frontend',
-      },
-      {
-        id: `demo-mem-2-${Date.now()}`,
-        name: 'Diya Nair',
-        email: 'diya.demo@college.edu',
-        rollNo: '22CS302',
-        branchSection: 'CSE - Sec B',
-        role: 'Backend',
-      },
-      {
-        id: `demo-mem-3-${Date.now()}`,
-        name: 'Karthik Rao',
-        email: 'karthik.demo@college.edu',
-        rollNo: '22IT303',
-        branchSection: 'IT - Sec A',
-        role: 'UI / UX',
-      },
-      {
-        id: `demo-mem-4-${Date.now()}`,
-        name: 'Meera Iyer',
-        email: 'meera.demo@college.edu',
-        rollNo: '22EC304',
-        branchSection: 'ECE - Sec B',
-        role: 'AI / ML',
-      },
-    ];
-
-    for (const peer of fallbackPeers) {
-      if (addedMembers.length >= needed) break;
-      const alreadyInTeams = Boolean(findTeamForParticipant(teams, peer.email, peer.rollNo));
-      const alreadyQueued = addedMembers.some(
-        (m) => m.email?.toLowerCase() === peer.email?.toLowerCase(),
-      );
-      if (!alreadyInTeams && !alreadyQueued) {
-        addedMembers.push(peer);
-      }
-    }
-
-    if (addedMembers.length === 0) return 0;
-
-    setTeams((prev) =>
-      prev.map((team) =>
-        team.teamCode === teamCode
-          ? { ...team, members: [...team.members, ...addedMembers] }
-          : team,
-      ),
-    );
-    return addedMembers.length;
-  };
-
   const handleUpdateTeam = (nextTeam: TeamDetails) => {
     const prevTeam = teams.find((t) => t.teamCode === nextTeam.teamCode);
     setTeams((prev) => prev.map((t) => (t.teamCode === nextTeam.teamCode ? nextTeam : t)));
@@ -567,7 +486,6 @@ function PublicApp() {
             }}
             onCreateTeam={handleCreateTeam}
             onAddTeamMember={handleAddTeamMember}
-            onAddDemoMembers={handleAddDemoMembers}
             onUpdateTeam={handleUpdateTeam}
             onDisbandTeam={handleDisbandTeam}
             onLogout={handleLogout}
@@ -701,6 +619,7 @@ export function App() {
                     <Route path="timer" element={<TimerPage />} />
                     <Route path="submissions" element={<SubmissionsPage />} />
                     <Route path="winners" element={<WinnersPage />} />
+                    <Route path="credentials" element={<CredentialsPage />} />
                   </Route>
                 </Route>
 

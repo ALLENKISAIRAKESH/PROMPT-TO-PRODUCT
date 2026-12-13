@@ -42,7 +42,6 @@ interface UserTeamSectionProps {
   availableTeams: TeamDetails[];
   onCreateTeam: (teamName: string) => void;
   onAddTeamMember: (teamCode: string, member: ManualMemberPayload) => string | null;
-  onAddDemoMembers?: (teamCode: string) => number;
   onUpdateTeam: (nextTeam: TeamDetails) => void;
   onDisbandTeam: (teamCode: string) => void;
 }
@@ -158,14 +157,6 @@ export function UserTeamSection({
             >
               <Plus className="h-4 w-4" />
               Create Team &amp; Add Members
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setNewTeamName('NeuralNinjas')}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#333] bg-black px-4 py-2.5 text-xs font-semibold text-[#ccc] transition hover:border-[#666] hover:text-white cursor-pointer"
-            >
-              Fill Demo Team
             </button>
           </div>
         </form>
@@ -322,14 +313,6 @@ export function UserTeamSection({
                   <Lock className="h-3.5 w-3.5" />
                   Team Locked
                 </span>
-                <button
-                  type="button"
-                  onClick={() => onDisbandTeam(myTeam.teamCode)}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#333] bg-[#121212] px-3 py-1.5 text-xs font-medium text-[#aaa] transition hover:border-rose-500/50 hover:text-rose-300 cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Remove Team (Testing)
-                </button>
               </div>
             </div>
 
@@ -668,26 +651,6 @@ export function UserTeamSection({
                       >
                         <UserPlus className="h-3.5 w-3.5" />
                         Add Member to Team
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const tag = Math.floor(100 + Math.random() * 900);
-                          const sampleNames = ['Aarav Sharma', 'Diya Nair', 'Rohan Kulkarni', 'Sneha Iyer', 'Kabir Verma'];
-                          const sampleGenders: UserGender[] = ['male', 'female', 'male', 'female', 'male'];
-                          const pick = myTeam.members.length % sampleNames.length;
-                          setMemberName(sampleNames[pick]);
-                          setMemberRollNo(`22CS${tag}`);
-                          setMemberBranch('CSE');
-                          setMemberSection('A');
-                          setMemberEmail(`member${tag}@college.edu`);
-                          setMemberGender(sampleGenders[pick]);
-                          setAddFeedback(null);
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-[#333] bg-black px-3.5 py-2 text-xs font-semibold text-[#ccc] transition hover:border-[#666] hover:text-white cursor-pointer"
-                      >
-                        Fill Demo Details
                       </button>
                     </div>
                   </form>

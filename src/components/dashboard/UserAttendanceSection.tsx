@@ -18,8 +18,6 @@ export function UserAttendanceSection({
   application,
   team,
   checkpoints,
-  onDemoCheckIn,
-  onResetDemoCheckIn,
 }: UserAttendanceSectionProps) {
   const morning = checkpoints.find((c) => c.id === 'att-morning') ?? checkpoints[0];
   const afternoon = checkpoints.find((c) => c.id === 'att-afternoon') ?? checkpoints[1];
@@ -55,25 +53,6 @@ export function UserAttendanceSection({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          {completedCount < totalCount && onDemoCheckIn && (
-            <button
-              type="button"
-              onClick={onDemoCheckIn}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#ededed] px-3 py-1.5 text-xs font-semibold text-black transition hover:bg-white cursor-pointer"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Demo Check-In
-            </button>
-          )}
-          {completedCount > 0 && onResetDemoCheckIn && (
-            <button
-              type="button"
-              onClick={onResetDemoCheckIn}
-              className="inline-flex items-center rounded-md border border-[#333] bg-[#121212] px-3 py-1.5 text-xs font-medium text-[#aaa] transition hover:border-[#666] hover:text-white cursor-pointer"
-            >
-              Reset
-            </button>
-          )}
           <span className="inline-flex rounded-md border border-[#333] bg-black px-3.5 py-1.5 text-xs font-semibold text-white">
             {completedCount} / {totalCount} Sessions Verified
           </span>

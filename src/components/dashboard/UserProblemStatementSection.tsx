@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, ArrowLeft, Check, ChevronRight, Layers, Lock, Trash2, Users, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, ChevronRight, Layers, Lock, Users, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DotMatrixBackground } from '@/components/ui/modern-login-signup';
@@ -66,7 +66,6 @@ export function UserProblemStatementSection({
   loading = false,
   remoteTeamCounts,
   onSelectProblem,
-  onClearProblem,
 }: UserProblemStatementSectionProps) {
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -167,19 +166,6 @@ export function UserProblemStatementSection({
             )}
           </div>
           <div className="flex items-center gap-2">
-            {isTeamLead && onClearProblem && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedDomain(null);
-                  onClearProblem();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#333] bg-[#121212] px-3 py-1.5 text-xs font-medium text-[#aaa] transition hover:border-rose-500/50 hover:text-rose-300 cursor-pointer"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Remove PS (Testing)
-              </button>
-            )}
             <motion.span
               initial={showChosenEffect ? { scale: 0, opacity: 0 } : false}
               animate={{ scale: 1, opacity: 1 }}

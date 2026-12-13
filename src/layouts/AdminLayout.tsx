@@ -4,6 +4,7 @@ import {
   Clock,
   FileCode2,
   FolderGit2,
+  KeyRound,
   LayoutDashboard,
   Lightbulb,
   LogOut,
@@ -30,6 +31,7 @@ const NAV_ITEMS = [
   { label: 'Hackathon Timer', path: '/admin/timer', icon: Clock },
   { label: 'Submissions', path: '/admin/submissions', icon: FolderGit2 },
   { label: 'Winners', path: '/admin/winners', icon: Award },
+  { label: 'Credentials', path: '/admin/credentials', icon: KeyRound },
 ];
 
 const ROUTE_TITLES: Record<string, string> = {
@@ -41,6 +43,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/admin/timer': 'Hackathon Timer',
   '/admin/submissions': 'Submissions',
   '/admin/winners': 'Winners',
+  '/admin/credentials': 'Admin Login Credentials',
 };
 
 export function AdminLayout() {
