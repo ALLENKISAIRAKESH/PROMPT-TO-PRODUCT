@@ -33,17 +33,23 @@ export function UserSubmissionSection({
   const [isEditing, setIsEditing] = useState(!submission);
   const [justSubmitted, setJustSubmitted] = useState(false);
   const [projectTitle, setProjectTitle] = useState(submission?.projectTitle ?? '');
-  const [githubUrl, setGithubUrl] = useState(submission?.githubUrl ?? '');
-  const [demoUrl, setDemoUrl] = useState(submission?.demoUrl ?? '');
   const [presentationUrl, setPresentationUrl] = useState(submission?.presentationUrl ?? '');
-  const [summary, setSummary] = useState(submission?.summary ?? '');
+  const [githubUrl, setGithubUrl] = useState(submission?.githubUrl ?? '');
+  const [liveDeploymentUrl, setLiveDeploymentUrl] = useState(
+    submission?.liveDeploymentUrl ?? submission?.demoUrl ?? '',
+  );
+  const [toolsUsed, setToolsUsed] = useState(submission?.toolsUsed ?? '');
+  const [toolUtilization, setToolUtilization] = useState(submission?.toolUtilization ?? '');
+  const [evidenceUrl, setEvidenceUrl] = useState(submission?.evidenceUrl ?? '');
 
   useEffect(() => {
     setProjectTitle(submission?.projectTitle ?? '');
-    setGithubUrl(submission?.githubUrl ?? '');
-    setDemoUrl(submission?.demoUrl ?? '');
     setPresentationUrl(submission?.presentationUrl ?? '');
-    setSummary(submission?.summary ?? '');
+    setGithubUrl(submission?.githubUrl ?? '');
+    setLiveDeploymentUrl(submission?.liveDeploymentUrl ?? submission?.demoUrl ?? '');
+    setToolsUsed(submission?.toolsUsed ?? '');
+    setToolUtilization(submission?.toolUtilization ?? '');
+    setEvidenceUrl(submission?.evidenceUrl ?? '');
     setIsEditing(!submission);
   }, [submission]);
 
@@ -55,7 +61,25 @@ export function UserSubmissionSection({
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!selectedProblem || !projectTitle.trim() || !githubUrl.trim() || !summary.trim()) return;
+    if (
+      !selectedProblem ||
+      !projectTitle.trim() ||
+      !presentationUrl.trim() ||
+      !githubUrl.trim() ||
+      !toolsUsed.trim() ||
+      !toolUtilization.trim() ||
+      !evidenceUrl.trim()
+    ) {
+      return;
+    }
+
+    const combinedSummary = [
+      `Tools Used: ${toolsUsed.trim()}`,
+      `Tool Utilization: ${toolUtilization.trim()}`,
+      liveDeploymentUrl.trim() ? `Live Deployment: ${liveDeploymentUrl.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
 
     setJustSubmitted(true);
     onSaveSubmission({
@@ -67,9 +91,13 @@ export function UserSubmissionSection({
       teamName: myTeam?.teamName,
       teamCode: myTeam?.teamCode,
       githubUrl: githubUrl.trim(),
-      demoUrl: demoUrl.trim(),
-      presentationUrl: presentationUrl.trim() || undefined,
-      summary: summary.trim(),
+      demoUrl: liveDeploymentUrl.trim(),
+      liveDeploymentUrl: liveDeploymentUrl.trim() || undefined,
+      presentationUrl: presentationUrl.trim(),
+      toolsUsed: toolsUsed.trim(),
+      toolUtilization: toolUtilization.trim(),
+      evidenceUrl: evidenceUrl.trim(),
+      summary: combinedSummary,
       submittedAt: new Date().toLocaleString('en-US', {
         month: 'short',
         day: 'numeric',
@@ -236,9 +264,44 @@ export function UserSubmissionSection({
             <div className="space-y-4 rounded-lg border border-[#222] bg-black p-5">
               <h4 className="text-base font-bold text-white">{submission.projectTitle}</h4>
 
-              <p className="text-sm leading-relaxed text-[#aaa]">{submission.summary}</p>
+              {submission.toolsUsed && (
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#888]">
+                    Development Tools Used
+                  </p>
+                  <p className="mt-1 text-sm text-[#ddd]">{submission.toolsUsed}</p>
+                </div>
+              )}
+
+              {submission.toolUtilization && (
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#888]">
+                    Tool Utilization and Implementation
+                  </p>
+                  <p className="mt-1 whitespace-pre-line text-sm text-[#ccc]">
+                    {submission.toolUtilization}
+                  </p>
+                </div>
+              )}
+
+              {!submission.toolsUsed && submission.summary && (
+                <p className="whitespace-pre-line text-sm leading-relaxed text-[#aaa]">
+                  {submission.summary}
+                </p>
+              )}
 
               <div className="flex flex-wrap gap-3 pt-1">
+                {submission.presentationUrl && (
+                  <a
+                    href={submission.presentationUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#333] bg-[#121212] px-3 py-1.5 text-xs font-medium text-white hover:border-[#666]"
+                  >
+                    Project Presentation (PPT)
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                )}
                 <a
                   href={submission.githubUrl}
                   target="_blank"
@@ -248,25 +311,25 @@ export function UserSubmissionSection({
                   GitHub Repository
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
-                {submission.demoUrl && (
+                {(submission.liveDeploymentUrl || submission.demoUrl) && (
                   <a
-                    href={submission.demoUrl}
+                    href={submission.liveDeploymentUrl || submission.demoUrl}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-md border border-[#333] bg-[#121212] px-3 py-1.5 text-xs font-medium text-white hover:border-[#666]"
                   >
-                    Live Demo / Video
+                    Live Deployment
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 )}
-                {submission.presentationUrl && (
+                {submission.evidenceUrl && (
                   <a
-                    href={submission.presentationUrl}
+                    href={submission.evidenceUrl}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 rounded-md border border-[#333] bg-[#121212] px-3 py-1.5 text-xs font-medium text-white hover:border-[#666]"
                   >
-                    Presentation / Deck
+                    Development Evidence (Drive)
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 )}
@@ -283,107 +346,176 @@ export function UserSubmissionSection({
             onSubmit={handleSubmit}
             className="space-y-4"
           >
-          <div>
-            <label htmlFor="sub-title" className="block text-xs font-medium text-[#aaa]">
-              Project Title
-            </label>
-            <input
-              id="sub-title"
-              type="text"
-              required
-              value={projectTitle}
-              onChange={(e) => setProjectTitle(e.target.value)}
-              placeholder="e.g. EcoGrid Copilot"
-              className="mt-1.5 w-full rounded-md border border-[#333] bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
-            />
-          </div>
+            <div className="rounded-lg border border-[#222] bg-[#0b0b0b] px-4 py-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-white">
+                Project Submission Checklist
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#888]">
+                Complete all mandatory items below. All text and URLs preserve your exact case.
+              </p>
+            </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="sub-github" className="block text-xs font-medium text-[#aaa]">
-                GitHub Repo URL
+              <label htmlFor="sub-title" className="block text-xs font-medium text-[#aaa]">
+                Project Title <span className="text-rose-400">*</span>
               </label>
               <input
-                id="sub-github"
+                id="sub-title"
+                type="text"
+                required
+                value={projectTitle}
+                onChange={(e) => setProjectTitle(e.target.value)}
+                placeholder="Enter the project title"
+                className="mt-1.5 w-full rounded-md border border-[#333] bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="sub-ppt" className="block text-xs font-medium text-[#aaa]">
+                  1. Project Presentation (PPT) — Mandatory (Drive Link){' '}
+                  <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  id="sub-ppt"
+                  type="url"
+                  required
+                  value={presentationUrl}
+                  onChange={(e) => setPresentationUrl(e.target.value)}
+                  placeholder="Enter the Google Drive link for your PPT"
+                  className="mt-1.5 w-full rounded-md border border-[#333] bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="sub-github" className="block text-xs font-medium text-[#aaa]">
+                  2. Source Code (GitHub Repository) — Mandatory{' '}
+                  <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  id="sub-github"
+                  type="url"
+                  required
+                  value={githubUrl}
+                  onChange={(e) => setGithubUrl(e.target.value)}
+                  placeholder="Enter the GitHub repository URL"
+                  className="mt-1.5 w-full rounded-md border border-[#333] bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="sub-live" className="block text-xs font-medium text-[#aaa]">
+                3. Live Deployment Link — <span className="text-[#666]">Optional</span>
+              </label>
+              <input
+                id="sub-live"
+                type="url"
+                value={liveDeploymentUrl}
+                onChange={(e) => setLiveDeploymentUrl(e.target.value)}
+                placeholder="Enter the live deployment link (optional)"
+                className="mt-1.5 w-full rounded-md border border-[#333] bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between">
+                <label htmlFor="sub-tools" className="block text-xs font-medium text-[#aaa]">
+                  4. Development Tools Used — Mandatory <span className="text-rose-400">*</span>
+                </label>
+                <span className="font-mono text-[11px] text-[#777]">
+                  {toolsUsed.length} / 300
+                </span>
+              </div>
+              <textarea
+                id="sub-tools"
+                rows={2}
+                required
+                maxLength={300}
+                value={toolsUsed}
+                onChange={(e) => setToolsUsed(e.target.value)}
+                placeholder="Enter the development tools used (max 300 characters)"
+                className="mt-1.5 w-full rounded-md border border-[#333] bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between">
+                <label htmlFor="sub-utilization" className="block text-xs font-medium text-[#aaa]">
+                  5. Tool Utilization and Implementation — Mandatory{' '}
+                  <span className="text-rose-400">*</span>
+                </label>
+                <span className="font-mono text-[11px] text-[#777]">
+                  {toolUtilization.length} / 300
+                </span>
+              </div>
+              <textarea
+                id="sub-utilization"
+                rows={3}
+                required
+                maxLength={300}
+                value={toolUtilization}
+                onChange={(e) => setToolUtilization(e.target.value)}
+                placeholder="Describe how tools were utilized and implemented (max 300 characters)"
+                className="mt-1.5 w-full rounded-md border border-[#333] bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="sub-evidence" className="block text-xs font-medium text-[#aaa]">
+                6. Development Evidence (Google Drive Link) — Mandatory{' '}
+                <span className="text-rose-400">*</span>
+              </label>
+              <input
+                id="sub-evidence"
                 type="url"
                 required
-                value={githubUrl}
-                onChange={(e) => setGithubUrl(e.target.value)}
-                placeholder="https://github.com/team/project"
+                value={evidenceUrl}
+                onChange={(e) => setEvidenceUrl(e.target.value)}
+                placeholder="Enter the Google Drive link for development evidence"
                 className="mt-1.5 w-full rounded-md border border-[#333] bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
               />
+              <div className="mt-2.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs leading-relaxed text-amber-200">
+                <strong className="text-amber-100">Important:</strong> Set the Google Drive sharing
+                permissions to{' '}
+                <strong className="text-white">
+                  General access → Anyone with the link → Viewer
+                </strong>
+                . Verify that the folder and its contents are accessible without requesting
+                additional permissions.
+              </div>
             </div>
 
-            <div>
-              <label htmlFor="sub-demo" className="block text-xs font-medium text-[#aaa]">
-                Live Demo / Video URL <span className="text-[#666]">(optional)</span>
-              </label>
-              <input
-                id="sub-demo"
-                type="url"
-                value={demoUrl}
-                onChange={(e) => setDemoUrl(e.target.value)}
-                placeholder="https://your-demo-link.com"
-                className="mt-1.5 w-full rounded-md border border-[#333] bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="sub-deck" className="block text-xs font-medium text-[#aaa]">
-              Presentation / Docs URL <span className="text-[#666]">(optional)</span>
-            </label>
-            <input
-              id="sub-deck"
-              type="url"
-              value={presentationUrl}
-              onChange={(e) => setPresentationUrl(e.target.value)}
-              placeholder="https://docs.google.com/presentation/..."
-              className="mt-1.5 w-full rounded-md border border-[#333] bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="sub-summary" className="block text-xs font-medium text-[#aaa]">
-              Project Summary
-            </label>
-            <textarea
-              id="sub-summary"
-              rows={3}
-              required
-              value={summary}
-              onChange={(e) => setSummary(e.target.value)}
-              placeholder="Explain what your project solves and how it works..."
-              className="mt-1.5 w-full rounded-md border border-[#333] bg-black px-3.5 py-2.5 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="submit"
-              disabled={!selectedProblem}
-              className="inline-flex items-center gap-2 rounded-md bg-[#ededed] px-5 py-2.5 text-sm font-medium text-black transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
-            >
-              <UploadCloud className="h-4 w-4" />
-              {submission ? 'Update Submission' : 'Submit Project'}
-            </button>
-            {submission && (
+            <div className="flex flex-wrap items-center gap-3">
               <button
-                type="button"
-                onClick={() => {
-                  setProjectTitle(submission?.projectTitle ?? '');
-                  setGithubUrl(submission?.githubUrl ?? '');
-                  setDemoUrl(submission?.demoUrl ?? '');
-                  setPresentationUrl(submission?.presentationUrl ?? '');
-                  setSummary(submission?.summary ?? '');
-                  setIsEditing(false);
-                }}
-                className="rounded-md border border-[#333] px-4 py-2.5 text-sm font-medium text-[#aaa] hover:text-white cursor-pointer"
+                type="submit"
+                disabled={!selectedProblem}
+                className="inline-flex items-center gap-2 rounded-md bg-[#ededed] px-5 py-2.5 text-sm font-medium text-black transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
               >
-                Cancel
+                <UploadCloud className="h-4 w-4" />
+                {submission ? 'Update Submission' : 'Submit Project'}
               </button>
-            )}
-          </div>
+              {submission && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProjectTitle(submission?.projectTitle ?? '');
+                    setPresentationUrl(submission?.presentationUrl ?? '');
+                    setGithubUrl(submission?.githubUrl ?? '');
+                    setLiveDeploymentUrl(
+                      submission?.liveDeploymentUrl ?? submission?.demoUrl ?? '',
+                    );
+                    setToolsUsed(submission?.toolsUsed ?? '');
+                    setToolUtilization(submission?.toolUtilization ?? '');
+                    setEvidenceUrl(submission?.evidenceUrl ?? '');
+                    setIsEditing(false);
+                  }}
+                  className="rounded-md border border-[#333] px-4 py-2.5 text-sm font-medium text-[#aaa] hover:text-white cursor-pointer"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
           </motion.form>
         )}
       </AnimatePresence>

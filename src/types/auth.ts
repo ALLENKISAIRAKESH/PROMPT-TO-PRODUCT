@@ -113,6 +113,10 @@ export interface ProjectSubmission {
   githubUrl: string;
   demoUrl: string;
   presentationUrl?: string;
+  liveDeploymentUrl?: string;
+  toolsUsed?: string;
+  toolUtilization?: string;
+  evidenceUrl?: string;
   summary: string;
   submittedAt: string;
 }
