@@ -65,9 +65,9 @@ async function renderPdf({ templateBytes, mimeType, fields, snapshot, verifyUrl 
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
   const qrBuffer = await QRCode.toBuffer(verifyUrl, {
-    width: 512,
-    margin: 2,
-    errorCorrectionLevel: 'M',
+    width: 180,
+    margin: 1,
+    errorCorrectionLevel: 'L',
   });
   const qrImage = await pdfDoc.embedPng(qrBuffer);
 
@@ -110,7 +110,7 @@ async function renderPdf({ templateBytes, mimeType, fields, snapshot, verifyUrl 
     page.drawText(safeText, { x: drawX, y: drawY, size: fontSize, font, color: rgb(r, g, b) });
   }
 
-  return pdfDoc.save();
+  return pdfDoc.save({ useObjectStreams: true });
 }
 
 async function processJob(job) {

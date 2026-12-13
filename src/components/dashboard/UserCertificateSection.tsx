@@ -39,7 +39,7 @@ export function UserCertificateSection({
   onNavigateSection,
 }: UserCertificateSectionProps) {
   if (isSupabaseConfigured) {
-    return <ParticipantCertificatesPanel />;
+    return <ParticipantCertificatesPanel hasSubmitted={Boolean(submission)} />;
   }
 
   const [isDemoUnlocked, setIsDemoUnlocked] = useState(false);

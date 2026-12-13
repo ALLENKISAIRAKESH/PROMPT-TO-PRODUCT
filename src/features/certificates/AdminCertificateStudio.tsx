@@ -23,6 +23,7 @@ import {
 } from '../../components/ui/primitives';
 import { useToast } from '../../components/ui/toast';
 import { attendanceApi } from '../qr-attendance/attendanceApi';
+import { CertificatePreviewModal } from './CertificatePreviewModal';
 import type { AttendanceSession } from '../qr-attendance/types';
 import {
   DEFAULT_TEMPLATE_FIELDS,
@@ -86,6 +87,98 @@ export function AdminCertificateStudio() {
     action: 'revoke' | 'reissue';
   } | null>(null);
   const [certActionReason, setCertActionReason] = useState('');
+
+  // Quick Issue / Publish & Issued Certificate Preview state
+  const [issuingNow, setIssuingNow] = useState(false);
+  const [publishingNow, setPublishingNow] = useState(false);
+  const [previewCert, setPreviewCert] = useState<{
+    title: string;
+    subtitle: string;
+    pdfUrl: string;
+    publicId: string;
+  } | null>(null);
+  const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
+
+  const handleQuickIssue = async () => {
+    if (!selectedTemplateId) {
+      alert('Please select or publish a certificate template first.');
+      return;
+    }
+    setIssuingNow(true);
+    try {
+      const tpl = templates.find((t) => t.id === selectedTemplateId);
+      const res = await certificatesApi.publishRulesAndRelease({
+        category: tpl?.category ?? 'participation',
+        templateId: selectedTemplateId,
+        ruleConfig: {
+          requiredSessionIds,
+          requireTeamFormed,
+          requireSubmission,
+          requireGithubUrl,
+        },
+        isReleased,
+        enqueueNow: true,
+      });
+      if (!res.ok) {
+        alert(res.error);
+        return;
+      }
+      await certificatesApi.reconcileJobs();
+      await loadAll();
+    } finally {
+      setIssuingNow(false);
+    }
+  };
+
+  const handleQuickPublish = async () => {
+    if (!selectedTemplateId) {
+      alert('Please select or publish a certificate template first.');
+      return;
+    }
+    setPublishingNow(true);
+    try {
+      setIsReleased(true);
+      const tpl = templates.find((t) => t.id === selectedTemplateId);
+      const res = await certificatesApi.publishRulesAndRelease({
+        category: tpl?.category ?? 'participation',
+        templateId: selectedTemplateId,
+        ruleConfig: {
+          requiredSessionIds,
+          requireTeamFormed,
+          requireSubmission,
+          requireGithubUrl,
+        },
+        isReleased: true,
+        enqueueNow: true,
+      });
+      if (!res.ok) {
+        alert(res.error);
+        return;
+      }
+      await certificatesApi.reconcileJobs();
+      await loadAll();
+    } finally {
+      setPublishingNow(false);
+    }
+  };
+
+  const handlePreviewIssuedCert = async (c: IssuedCertificateRow) => {
+    if (!c.storage_key) return;
+    setPreviewLoadingId(c.id);
+    try {
+      const url = await certificatesApi.getSignedCertificateDownloadUrl(c.storage_key);
+      if (url) {
+        setPreviewCert({
+          title: c.snapshot_json.recipientName,
+          subtitle: `${c.public_id} · ${c.snapshot_json.teamDisplay ?? c.snapshot_json.teamName ?? 'Participant'}`,
+          pdfUrl: url,
+          publicId: c.public_id,
+        });
+      }
+    } finally {
+      setPreviewLoadingId(null);
+    }
+  };
 
   // Verification Settings state
   const [settingsVersion, setSettingsVersion] = useState(1);
@@ -286,10 +379,30 @@ export function AdminCertificateStudio() {
             );
           })}
         </div>
-        <Button variant="outline" size="sm" onClick={() => void loadAll()} disabled={loading}>
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void handleQuickIssue()}
+            disabled={issuingNow || publishingNow || loading}
+          >
+            <Award className="h-3.5 w-3.5" />
+            {issuingNow ? 'Issuing...' : 'Issue Certificates'}
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => void handleQuickPublish()}
+            disabled={publishingNow || issuingNow || loading}
+          >
+            <Upload className="h-3.5 w-3.5" />
+            {publishingNow ? 'Publishing...' : isReleased ? 'Published' : 'Publish Certificates'}
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => void loadAll()} disabled={loading}>
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {tab === 'templates' && (
@@ -768,6 +881,17 @@ export function AdminCertificateStudio() {
                       <td className="py-2 text-right space-x-2">
                         {c.status === 'issued' && (
                           <>
+                            {c.storage_key && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={previewLoadingId === c.id}
+                                onClick={() => void handlePreviewIssuedCert(c)}
+                              >
+                                <Eye className="h-3 w-3" />{' '}
+                                {previewLoadingId === c.id ? 'Loading...' : 'Preview'}
+                              </Button>
+                            )}
                             <Button
                               size="sm"
                               variant="outline"
@@ -923,6 +1047,16 @@ export function AdminCertificateStudio() {
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {previewCert && (
+        <CertificatePreviewModal
+          title={previewCert.title}
+          subtitle={previewCert.subtitle}
+          pdfUrl={previewCert.pdfUrl}
+          publicId={previewCert.publicId}
+          onClose={() => setPreviewCert(null)}
+        />
       )}
     </div>
   );

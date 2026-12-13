@@ -322,6 +322,36 @@ export const certificatesApi = {
     return data as { ok: true; items: MyCertificateItem[] } | { ok: false; error: string };
   },
 
+  async getMyTeamCertificates(
+    eventId = DEFAULT_EVENT_ID,
+  ): Promise<
+    | { ok: true; isPublished: boolean; hasSubmitted: boolean; items: MyCertificateItem[] }
+    | { ok: false; error: string }
+  > {
+    if (!isSupabaseConfigured || !supabase) {
+      return { ok: false, error: 'Supabase is not configured.' };
+    }
+    const { data, error } = await supabase.rpc('ptp_get_my_team_certificates', {
+      p_event_id: eventId,
+    });
+    if (error) {
+      if (error.message.includes('schema cache') || error.message.includes('ptp_get_my_team_certificates')) {
+        const fallback = await this.getMyCertificates(eventId);
+        if (!fallback.ok) return fallback;
+        return {
+          ok: true,
+          isPublished: fallback.items.length > 0,
+          hasSubmitted: true,
+          items: fallback.items,
+        };
+      }
+      return { ok: false, error: error.message };
+    }
+    return data as
+      | { ok: true; isPublished: boolean; hasSubmitted: boolean; items: MyCertificateItem[] }
+      | { ok: false; error: string };
+  },
+
   async getSignedCertificateDownloadUrl(storageKey: string): Promise<string | null> {
     if (!isSupabaseConfigured || !supabase) return null;
     const { data, error } = await supabase.storage
