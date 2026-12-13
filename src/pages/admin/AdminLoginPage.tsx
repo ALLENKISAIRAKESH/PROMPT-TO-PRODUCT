@@ -53,9 +53,11 @@ export function AdminLoginPage() {
 
       <div className="relative z-[2] w-full max-w-md space-y-6">
         <div className="text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-[#333] bg-[#111] text-xs font-bold text-white">
-            PTP
-          </div>
+          <img
+            src="/ptp-logo.jpg"
+            alt="Prompt to Product"
+            className="mx-auto h-12 w-12 rounded-full border border-[#333] object-cover"
+          />
           <h1 className="mt-4 font-display text-2xl font-bold tracking-tight text-white">
             Prompt to Product Admin Login
           </h1>

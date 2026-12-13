@@ -291,9 +291,11 @@ export function AuthModal({
               <X className="h-4 w-4" />
             </button>
 
-            <div className="mb-2.5 flex h-10 w-10 items-center justify-center rounded-full border border-[#333] bg-[#111] text-sm font-bold text-white">
-              HS
-            </div>
+            <img
+              src="/ptp-logo.jpg"
+              alt={EVENT_INFO.name}
+              className="mb-2.5 h-10 w-10 rounded-full border border-[#333] object-cover"
+            />
 
             <h3 id="login-modal-title" className="text-xl font-semibold tracking-tight text-white">
               Team Leader Sign In
@@ -358,7 +360,7 @@ export function AuthModal({
             </div>
 
             <p className="mt-2 text-center text-[11px] leading-relaxed text-[#666]">
-              By proceeding, you agree to HackSphere&apos;s{' '}
+              By proceeding, you agree to {EVENT_INFO.name}&apos;s{' '}
               <a href="#faq" onClick={handleCloseAll} className="text-[#888] hover:text-white">
                 Event Rules
               </a>
@@ -386,9 +388,11 @@ export function AuthModal({
               <X className="h-4 w-4" />
             </button>
 
-            <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-full border border-[#333] bg-[#111] text-xs font-bold text-white">
-              HS
-            </div>
+            <img
+              src="/ptp-logo.jpg"
+              alt={EVENT_INFO.name}
+              className="mb-2 h-10 w-10 rounded-full border border-[#333] object-cover"
+            />
 
             <h3 id="register-modal-title" className="text-lg font-semibold tracking-tight text-white">
               Register as Team Leader
@@ -564,7 +568,7 @@ export function AuthModal({
             </div>
 
             <p className="mt-2 text-center text-[11px] leading-relaxed text-[#666]">
-              By proceeding, you agree to HackSphere&apos;s{' '}
+              By proceeding, you agree to {EVENT_INFO.name}&apos;s{' '}
               <a href="#faq" onClick={handleCloseAll} className="text-[#888] hover:text-white">
                 Event Rules
               </a>
