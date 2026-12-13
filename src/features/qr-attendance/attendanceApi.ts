@@ -39,6 +39,25 @@ export const attendanceApi = {
     return data as MintTokenResponse | AttendanceApiError;
   },
 
+  async mintTeamMemberQr(
+    teamCode: string,
+    rollNo: string,
+    eventId = DEFAULT_EVENT_ID,
+  ): Promise<MintTokenResponse | AttendanceApiError> {
+    if (!isSupabaseConfigured || !supabase) return notConfigured();
+
+    const { data, error } = await supabase.rpc('ptp_mint_team_member_qr', {
+      p_team_code: teamCode,
+      p_roll_no: rollNo,
+      p_event_id: eventId,
+    });
+
+    if (error) {
+      return { ok: false, code: 'TEMPORARY_FAILURE', error: error.message };
+    }
+    return data as MintTokenResponse | AttendanceApiError;
+  },
+
   async getMyAttendanceStatus(
     eventId = DEFAULT_EVENT_ID,
   ): Promise<{ ok: true; sessions: ParticipantSessionStatus[] } | AttendanceApiError> {
