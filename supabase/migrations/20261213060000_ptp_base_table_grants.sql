@@ -5,10 +5,7 @@ grant select, insert, update, delete on
   public.participants,
   public.teams,
   public.team_members,
-  public.submissions
-to authenticated;
-
-grant select on
+  public.submissions,
   public.problem_statements,
   public.hackathon_timer,
   public.settings,

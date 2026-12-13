@@ -55,6 +55,61 @@ export const problemsService = {
     return created;
   },
 
+  async importBatch(items: Omit<ProblemStatement, 'id' | 'created_at'>[]): Promise<{
+    created: number;
+    updated: number;
+  }> {
+    let createdCount = 0;
+    let updatedCount = 0;
+    const toSync: ProblemStatement[] = [];
+
+    updateMockDb((draft) => {
+      for (const item of items) {
+        const existingIdx = draft.problem_statements.findIndex(
+          (ps) => ps.code.toUpperCase() === item.code.toUpperCase(),
+        );
+        if (existingIdx >= 0) {
+          draft.problem_statements[existingIdx] = {
+            ...draft.problem_statements[existingIdx],
+            ...item,
+          };
+          toSync.push(draft.problem_statements[existingIdx]);
+          updatedCount += 1;
+        } else {
+          const row: ProblemStatement = {
+            ...item,
+            id:
+              typeof crypto !== 'undefined' && crypto.randomUUID
+                ? crypto.randomUUID()
+                : `ps-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            created_at: new Date().toISOString(),
+          };
+          draft.problem_statements.push(row);
+          toSync.push(row);
+          createdCount += 1;
+        }
+      }
+    });
+
+    if (isSupabaseConfigured && supabase && toSync.length > 0) {
+      await supabase.from('problem_statements').upsert(
+        toSync.map((ps) => ({
+          id: ps.id,
+          code: ps.code,
+          title: ps.title,
+          description: ps.description,
+          domain: ps.domain,
+          max_teams: ps.max_teams,
+          is_published: ps.is_published,
+          created_at: ps.created_at,
+        })),
+        { onConflict: 'code' },
+      );
+    }
+
+    return { created: createdCount, updated: updatedCount };
+  },
+
   update(
     id: string,
     patch: Partial<Omit<ProblemStatement, 'id' | 'created_at'>>,

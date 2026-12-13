@@ -6,9 +6,10 @@ import {
   Lightbulb,
   Plus,
   Trash2,
+  Upload,
   Users,
 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ConfirmDialog, Dialog } from '../../components/ui/dialog';
 import {
   Badge,
@@ -26,6 +27,7 @@ import {
 } from '../../components/ui/primitives';
 import { useToast } from '../../components/ui/toast';
 import { problemsService, type ProblemStatementWithTeams } from '../../services/problemsService';
+import { parseProblemBankFile } from '../../utils/parseProblemBankDocx';
 
 interface ProblemFormState {
   code: string;
@@ -53,6 +55,40 @@ export function ProblemsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ProblemFormState>(EMPTY_FORM);
   const [deleteTarget, setDeleteTarget] = useState<ProblemStatementWithTeams | null>(null);
+  const [importing, setImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImporting(true);
+    try {
+      const parsed = await parseProblemBankFile(file);
+      if (parsed.length === 0) {
+        toast({
+          title: 'No statements found',
+          description: 'Could not detect PS-XXX headings in this file.',
+          type: 'warning',
+        });
+        return;
+      }
+      const { created, updated } = await problemsService.importBatch(parsed);
+      toast({
+        title: `Imported ${parsed.length} problem statements`,
+        description: `${created} created, ${updated} updated & published to participants.`,
+        type: 'success',
+      });
+    } catch (err) {
+      toast({
+        title: 'Import failed',
+        description: err instanceof Error ? err.message : 'Unable to parse file.',
+        type: 'error',
+      });
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const refresh = () => setProblems(problemsService.list());
 
@@ -159,10 +195,27 @@ export function ProblemsPage() {
           </Button>
         </div>
 
-        <Button onClick={openCreateModal}>
-          <Plus className="h-4 w-4" />
-          Add Problem Statement
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".docx,.txt,.md"
+            className="hidden"
+            onChange={(e) => void handleFileUpload(e)}
+          />
+          <Button
+            variant="outline"
+            disabled={importing}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload className="h-4 w-4" />
+            {importing ? 'Importing...' : 'Upload .docx Bank'}
+          </Button>
+          <Button onClick={openCreateModal}>
+            <Plus className="h-4 w-4" />
+            Add Problem Statement
+          </Button>
+        </div>
       </div>
 
       {problems.length === 0 ? (
