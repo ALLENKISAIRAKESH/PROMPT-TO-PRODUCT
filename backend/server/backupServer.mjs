@@ -221,14 +221,19 @@ async function syncBetweenSupabases(source, target, direction) {
       if (upsertErr) {
         if (
           table === 'participants' &&
-          upsertErr.message.includes('participants_email_key')
+          (upsertErr.message.includes('participants_email_key') ||
+            upsertErr.message.includes('participants_auth_user_id_key'))
         ) {
-          // Handle pre-existing rows with same email but different UUID (e.g. seeded admin)
+          // Handle pre-existing rows with same email or auth_user_id but different UUID
           for (const row of chunk) {
             const { error: singleErr } = await target
               .from('participants')
               .upsert(row, { onConflict: 'id', ignoreDuplicates: false });
-            if (singleErr && singleErr.message.includes('participants_email_key')) {
+            if (
+              singleErr &&
+              (singleErr.message.includes('participants_email_key') ||
+                singleErr.message.includes('participants_auth_user_id_key'))
+            ) {
               const { id: _omitId, ...rest } = row;
               const { error: byEmailErr } = await target
                 .from('participants')
