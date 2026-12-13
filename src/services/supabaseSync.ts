@@ -176,16 +176,27 @@ export const supabaseSync = {
       return { ok: false, error: 'Team not found in database. Lock your team first.' };
     }
 
+    const formattedSummary =
+      submission.toolsUsed || submission.toolUtilization
+        ? [
+            `Tools Used: ${submission.toolsUsed ?? ''}`,
+            `Tool Utilization: ${submission.toolUtilization ?? ''}`,
+            submission.liveDeploymentUrl ? `Live Deployment: ${submission.liveDeploymentUrl}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n')
+        : submission.summary;
+
     const { error } = await supabase.from('submissions').upsert(
       {
         team_id: teamRow.id,
         problem_statement_id:
           toUuidOrNull(submission.problemStatementId) ?? toUuidOrNull(teamRow.problem_statement_id),
         project_title: submission.projectTitle,
-        tagline: submission.summary,
+        tagline: formattedSummary,
         github_url: submission.githubUrl,
         screenshot_url: submission.presentationUrl ?? '',
-        video_url: submission.demoUrl,
+        video_url: submission.evidenceUrl ?? submission.demoUrl ?? '',
         submitted_at: new Date().toISOString(),
         is_late: false,
       },
@@ -217,15 +228,24 @@ export const supabaseSync = {
 
     if (!sub) return null;
 
+    const rawTagline = String(sub.tagline ?? '');
+    const toolsMatch = rawTagline.match(/^Tools Used:\s*(.*)$/m);
+    const utilMatch = rawTagline.match(/^Tool Utilization:\s*(.*)$/m);
+    const liveMatch = rawTagline.match(/^Live Deployment:\s*(.*)$/m);
+
     return {
       projectTitle: sub.project_title,
       problemStatementId: sub.problem_statement_id ?? undefined,
       teamName: teamRow.name,
       teamCode: teamRow.code,
       githubUrl: sub.github_url,
-      demoUrl: sub.video_url ?? '',
+      demoUrl: liveMatch?.[1]?.trim() ?? sub.video_url ?? '',
+      liveDeploymentUrl: liveMatch?.[1]?.trim() || undefined,
       presentationUrl: sub.screenshot_url || undefined,
-      summary: sub.tagline ?? '',
+      evidenceUrl: sub.video_url || undefined,
+      toolsUsed: toolsMatch?.[1]?.trim() || undefined,
+      toolUtilization: utilMatch?.[1]?.trim() || undefined,
+      summary: rawTagline,
       submittedAt: new Date(sub.submitted_at).toLocaleString('en-US', {
         month: 'short',
         day: 'numeric',

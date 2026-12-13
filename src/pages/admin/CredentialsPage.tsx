@@ -1,4 +1,4 @@
-import { Check, Copy, Eye, EyeOff, KeyRound, Save, ShieldCheck } from 'lucide-react';
+import { Check, Copy, Eye, EyeOff, KeyRound, Plus, Save, ShieldCheck, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import {
   Badge,
@@ -13,7 +13,7 @@ import {
 import { useToast } from '../../components/ui/toast';
 
 export interface AdminCredentialSlot {
-  slot: 1 | 2 | 3;
+  slot: number;
   label: string;
   email: string;
   password: string;
@@ -47,7 +47,7 @@ function loadCredentialSlots(): AdminCredentialSlot[] {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_SLOTS;
     const parsed = JSON.parse(raw) as AdminCredentialSlot[];
-    if (!Array.isArray(parsed) || parsed.length !== 3) return DEFAULT_SLOTS;
+    if (!Array.isArray(parsed) || parsed.length < 1) return DEFAULT_SLOTS;
     return parsed;
   } catch {
     return DEFAULT_SLOTS;
@@ -61,12 +61,31 @@ export function CredentialsPage() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const updateSlot = (
-    slotNum: 1 | 2 | 3,
+    slotNum: number,
     patch: Partial<Omit<AdminCredentialSlot, 'slot'>>,
   ) => {
     setSlots((prev) =>
       prev.map((item) => (item.slot === slotNum ? { ...item, ...patch } : item)),
     );
+  };
+
+  const handleAddCredential = () => {
+    setSlots((prev) => {
+      const nextSlot = prev.reduce((max, item) => Math.max(max, item.slot), 0) + 1;
+      return [
+        ...prev,
+        {
+          slot: nextSlot,
+          label: `Co-Organizer ${nextSlot}`,
+          email: '',
+          password: '',
+        },
+      ];
+    });
+  };
+
+  const handleRemoveCredential = (slotNum: number) => {
+    setSlots((prev) => prev.filter((item) => item.slot !== slotNum));
   };
 
   const handleCopy = async (key: string, value: string, label: string) => {
@@ -87,7 +106,7 @@ export function CredentialsPage() {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(slots));
       toast({
         title: 'Admin credentials saved',
-        description: 'All 3 organizer credential slots have been updated.',
+        description: `Saved ${slots.length} organizer credential ${slots.length === 1 ? 'slot' : 'slots'}.`,
         type: 'success',
       });
     } catch {
@@ -107,13 +126,19 @@ export function CredentialsPage() {
             Admin Login Credentials
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Manage up to 3 organizer login credentials for the Prompt to Product Admin Console.
+            Manage organizer login credentials for the Prompt to Product Admin Console. Add or remove slots anytime.
           </p>
         </div>
-        <Badge variant="success">
-          <ShieldCheck className="h-3.5 w-3.5" />
-          3 Credential Options
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="success">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            {slots.length} Credential {slots.length === 1 ? 'Option' : 'Options'}
+          </Badge>
+          <Button type="button" variant="outline" size="sm" onClick={handleAddCredential}>
+            <Plus className="h-4 w-4" />
+            Add Credential
+          </Button>
+        </div>
       </div>
 
       <form onSubmit={handleSave} className="space-y-4">
@@ -137,9 +162,21 @@ export function CredentialsPage() {
                         </CardDescription>
                       </div>
                     </div>
-                    <Badge variant={isConfigured ? 'success' : 'default'}>
-                      {isConfigured ? 'Active' : 'Empty'}
-                    </Badge>
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant={isConfigured ? 'success' : 'default'}>
+                        {isConfigured ? 'Active' : 'Empty'}
+                      </Badge>
+                      {slots.length > 1 && item.slot !== 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveCredential(item.slot)}
+                          title="Remove credential slot"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-rose-500/30 text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </CardHeader>
 
