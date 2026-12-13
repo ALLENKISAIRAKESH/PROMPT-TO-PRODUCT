@@ -39,9 +39,9 @@ export const problemsService = {
     });
   },
 
-  create(
+  async create(
     input: Omit<ProblemStatement, 'id' | 'created_at'>,
-  ): ProblemStatement {
+  ): Promise<ProblemStatement> {
     const id =
       typeof crypto !== 'undefined' && crypto.randomUUID
         ? crypto.randomUUID()
@@ -54,7 +54,7 @@ export const problemsService = {
     updateMockDb((draft) => {
       draft.problem_statements.push(created);
     });
-    void syncProblemUpsert(created);
+    await syncProblemUpsert(created);
     return created;
   },
 
@@ -129,10 +129,10 @@ export const problemsService = {
     return { created: createdCount, updated: updatedCount };
   },
 
-  update(
+  async update(
     id: string,
     patch: Partial<Omit<ProblemStatement, 'id' | 'created_at'>>,
-  ): void {
+  ): Promise<void> {
     let updatedRow: ProblemStatement | undefined;
     updateMockDb((draft) => {
       const idx = draft.problem_statements.findIndex((ps) => ps.id === id);
@@ -141,23 +141,24 @@ export const problemsService = {
         updatedRow = draft.problem_statements[idx];
       }
     });
-    if (updatedRow) {
-      if (isSupabaseConfigured && supabase) {
-        void supabase
-          .from('problem_statements')
-          .update({
-            title: updatedRow.title,
-            description: updatedRow.description,
-            domain: updatedRow.domain,
-            max_teams: updatedRow.max_teams,
-            is_published: updatedRow.is_published,
-          })
-          .eq('code', updatedRow.code);
+    if (updatedRow && isSupabaseConfigured && supabase) {
+      const { error } = await supabase
+        .from('problem_statements')
+        .update({
+          title: updatedRow.title,
+          description: updatedRow.description,
+          domain: updatedRow.domain,
+          max_teams: updatedRow.max_teams,
+          is_published: updatedRow.is_published,
+        })
+        .eq('code', updatedRow.code);
+      if (error) {
+        throw new Error(error.message);
       }
     }
   },
 
-  remove(id: string): void {
+  async remove(id: string): Promise<void> {
     let targetCode: string | null = null;
     updateMockDb((draft) => {
       const target = draft.problem_statements.find((ps) => ps.id === id);
@@ -173,15 +174,17 @@ export const problemsService = {
       });
     });
     if (isSupabaseConfigured && supabase) {
-      if (targetCode) {
-        void supabase.from('problem_statements').delete().eq('code', targetCode);
-      } else {
-        void supabase.from('problem_statements').delete().eq('id', id);
+      const query = targetCode
+        ? supabase.from('problem_statements').delete().eq('code', targetCode)
+        : supabase.from('problem_statements').delete().eq('id', id);
+      const { error } = await query;
+      if (error) {
+        throw new Error(error.message);
       }
     }
   },
 
-  removeAll(): void {
+  async removeAll(): Promise<void> {
     updateMockDb((draft) => {
       draft.problem_statements = [];
       draft.problem_statement_selections = [];
@@ -190,15 +193,21 @@ export const problemsService = {
       });
     });
     if (isSupabaseConfigured && supabase) {
-      void supabase.from('problem_statements').delete().neq('code', '');
+      const { error } = await supabase
+        .from('problem_statements')
+        .delete()
+        .not('id', 'is', null);
+      if (error) {
+        throw new Error(error.message);
+      }
     }
   },
 
-  togglePublish(id: string, isPublished: boolean): void {
-    this.update(id, { is_published: isPublished });
+  async togglePublish(id: string, isPublished: boolean): Promise<void> {
+    await this.update(id, { is_published: isPublished });
   },
 
-  toggleAllPublished(isPublished: boolean): void {
+  async toggleAllPublished(isPublished: boolean): Promise<void> {
     let updated: ProblemStatement[] = [];
     updateMockDb((draft) => {
       draft.problem_statements = draft.problem_statements.map((ps) => ({
@@ -208,13 +217,16 @@ export const problemsService = {
       updated = draft.problem_statements;
     });
     if (isSupabaseConfigured && supabase && updated.length > 0) {
-      void supabase
+      const { error } = await supabase
         .from('problem_statements')
         .update({ is_published: isPublished })
         .in(
           'code',
           updated.map((p) => p.code),
         );
+      if (error) {
+        throw new Error(error.message);
+      }
     }
   },
 
