@@ -31,6 +31,9 @@ import {
 } from '../../components/ui/primitives';
 import { useToast } from '../../components/ui/toast';
 import { cn, formatDateTime, getInitials } from '../../lib/utils';
+import { isSupabaseConfigured, supabase } from '../../lib/supabase';
+import { attendanceApi } from '../../features/qr-attendance/attendanceApi';
+import type { AttendanceRecordRow, AttendanceSession } from '../../features/qr-attendance/types';
 import { participantsService } from '../../services/participantsService';
 import { problemsService } from '../../services/problemsService';
 import { settingsService } from '../../services/settingsService';
@@ -291,14 +294,20 @@ export function TeamsPage() {
 
   const [drawerTeamId, setDrawerTeamId] = useState<string | null>(null);
   const [qrPreviewParticipant, setQrPreviewParticipant] = useState<ParticipantView | null>(null);
+  const [attSessions, setAttSessions] = useState<AttendanceSession[]>([]);
+  const [attRecords, setAttRecords] = useState<AttendanceRecordRow[]>([]);
 
   const refresh = async () => {
-    const [pList, tList] = await Promise.all([
+    const [pList, tList, sessionsList, recordsList] = await Promise.all([
       participantsService.listParticipants(),
       participantsService.listTeams(),
+      isSupabaseConfigured ? attendanceApi.listSessions() : Promise.resolve([]),
+      isSupabaseConfigured ? attendanceApi.listRecords() : Promise.resolve([]),
     ]);
     setParticipants(pList);
     setTeams(tList);
+    setAttSessions(sessionsList);
+    setAttRecords(recordsList);
     setProblems(problemsService.list());
     const s = settingsService.getSettings();
     setLimits({ min: s.min_team_size, max: s.max_team_size });
@@ -309,8 +318,79 @@ export function TeamsPage() {
     const unsub = participantsService.subscribe(() => {
       void refresh();
     });
-    return unsub;
+    if (!isSupabaseConfigured || !supabase) return unsub;
+
+    const client = supabase;
+    const channel = client
+      .channel('teams-attendance-phases')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ptp_attendance_records' }, () => {
+        void refresh();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ptp_attendance_sessions' }, () => {
+        void refresh();
+      })
+      .subscribe();
+
+    return () => {
+      unsub();
+      void client.removeChannel(channel);
+    };
   }, []);
+
+  const [phase1Session, phase2Session] = useMemo(() => {
+    if (attSessions.length === 0) return [null, null] as const;
+    const p1 =
+      attSessions.find((s) => /morning|phase\s*1|session\s*1/i.test(s.name)) ??
+      attSessions[0] ??
+      null;
+    const p2 =
+      attSessions.find((s) => s.id !== p1?.id && /afternoon|phase\s*2|session\s*2/i.test(s.name)) ??
+      attSessions.find((s) => s.id !== p1?.id) ??
+      null;
+    return [p1, p2] as const;
+  }, [attSessions]);
+
+  const presentBySession = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const r of attRecords) {
+      if (r.state !== 'present') continue;
+      let set = map.get(r.session_id);
+      if (!set) {
+        set = new Set<string>();
+        map.set(r.session_id, set);
+      }
+      set.add(r.participant_id);
+    }
+    return map;
+  }, [attRecords]);
+
+  const getPhaseBadge = (team: TeamView, session: AttendanceSession | null, label: string) => {
+    const total = team.member_count;
+    const present = session
+      ? team.members.filter((m) => presentBySession.get(session.id)?.has(m.id)).length
+      : 0;
+    const title = session ? `${session.name}: ${present}/${total} present` : `${label}: No session`;
+
+    if (total > 0 && present >= total) {
+      return (
+        <Badge variant="success" title={title}>
+          {label} ✓ {present}/{total}
+        </Badge>
+      );
+    }
+    if (present > 0) {
+      return (
+        <Badge variant="indigo" title={title}>
+          {label} {present}/{total}
+        </Badge>
+      );
+    }
+    return (
+      <Badge variant="default" title={title}>
+        {label} Pending
+      </Badge>
+    );
+  };
 
   useEffect(() => {
     setPage(1);
@@ -652,6 +732,7 @@ export function TeamsPage() {
                     <th className="px-4 py-3">Members</th>
                     <th className="px-4 py-3">Problem Statement</th>
                     <th className="px-4 py-3">PS Lock</th>
+                    <th className="px-4 py-3">Attendance (2 Phases)</th>
                     <th className="px-4 py-3">Submission</th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
@@ -710,6 +791,12 @@ export function TeamsPage() {
                         ) : (
                           <Badge variant="warning">Not Locked</Badge>
                         )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {getPhaseBadge(team, phase1Session, 'P1')}
+                          {getPhaseBadge(team, phase2Session, 'P2')}
+                        </div>
                       </td>
                       <td className="px-4 py-3">
                         <Badge variant={team.submission_status === 'submitted' ? 'success' : 'warning'}>
