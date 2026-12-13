@@ -1,4 +1,4 @@
-import { DotMatrixBackground } from '@/components/ui/modern-login-signup';
+import { AntigravityDotField } from '@/components/ui/AntigravityDotField';
 import { Provably } from '@/components/ui/provably';
 import { EVENT_INFO } from '../data/hackathonData';
 import type { AuthSession } from '../types/auth';
@@ -133,8 +133,8 @@ export function Hero({
       }}
       autoplay={{ verifyAfter: 0.6, cycleAfter: 2.5, cycleEvery: 2.6 }}
       backgroundSlot={
-        <div className="pointer-events-none absolute inset-0 z-0 opacity-85">
-          <DotMatrixBackground />
+        <div className="pointer-events-none absolute inset-0 z-0">
+          <AntigravityDotField />
         </div>
       }
     />
