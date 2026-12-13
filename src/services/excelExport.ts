@@ -6,9 +6,19 @@ export function exportRowsToExcel<T extends Record<string, unknown>>(
   sheetName: string,
   fileName: string,
 ): void {
-  const worksheet = XLSX.utils.json_to_sheet(rows);
+  exportWorkbookToExcel([{ name: sheetName, rows }], fileName);
+}
+
+export function exportWorkbookToExcel(
+  sheets: { name: string; rows: Record<string, unknown>[] }[],
+  fileName: string,
+): void {
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.slice(0, 31));
+  for (const sheet of sheets) {
+    const data = sheet.rows.length > 0 ? sheet.rows : [{ Info: 'No records available' }];
+    const worksheet = XLSX.utils.json_to_sheet(data);
+    XLSX.utils.book_append_sheet(workbook, worksheet, sheet.name.slice(0, 31));
+  }
   XLSX.writeFile(workbook, fileName.endsWith('.xlsx') ? fileName : `${fileName}.xlsx`);
 }
 
@@ -20,15 +30,14 @@ function toWinAnsi(value: unknown): string {
     .trim() || '-';
 }
 
-export async function exportRowsToPdf<T extends Record<string, unknown>>(
-  rows: T[],
+async function appendSectionToPdf(
+  doc: PDFDocument,
+  fontRegular: Awaited<ReturnType<PDFDocument['embedFont']>>,
+  fontBold: Awaited<ReturnType<PDFDocument['embedFont']>>,
   title: string,
-  fileName: string,
+  rows: Record<string, unknown>[],
+  subtitle?: string,
 ): Promise<void> {
-  const doc = await PDFDocument.create();
-  const fontRegular = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
-
   // Landscape A4
   const pageWidth = 841.89;
   const pageHeight = 595.28;
@@ -55,7 +64,10 @@ export async function exportRowsToPdf<T extends Record<string, unknown>>(
       font: fontBold,
       color: rgb(0.07, 0.09, 0.14),
     });
-    page.drawText(`Generated: ${new Date().toLocaleString().replace(/[^\x20-\x7E]/g, ' ')}  |  Rows: ${rows.length}`, {
+    const metaText = subtitle
+      ? `${toWinAnsi(subtitle)}  |  Rows: ${rows.length}`
+      : `Generated: ${new Date().toLocaleString().replace(/[^\x20-\x7E]/g, ' ')}  |  Rows: ${rows.length}`;
+    page.drawText(metaText, {
       x: margin,
       y: y - 28,
       size: 8.5,
@@ -124,8 +136,9 @@ export async function exportRowsToPdf<T extends Record<string, unknown>>(
       y -= rowHeight;
     });
   }
+}
 
-  const bytes = await doc.save();
+function triggerPdfDownload(bytes: Uint8Array, fileName: string): void {
   const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -135,4 +148,32 @@ export async function exportRowsToPdf<T extends Record<string, unknown>>(
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+export async function exportRowsToPdf<T extends Record<string, unknown>>(
+  rows: T[],
+  title: string,
+  fileName: string,
+): Promise<void> {
+  const doc = await PDFDocument.create();
+  const fontRegular = await doc.embedFont(StandardFonts.Helvetica);
+  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+  await appendSectionToPdf(doc, fontRegular, fontBold, title, rows);
+  const bytes = await doc.save();
+  triggerPdfDownload(bytes, fileName);
+}
+
+export async function exportMultiSectionPdf(
+  sections: { title: string; rows: Record<string, unknown>[] }[],
+  fileName: string,
+): Promise<void> {
+  const doc = await PDFDocument.create();
+  const fontRegular = await doc.embedFont(StandardFonts.Helvetica);
+  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const generatedLabel = `Emergency Backup · ${new Date().toLocaleString().replace(/[^\x20-\x7E]/g, ' ')}`;
+  for (const section of sections) {
+    await appendSectionToPdf(doc, fontRegular, fontBold, section.title, section.rows, generatedLabel);
+  }
+  const bytes = await doc.save();
+  triggerPdfDownload(bytes, fileName);
 }
