@@ -224,6 +224,8 @@ function handleRpc(fnName, body) {
   switch (fnName) {
     case 'ptp_cleanup_stale_teamless_users':
       return 0;
+    case 'get_my_team':
+      return null;
     case 'ptp_list_attendance_sessions':
       return db.tables.ptp_attendance_sessions ?? [];
     case 'ptp_get_my_team_certificates': {

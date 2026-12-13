@@ -11,26 +11,27 @@ export interface MemberConflict {
  */
 export function findMemberConflict(
   teams: TeamDetails[],
-  email: string,
+  email?: string,
   rollNo?: string,
 ): MemberConflict | null {
-  const normalizedEmail = email.trim().toLowerCase();
-  const normalizedRoll = rollNo?.trim().toLowerCase() ?? '';
+  const normalizedEmail = (email ?? '').trim().toLowerCase();
+  const normalizedRoll = (rollNo ?? '').trim().toLowerCase();
 
   for (const team of teams) {
+    if (!team) continue;
     const isLead =
-      Boolean(normalizedEmail) && team.leadEmail.trim().toLowerCase() === normalizedEmail;
+      Boolean(normalizedEmail) && (team.leadEmail ?? '').trim().toLowerCase() === normalizedEmail;
     if (isLead) continue;
 
-    const matchedMember = team.members.find((member) => {
+    const matchedMember = (team.members ?? []).find((member) => {
       const emailMatch =
         Boolean(normalizedEmail) &&
-        Boolean(member.email) &&
-        member.email!.trim().toLowerCase() === normalizedEmail;
+        Boolean(member?.email) &&
+        (member.email ?? '').trim().toLowerCase() === normalizedEmail;
       const rollMatch =
         Boolean(normalizedRoll) &&
-        Boolean(member.rollNo) &&
-        member.rollNo.trim().toLowerCase() === normalizedRoll;
+        Boolean(member?.rollNo) &&
+        (member.rollNo ?? '').trim().toLowerCase() === normalizedRoll;
       return emailMatch || rollMatch;
     });
 
@@ -56,18 +57,19 @@ export function findTeamForParticipant(
 
   return (
     teams.find((team) => {
-      if (normalizedEmail && team.leadEmail.trim().toLowerCase() === normalizedEmail) {
+      if (!team) return false;
+      if (normalizedEmail && (team.leadEmail ?? '').trim().toLowerCase() === normalizedEmail) {
         return true;
       }
-      return team.members.some((member) => {
+      return (team.members ?? []).some((member) => {
         const emailMatch =
           Boolean(normalizedEmail) &&
-          Boolean(member.email) &&
-          member.email!.trim().toLowerCase() === normalizedEmail;
+          Boolean(member?.email) &&
+          (member.email ?? '').trim().toLowerCase() === normalizedEmail;
         const rollMatch =
           Boolean(normalizedRoll) &&
-          Boolean(member.rollNo) &&
-          member.rollNo.trim().toLowerCase() === normalizedRoll;
+          Boolean(member?.rollNo) &&
+          (member.rollNo ?? '').trim().toLowerCase() === normalizedRoll;
         return emailMatch || rollMatch;
       });
     }) ?? null

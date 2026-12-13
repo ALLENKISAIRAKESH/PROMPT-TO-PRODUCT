@@ -26,16 +26,17 @@ export const userTeamService = {
     const { data, error } = await supabase.rpc('get_my_team');
     if (error || !data) return null;
     const row = data as {
-      teamName: string;
-      teamCode: string;
-      leadEmail: string;
-      isFormed: boolean;
+      teamName?: string;
+      teamCode?: string;
+      leadEmail?: string;
+      isFormed?: boolean;
       teamPhoto?: string | null;
       problemStatementId?: string | null;
       members?: TeamMember[];
     };
+    if (!row.teamCode || !row.leadEmail) return null;
     return {
-      teamName: row.teamName,
+      teamName: row.teamName ?? 'Team',
       teamCode: row.teamCode,
       leadEmail: row.leadEmail,
       isFormed: Boolean(row.isFormed),
