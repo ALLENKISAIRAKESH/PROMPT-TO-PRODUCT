@@ -34,7 +34,7 @@ export const EVENT_INFO = {
   name: 'Prompt to Product',
   tagline: 'Anybody Can Code.',
   dates: 'December 16, 2026',
-  location: '10:00 AM – 4:00 PM · MLRITM',
+  location: '10:00 AM – 4:00 PM · Prompt to Product',
   prizePool: 'Certificates & Recognition',
   targetDateIso: '2026-12-16T10:00:00',
 };
@@ -48,40 +48,58 @@ export const STATS = [
 
 export const TRACKS: Track[] = [
   {
-    id: 'ai-agents',
-    title: 'AI & Gemini Agents',
-    tag: 'Track 01',
+    id: 'fintech-inclusion',
+    title: 'FinTech & Financial Inclusion',
+    tag: 'Domain 01',
     description:
-      'Design intelligent copilots, multimodal tools, or agentic workflows with Google AI Studio.',
-    prize: 'AI Studio',
+      'Irregular-income management, multilingual financial literacy, transparent loan comparisons, and emergency resilience.',
+    prize: '4 Defined + 1 Open',
     accent: 'from-cyan-400 to-blue-500',
   },
   {
-    id: 'product-ux',
-    title: 'Product & UX Craft',
-    tag: 'Track 02',
+    id: 'healthtech-wellness',
+    title: 'HealthTech & Personal Wellness',
+    tag: 'Domain 02',
     description:
-      'Turn ideas into intuitive, high-impact interfaces with rapid prototyping and user-first design.',
-    prize: 'Antigravity',
+      'Accessible personal wellness, preventive health guidance, care coordination, and patient-first digital tools.',
+    prize: '4 Defined + 1 Open',
     accent: 'from-rose-400 to-red-500',
   },
   {
-    id: 'cloud-firebase',
-    title: 'Cloud & Firebase Apps',
-    tag: 'Track 03',
+    id: 'agritech-sustainability',
+    title: 'AgriTech & Sustainable Agriculture',
+    tag: 'Domain 03',
     description:
-      'Build scalable full-stack web or mobile products powered by Firebase and realtime APIs.',
-    prize: 'Firebase',
+      'Smart farming intelligence, crop & resource optimization, and sustainable agricultural workflows.',
+    prize: '3 Defined + 1 Open',
     accent: 'from-emerald-400 to-teal-500',
   },
   {
-    id: 'open-innovation',
-    title: 'Open Innovation',
-    tag: 'Track 04',
+    id: 'ai-agents-automation',
+    title: 'AI Agents & Intelligent Automation',
+    tag: 'Domain 04',
     description:
-      'Solve real campus, healthcare, sustainability, or community problems — because Anybody Can Code.',
-    prize: 'All Tools',
+      'Design intelligent copilots, multimodal tools, and agentic workflows powered by Google AI Studio.',
+    prize: '4 Defined + 1 Open',
+    accent: 'from-blue-400 to-indigo-500',
+  },
+  {
+    id: 'smart-education',
+    title: 'Smart Education & Knowledge Intelligence',
+    tag: 'Domain 05',
+    description:
+      'Interactive learning platforms, adaptive assessments, and intelligent knowledge discovery.',
+    prize: '3 Defined + 1 Open',
     accent: 'from-amber-400 to-orange-500',
+  },
+  {
+    id: 'logistics-supply-chain',
+    title: 'Logistics & Supply Chain Intelligence',
+    tag: 'Domain 06',
+    description:
+      'Disaster relief allocation, reverse logistics, inventory visibility, and coordination workflows.',
+    prize: '5 Defined + 1 Open',
+    accent: 'from-violet-400 to-fuchsia-500',
   },
 ];
 

@@ -41,11 +41,11 @@ export function Hero({
         hint: { pointer: 'Click to launch', touch: 'Tap to launch' },
       }}
       stats={{
-        value: 6,
-        suffix: 'HRS',
-        word: 'Build Sprint',
+        value: 4,
+        suffix: '–5',
+        word: 'Team Size',
         states: { off: 'Ready', on: 'Live' },
-        note: 'Dec 16, 2026 · Teams of 4–5',
+        note: 'Prompt to Product · Build Sprint',
       }}
       certificate={{
         kicker: 'Track Pass',
@@ -65,42 +65,56 @@ export function Hero({
       }}
       credentials={[
         {
-          title: 'AI & Gemini Agents',
-          recipient: 'Team Alpha',
+          title: 'FinTech & Financial Inclusion',
+          recipient: 'Domain 01',
           accent: '#4285F4',
           icon: 'chart',
-          skills: ['Gemini API', 'Agentic Workflows', 'RAG & Eval'],
+          skills: ['Cash Flow', 'Literacy', 'Loan Clarity'],
         },
         {
-          title: 'Product & UX Craft',
-          recipient: 'Team Nova',
+          title: 'HealthTech & Personal Wellness',
+          recipient: 'Domain 02',
           accent: '#EA4335',
           icon: 'pen',
-          skills: ['Design Systems', 'Rapid Prototyping', 'User Testing'],
+          skills: ['Wellness', 'Care Tools', 'Open Track'],
         },
         {
-          title: 'Open Innovation',
-          recipient: 'Team Spark',
-          accent: '#FBBC05',
-          icon: 'chart',
-          skills: ['Web & Mobile', 'Edge AI', 'Community Impact'],
-        },
-        {
-          title: 'Cloud & Firebase Apps',
-          recipient: 'Team Pulse',
+          title: 'AgriTech & Sustainable Ag',
+          recipient: 'Domain 03',
           accent: '#34A853',
+          icon: 'chart',
+          skills: ['Crop Insights', 'Sustainability', 'Open Track'],
+        },
+        {
+          title: 'AI Agents & Automation',
+          recipient: 'Domain 04',
+          accent: '#4285F4',
           icon: 'type',
-          skills: ['Firebase', 'Cloud Run', 'Realtime APIs'],
+          skills: ['AI Studio', 'Copilots', 'Workflows'],
+        },
+        {
+          title: 'Smart Education & Knowledge',
+          recipient: 'Domain 05',
+          accent: '#FBBC05',
+          icon: 'pen',
+          skills: ['Adaptive Learning', 'Assessments', 'Open Track'],
+        },
+        {
+          title: 'Logistics & Supply Chain',
+          recipient: 'Domain 06',
+          accent: '#34A853',
+          icon: 'chart',
+          skills: ['Relief Routing', 'Reverse Logistics', 'Inventory'],
         },
       ]}
       statusBadge={{
         off: 'PROMPT TO PRODUCT',
         on: 'READY TO SHIP',
-        tail: 'DEC 16 · 6H SPRINT',
+        tail: 'DEC 16 · BUILD SPRINT',
         stampTilt: -6,
         hint: 'Click to flip seal',
         back: {
-          title: 'Prompt to Product 2026',
+          title: 'Prompt to Product',
           text: 'A hands-on hackathon on Dec 16, 2026 to turn ideas into real AI-powered products with Google AI tools.',
           action: 'Flip back',
         },

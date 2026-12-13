@@ -60,7 +60,7 @@ const EVENT_MILESTONES: Milestone[] = [
     date: '10:00 AM',
     title: 'Welcome and Opening',
     description:
-      'Opening remarks, event overview, and kickoff for Prompt to Product 2026.',
+      'Opening remarks, event overview, and kickoff for Prompt to Product.',
     color: '#EA4335',
   },
   {
@@ -68,7 +68,7 @@ const EVENT_MILESTONES: Milestone[] = [
     date: '11:30 AM',
     title: 'Build Space Allocation',
     description:
-      'Teams move to their allocated build spaces and finalize problem statements.',
+      'Teams move to their allocated build spaces and start building.',
     color: '#FBBC05',
   },
   {

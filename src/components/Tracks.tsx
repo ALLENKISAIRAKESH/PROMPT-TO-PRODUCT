@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bot, Cloud, Layers, Sparkles } from 'lucide-react';
+import { Bot, GraduationCap, HeartPulse, Landmark, Sprout, Truck } from 'lucide-react';
 import {
   CardShuffleDeck,
   type ShuffleCardItem,
@@ -9,10 +9,12 @@ import { TRACKS } from '../data/hackathonData';
 const GOOGLE_COLORS = ['#4285F4', '#EA4335', '#FBBC05', '#34A853'] as const;
 
 const GOOGLE_TRACK_STYLES = [
+  { color: '#4285F4', Icon: Landmark },
+  { color: '#EA4335', Icon: HeartPulse },
+  { color: '#34A853', Icon: Sprout },
   { color: '#4285F4', Icon: Bot },
-  { color: '#EA4335', Icon: Layers },
-  { color: '#34A853', Icon: Cloud },
-  { color: '#FBBC05', Icon: Sparkles },
+  { color: '#FBBC05', Icon: GraduationCap },
+  { color: '#34A853', Icon: Truck },
 ] as const;
 
 export function Tracks() {
@@ -73,7 +75,7 @@ export function Tracks() {
 
           <div className="flex items-center justify-between border-t border-white/10 pt-3">
             <span className="text-[11px] font-medium text-[#71717a]">
-              Build Focus
+              Challenges
             </span>
             <span
               className="inline-flex items-center gap-1 text-sm font-bold"
