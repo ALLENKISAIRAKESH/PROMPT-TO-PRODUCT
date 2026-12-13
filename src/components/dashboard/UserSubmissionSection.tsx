@@ -346,15 +346,6 @@ export function UserSubmissionSection({
             onSubmit={handleSubmit}
             className="space-y-4"
           >
-            <div className="rounded-lg border border-[#222] bg-[#0b0b0b] px-4 py-3">
-              <p className="text-xs font-bold uppercase tracking-wider text-white">
-                Project Submission Checklist
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#888]">
-                Complete all mandatory items below. All text and URLs preserve your exact case.
-              </p>
-            </div>
-
             <div>
               <label htmlFor="sub-title" className="block text-xs font-medium text-[#aaa]">
                 Project Title <span className="text-rose-400">*</span>
@@ -373,7 +364,7 @@ export function UserSubmissionSection({
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="sub-ppt" className="block text-xs font-medium text-[#aaa]">
-                  1. Project Presentation (PPT) — Mandatory (Drive Link){' '}
+                  1. Project Presentation (PPT) (Drive Link){' '}
                   <span className="text-rose-400">*</span>
                 </label>
                 <input
@@ -389,7 +380,7 @@ export function UserSubmissionSection({
 
               <div>
                 <label htmlFor="sub-github" className="block text-xs font-medium text-[#aaa]">
-                  2. Source Code (GitHub Repository) — Mandatory{' '}
+                  2. Source Code (GitHub Repository){' '}
                   <span className="text-rose-400">*</span>
                 </label>
                 <input
@@ -421,7 +412,7 @@ export function UserSubmissionSection({
             <div>
               <div className="flex items-center justify-between">
                 <label htmlFor="sub-tools" className="block text-xs font-medium text-[#aaa]">
-                  4. Development Tools Used — Mandatory <span className="text-rose-400">*</span>
+                  4. Development Tools Used <span className="text-rose-400">*</span>
                 </label>
                 <span className="font-mono text-[11px] text-[#777]">
                   {toolsUsed.length} / 300
@@ -442,7 +433,7 @@ export function UserSubmissionSection({
             <div>
               <div className="flex items-center justify-between">
                 <label htmlFor="sub-utilization" className="block text-xs font-medium text-[#aaa]">
-                  5. Tool Utilization and Implementation — Mandatory{' '}
+                  5. Tool Utilization and Implementation{' '}
                   <span className="text-rose-400">*</span>
                 </label>
                 <span className="font-mono text-[11px] text-[#777]">
@@ -463,7 +454,7 @@ export function UserSubmissionSection({
 
             <div>
               <label htmlFor="sub-evidence" className="block text-xs font-medium text-[#aaa]">
-                6. Development Evidence (Google Drive Link) — Mandatory{' '}
+                6. Development Evidence (Google Drive Link){' '}
                 <span className="text-rose-400">*</span>
               </label>
               <input
