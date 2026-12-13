@@ -84,6 +84,7 @@ export interface HackathonTimerState {
   announcement_updated_at: string | null;
   attendance_frozen?: boolean;
   submissions_frozen?: boolean;
+  committee_visible?: boolean;
   updated_at: string;
 }
 

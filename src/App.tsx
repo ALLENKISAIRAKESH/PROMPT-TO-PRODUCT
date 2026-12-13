@@ -18,7 +18,7 @@ import { UserDashboard } from './components/UserDashboard';
 import { findMemberConflict, findTeamForParticipant } from './utils/teamAccess';
 import { AdminAuthProvider, useAdminAuth } from './contexts/AdminAuthContext';
 import { ThemeProvider as AdminThemeProvider } from './contexts/ThemeContext';
-import { TimerProvider } from './contexts/TimerContext';
+import { TimerProvider, useHackathonTimer } from './contexts/TimerContext';
 import { AdminLayout } from './layouts/AdminLayout';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AttendanceScanPage } from './pages/admin/AttendanceScanPage';
@@ -177,6 +177,7 @@ function buildMemberFromApp(app: HackerApplication, role: string): TeamMember {
 
 function PublicApp() {
   const navigate = useNavigate();
+  const { timerState } = useHackathonTimer();
   const { signIn: signInAdmin, refreshAdmin } = useAdminAuth();
   const [teams, setTeams] = useState<TeamDetails[]>(() =>
     loadJsonArray<TeamDetails>(TEAMS_STORAGE_KEY, []).filter(
@@ -549,7 +550,7 @@ function PublicApp() {
               </div>
             </section>
             <Tracks />
-            <Team01 />
+            {Boolean(timerState.committee_visible) && <Team01 />}
           </main>
           <Footer />
         </>

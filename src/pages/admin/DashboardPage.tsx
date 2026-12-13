@@ -1,6 +1,8 @@
 import {
   ArrowLeftRight,
   Database,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
   FileText,
   FolderGit2,
@@ -72,6 +74,7 @@ export function DashboardPage() {
   const { timerState } = useHackathonTimer();
   const attendanceFrozen = Boolean(timerState.attendance_frozen);
   const submissionsFrozen = Boolean(timerState.submissions_frozen);
+  const committeeVisible = Boolean(timerState.committee_visible);
 
   useEffect(() => {
     const unsub = subscribeSupabaseStatus(() => setDbStatus(getSupabaseStatus()));
@@ -191,8 +194,8 @@ export function DashboardPage() {
         })}
       </div>
 
-      {/* Window Freeze Controls */}
-      <div className="grid gap-4 sm:grid-cols-2">
+      {/* Window Freeze & Section Visibility Controls */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Card>
           <CardContent className="flex items-center justify-between gap-4 p-5">
             <div>
@@ -261,6 +264,43 @@ export function DashboardPage() {
               ) : (
                 <>
                   <Lock className="h-3.5 w-3.5" /> Freeze Submission
+                </>
+              )}
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="flex items-center justify-between gap-4 p-5">
+            <div>
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Committee Section
+                </p>
+                <Badge variant={committeeVisible ? 'success' : 'default'}>
+                  {committeeVisible ? 'Visible' : 'Hidden'}
+                </Badge>
+              </div>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {committeeVisible
+                  ? 'Developed & Committee cards are shown on the landing page.'
+                  : 'Developed & Committee section is hidden on the landing page.'}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant={committeeVisible ? 'outline' : 'primary'}
+              onClick={() =>
+                timerService.setWindowFreeze({ committee_visible: !committeeVisible })
+              }
+            >
+              {committeeVisible ? (
+                <>
+                  <EyeOff className="h-3.5 w-3.5" /> Hide
+                </>
+              ) : (
+                <>
+                  <Eye className="h-3.5 w-3.5" /> Show
                 </>
               )}
             </Button>
