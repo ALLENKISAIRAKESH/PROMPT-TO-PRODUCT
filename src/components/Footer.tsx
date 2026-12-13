@@ -77,22 +77,30 @@ export function Footer() {
               Need Help? <span className="font-normal text-[#888]">· Student Coordinators</span>
             </p>
 
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs md:justify-end">
+            <div className="grid grid-cols-2 gap-4 text-xs md:inline-grid md:text-left">
               <a
                 href="tel:+919032908217"
-                className="inline-flex items-center gap-1.5 text-[#a1a1aa] transition hover:text-white"
+                className="group block whitespace-nowrap transition"
               >
-                <Phone className="h-3 w-3 text-[#4285F4]" />
-                <span className="font-medium text-white">Allenki Sai Rakesh</span>
-                <span>+91 90329 08217</span>
+                <span className="block font-medium text-white group-hover:text-[#4285F4]">
+                  Allenki Sai Rakesh
+                </span>
+                <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[#a1a1aa] group-hover:text-white">
+                  <Phone className="h-3 w-3 text-[#4285F4]" />
+                  +91 90329 08217
+                </span>
               </a>
               <a
                 href="tel:+917075853225"
-                className="inline-flex items-center gap-1.5 text-[#a1a1aa] transition hover:text-white"
+                className="group block whitespace-nowrap transition"
               >
-                <Phone className="h-3 w-3 text-[#4285F4]" />
-                <span className="font-medium text-white">Patta SVS Abhinav</span>
-                <span>+91 70758 53225</span>
+                <span className="block font-medium text-white group-hover:text-[#4285F4]">
+                  Patta SVS Abhinav
+                </span>
+                <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[#a1a1aa] group-hover:text-white">
+                  <Phone className="h-3 w-3 text-[#4285F4]" />
+                  +91 70758 53225
+                </span>
               </a>
             </div>
           </div>
