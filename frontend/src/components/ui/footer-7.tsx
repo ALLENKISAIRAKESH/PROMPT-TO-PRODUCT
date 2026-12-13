@@ -91,7 +91,7 @@ export const Footer7 = ({
 }: Footer7Props) => {
   return (
     <footer
-      className={`relative overflow-hidden border-t border-white/20 bg-black py-6 text-white sm:py-8 ${className}`}
+      className={`relative overflow-hidden border-t border-white/20 bg-black py-4 text-white sm:py-5 ${className}`}
     >
       {backgroundSlot}
       <div
@@ -99,8 +99,8 @@ export const Footer7 = ({
         className="pointer-events-none absolute inset-0 z-[1] bg-black/75 backdrop-blur-[1px]"
       />
       <div className="relative z-10 mx-auto max-w-6xl px-6 sm:px-10">
-        <div className="flex w-full flex-col justify-between gap-6 lg:flex-row lg:items-start lg:text-left">
-          <div className="flex w-full flex-col justify-between gap-3 lg:max-w-sm lg:items-start">
+        <div className="flex w-full flex-col justify-between gap-4 lg:flex-row lg:items-start lg:text-left">
+          <div className="flex w-full flex-col justify-between gap-2 lg:max-w-sm lg:items-start">
             {/* Logo */}
             <div className="flex items-center gap-2.5 lg:justify-start">
               <a href={logo.url} className="shrink-0">
@@ -129,20 +129,20 @@ export const Footer7 = ({
             </ul>
           </div>
 
-          <div
-            className={`grid w-full gap-5 lg:gap-8 ${
-              sections.length === 2 ? 'sm:grid-cols-2 lg:max-w-lg' : 'sm:grid-cols-3'
-            }`}
-          >
+          <div className="flex w-full flex-col gap-6 sm:flex-row sm:gap-12 lg:w-auto lg:gap-14">
             {sections.map((section, sectionIdx) => (
-              <div key={sectionIdx}>
-                <h3 className="mb-2 text-sm font-bold tracking-wide text-white uppercase">
+              <div key={sectionIdx} className="shrink-0">
+                <h3 className="mb-1.5 text-sm font-bold tracking-wide text-white uppercase">
                   {section.title}
                 </h3>
-                <ul className="space-y-1.5 text-sm text-[#ededed]">
+                <ul className="space-y-1 text-sm text-[#ededed]">
                   {section.links.map((link, linkIdx) => (
                     <li key={linkIdx} className="font-medium transition hover:text-white">
-                      <a href={link.href} onClick={link.onClick}>
+                      <a
+                        href={link.href}
+                        onClick={link.onClick}
+                        className="whitespace-nowrap"
+                      >
                         {link.name}
                       </a>
                     </li>
@@ -153,7 +153,7 @@ export const Footer7 = ({
           </div>
         </div>
 
-        <div className="mt-5 flex flex-col justify-between gap-2 border-t border-white/20 pt-4 text-xs font-medium text-[#ddd] md:flex-row md:items-center md:text-left">
+        <div className="mt-3.5 flex flex-col justify-between gap-2 border-t border-white/20 pt-3 text-xs font-medium text-[#ddd] md:flex-row md:items-center md:text-left">
           <p className="order-2 md:order-1">{copyright}</p>
           <ul className="order-1 flex flex-col gap-1.5 md:order-2 md:flex-row md:gap-5">
             {legalLinks.map((link, idx) => (
