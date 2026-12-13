@@ -17,6 +17,7 @@ export function ParticipantAttendancePass({
 }: ParticipantAttendancePassProps) {
   const configured = attendanceApi.isConfigured();
 
+  const [activeQrTab, setActiveQrTab] = useState<'checkin' | 'p1' | 'p2'>('checkin');
   const [payload, setPayload] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(0);
@@ -104,31 +105,73 @@ export function ParticipantAttendancePass({
       {/* Rotating QR Pass */}
       <div className="flex flex-col items-center justify-between rounded-xl border border-[#222] bg-[#0b0b0b] p-5 text-center lg:col-span-5">
         <div className="w-full">
+          <div className="mb-3 grid grid-cols-3 gap-1 rounded-lg border border-[#222] bg-black p-1">
+            {(
+              [
+                { id: 'checkin', label: 'Check-in QR' },
+                { id: 'p1', label: 'P1 Attendance' },
+                { id: 'p2', label: 'P2 Attendance' },
+              ] as const
+            ).map((tabItem) => (
+              <button
+                key={tabItem.id}
+                type="button"
+                onClick={() => setActiveQrTab(tabItem.id)}
+                className={`rounded-md px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                  activeQrTab === tabItem.id
+                    ? 'bg-[#ededed] text-black'
+                    : 'text-[#888] hover:text-white'
+                }`}
+              >
+                {tabItem.label}
+              </button>
+            ))}
+          </div>
+
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Live Attendance Pass
+              {activeQrTab === 'checkin'
+                ? 'Primary Check-in Pass'
+                : activeQrTab === 'p1'
+                  ? 'Phase 1 Attendance Pass'
+                  : 'Phase 2 Attendance Pass'}
             </span>
             <span
               className={`font-mono text-xs font-semibold ${
-                secondsLeft <= 20 ? 'text-amber-400' : 'text-[#aaa]'
+                activeQrTab === 'checkin' && team
+                  ? 'text-emerald-300'
+                  : secondsLeft <= 20
+                    ? 'text-amber-400'
+                    : 'text-[#aaa]'
               }`}
             >
-              {expiresAt ? `Expires in ${formatCountdown(secondsLeft)}` : 'Loading...'}
+              {activeQrTab === 'checkin' && team
+                ? team.teamCode
+                : expiresAt
+                  ? `Expires in ${formatCountdown(secondsLeft)}`
+                  : 'Loading...'}
             </span>
           </div>
 
           <div className="mt-4 text-left">
-            <p className="truncate text-base font-bold text-white">{application.name}</p>
+            <p className="truncate text-base font-bold text-white">
+              {activeQrTab === 'checkin' && team ? team.teamName : application.name}
+            </p>
             <p className="text-xs text-[#888]">
-              {application.rollNo || 'No Roll No'}
-              {team ? ` · ${team.teamName} (${team.teamCode})` : ''}
+              {activeQrTab === 'checkin' && team
+                ? `Team Check-in (${team.teamCode}) · ${team.members.length} members`
+                : `${application.rollNo || 'No Roll No'}${team ? ` · ${team.teamName} (${team.teamCode})` : ''}`}
             </p>
           </div>
         </div>
 
         <div className="my-5 flex flex-col items-center justify-center">
-          {payload && !mintError ? (
+          {activeQrTab === 'checkin' && team ? (
+            <div className="rounded-xl border border-[#333] bg-white p-3 shadow-sm">
+              <QrCodeSvg value={`PTP:TEAM:v1:${team.teamCode}`} size={176} />
+            </div>
+          ) : payload && !mintError ? (
             <div className="rounded-xl border border-[#333] bg-white p-3 shadow-sm">
               <QrCodeSvg value={payload} size={176} />
             </div>

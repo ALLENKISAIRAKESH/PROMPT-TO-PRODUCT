@@ -174,7 +174,10 @@ export function UserIdCard({ application, team }: UserIdCardProps) {
   const branchSec = [application.branch, application.section ? `Sec ${application.section}` : '']
     .filter(Boolean)
     .join(' · ');
-  const qrPayload = team ? `PTP:TEAM:v1:${team.teamCode}` : passCode;
+  const verifyBaseUrl = typeof window !== 'undefined' ? window.location.origin : '';
+  const qrPayload = team
+    ? `${verifyBaseUrl}/verify?team=${encodeURIComponent(team.teamCode)}`
+    : passCode;
 
   const handleDownloadCard = async () => {
     if (isDownloading) return;
@@ -436,12 +439,19 @@ export function UserIdCard({ application, team }: UserIdCardProps) {
           </button>
         </div>
 
-        {/* Scannable Team / Pass QR */}
-        <QrCodeSvg
-          value={team ? `PTP:TEAM:v1:${team.teamCode}` : displayCode}
-          size={84}
-          className="border border-[#333]"
-        />
+        {/* Scannable Team Verification / Pass QR */}
+        <div className="flex flex-col items-center gap-1">
+          <QrCodeSvg
+            value={qrPayload}
+            size={84}
+            className="border border-[#333]"
+          />
+          {team && (
+            <span className="text-[9px] uppercase tracking-wider text-[#777]">
+              Verify Team
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );
