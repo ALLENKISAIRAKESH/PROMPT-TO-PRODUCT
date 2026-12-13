@@ -338,15 +338,20 @@ function PublicApp() {
   useEffect(() => {
     if (!session || session.role !== 'user' || !isSupabaseConfigured) return;
     let active = true;
-    void participantAuthService.verifyActiveParticipant().then((isValid) => {
+    void participantAuthService.verifyActiveParticipant(session.email).then((isValid) => {
       if (!active || isValid) return;
-      void participantAuthService.signOutTeamLeader();
       sessionRef.current = null;
       setSession(null);
       setPage('home');
     });
     void userTeamService.fetchMyTeam().then((remoteTeam) => {
-      if (!active || !remoteTeam) return;
+      if (!active) return;
+      if (!remoteTeam) {
+        setTeams((prev) =>
+          prev.filter((t) => t.leadEmail.toLowerCase() !== session.email.toLowerCase()),
+        );
+        return;
+      }
       setTeams((prev) => {
         const filtered = prev.filter(
           (t) =>

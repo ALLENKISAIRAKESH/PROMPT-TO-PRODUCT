@@ -203,17 +203,20 @@ export const participantAuthService = {
     };
   },
 
-  async verifyActiveParticipant(): Promise<boolean> {
+  async verifyActiveParticipant(expectedEmail?: string): Promise<boolean> {
     if (!isSupabaseConfigured || !supabase) return true;
     const { data: userData } = await supabase.auth.getUser();
     const uid = userData.user?.id;
     if (!uid) return false;
     const { data: participant, error } = await supabase
       .from('participants')
-      .select('id, id_card_status')
+      .select('id, email, role, id_card_status')
       .eq('auth_user_id', uid)
       .maybeSingle();
     if (error || !participant || participant.id_card_status === 'revoked') {
+      return false;
+    }
+    if (expectedEmail && participant.email.toLowerCase() !== expectedEmail.toLowerCase()) {
       return false;
     }
     return true;
