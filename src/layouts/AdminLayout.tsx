@@ -112,9 +112,11 @@ export function AdminLayout() {
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center justify-between border-b border-[#222] px-5">
         <Link to="/admin/dashboard" className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#333] bg-[#111] text-[11px] font-bold text-white">
-            PTP
-          </span>
+          <img
+            src="/ptp-logo.jpg"
+            alt="Prompt to Product"
+            className="h-9 w-9 rounded-full border border-[#333] object-cover"
+          />
           <div>
             <span className="block font-display text-base font-bold tracking-tight text-white">
               Prompt to Product

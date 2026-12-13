@@ -457,19 +457,19 @@ export function UserDashboard({
         {/* Mobile Top Bar */}
         <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[#222] bg-[#0a0a0a]/95 px-3.5 py-2.5 backdrop-blur-md md:hidden">
           <div className="flex items-center gap-2.5 min-w-0">
-            <ProfileAvatar
-              email={existingApplication.email}
-              name={existingApplication.name}
-              size="sm"
+            <img
+              src="/ptp-logo.jpg"
+              alt={EVENT_INFO.name}
+              className="h-8 w-8 shrink-0 rounded-full border border-[#333] object-cover"
             />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <p className="truncate text-sm font-bold text-white">{existingApplication.name}</p>
+                <p className="truncate text-sm font-bold text-white">{EVENT_INFO.name}</p>
                 <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
                   Lead
                 </span>
               </div>
-              <p className="truncate text-[10px] text-[#888]">{EVENT_INFO.name}</p>
+              <p className="truncate text-[10px] text-[#888]">{existingApplication.name}</p>
             </div>
           </div>
 
@@ -494,6 +494,28 @@ export function UserDashboard({
             isSidebarCollapsed ? 'md:w-20 md:px-3 md:py-5' : 'md:w-72 md:p-6'
           }`}
         >
+          <div
+            className={`mb-4 flex items-center gap-2.5 border-b border-[#1c1c1c] pb-4 ${
+              isSidebarCollapsed ? 'justify-center' : 'px-2'
+            }`}
+          >
+            <img
+              src="/ptp-logo.jpg"
+              alt={EVENT_INFO.name}
+              className="h-9 w-9 shrink-0 rounded-full border border-[#333] object-cover"
+            />
+            {!isSidebarCollapsed && (
+              <div className="min-w-0">
+                <p className="truncate font-display text-sm font-bold tracking-tight text-white">
+                  {EVENT_INFO.name}
+                </p>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#888]">
+                  Participant Portal
+                </p>
+              </div>
+            )}
+          </div>
+
           <div
             className={`mb-5 flex items-center ${
               isSidebarCollapsed ? 'justify-between md:flex-col md:gap-3' : 'justify-between px-2'
