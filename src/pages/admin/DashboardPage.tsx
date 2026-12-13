@@ -1,4 +1,7 @@
 import {
+  Database,
+  FileSpreadsheet,
+  FileText,
   FolderGit2,
   Lightbulb,
   Lock,
@@ -27,6 +30,7 @@ import {
   type DashboardMetrics,
   type ProblemStatementProgressItem,
 } from '../../services/dashboardService';
+import { emergencyBackupService } from '../../services/emergencyBackupService';
 import { timerService } from '../../services/timerService';
 
 interface DomainProgressGroup {
@@ -47,6 +51,7 @@ function getProgressBarColor(percent: number, isFull: boolean): string {
 export function DashboardPage() {
   const navigate = useNavigate();
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<'excel' | 'pdf' | null>(null);
   const { timerState } = useHackathonTimer();
   const attendanceFrozen = Boolean(timerState.attendance_frozen);
   const submissionsFrozen = Boolean(timerState.submissions_frozen);
@@ -240,6 +245,60 @@ export function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Emergency Database Backup */}
+      <Card>
+        <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500">
+              <Database className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                Emergency Database Backup
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Download a complete snapshot of Teams, Participants, Attendance, Submissions,
+                Problem Statements, and Certificates directly from the database.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={exportingFormat !== null}
+              onClick={async () => {
+                setExportingFormat('excel');
+                try {
+                  await emergencyBackupService.downloadExcel();
+                } finally {
+                  setExportingFormat(null);
+                }
+              }}
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              {exportingFormat === 'excel' ? 'Exporting...' : 'Download Excel (.xlsx)'}
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={exportingFormat !== null}
+              onClick={async () => {
+                setExportingFormat('pdf');
+                try {
+                  await emergencyBackupService.downloadPdf();
+                } finally {
+                  setExportingFormat(null);
+                }
+              }}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              {exportingFormat === 'pdf' ? 'Exporting...' : 'Download PDF (.pdf)'}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Row 2: Domain & Individual Problem Statement Progress */}
       <Card>
