@@ -144,6 +144,21 @@ export const problemsService = {
     }
   },
 
+  removeAll(): void {
+    let ids: string[] = [];
+    updateMockDb((draft) => {
+      ids = draft.problem_statements.map((ps) => ps.id);
+      draft.problem_statements = [];
+      draft.problem_statement_selections = [];
+      draft.teams.forEach((team) => {
+        team.problem_statement_id = null;
+      });
+    });
+    if (isSupabaseConfigured && supabase && ids.length > 0) {
+      void supabase.from('problem_statements').delete().in('id', ids);
+    }
+  },
+
   togglePublish(id: string, isPublished: boolean): void {
     this.update(id, { is_published: isPublished });
   },

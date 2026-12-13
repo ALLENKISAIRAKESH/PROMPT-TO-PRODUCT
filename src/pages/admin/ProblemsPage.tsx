@@ -55,6 +55,7 @@ export function ProblemsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ProblemFormState>(EMPTY_FORM);
   const [deleteTarget, setDeleteTarget] = useState<ProblemStatementWithTeams | null>(null);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -211,6 +212,16 @@ export function ProblemsPage() {
             <Upload className="h-4 w-4" />
             {importing ? 'Importing...' : 'Upload .docx Bank'}
           </Button>
+          {problems.length > 0 && (
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => setConfirmDeleteAll(true)}
+            >
+              <Trash2 className="h-4 w-4" />
+              Delete All PS
+            </Button>
+          )}
           <Button onClick={openCreateModal}>
             <Plus className="h-4 w-4" />
             Add Problem Statement
@@ -262,7 +273,9 @@ export function ProblemsPage() {
                 </CardHeader>
 
                 <CardContent className="space-y-4">
-                  <p className="text-sm text-slate-600 dark:text-slate-300">{ps.description}</p>
+                  <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-100 bg-slate-50/70 p-3 text-xs leading-relaxed whitespace-pre-line text-slate-700 dark:border-[#222] dark:bg-[#0b0b0b] dark:text-[#ccc]">
+                    {ps.description}
+                  </div>
 
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
@@ -465,6 +478,23 @@ export function ProblemsPage() {
         title="Delete Problem Statement"
         description={`Are you sure you want to delete "${deleteTarget?.title}"? Any teams assigned to it will have their selection cleared.`}
         confirmLabel="Delete"
+      />
+
+      <ConfirmDialog
+        open={confirmDeleteAll}
+        onClose={() => setConfirmDeleteAll(false)}
+        onConfirm={() => {
+          problemsService.removeAll();
+          toast({
+            title: 'All problem statements deleted',
+            description: 'Problem bank cleared.',
+            type: 'info',
+          });
+          setConfirmDeleteAll(false);
+        }}
+        title="Delete All Problem Statements"
+        description={`Remove all ${problems.length} problem statements? Any team selections will be cleared.`}
+        confirmLabel="Delete All"
       />
     </div>
   );

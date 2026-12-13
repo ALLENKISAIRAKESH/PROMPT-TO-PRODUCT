@@ -23,6 +23,41 @@ function toTitleCaseDomain(raw: string): string {
     .replace(/\bAgritech\b/gi, 'AgriTech');
 }
 
+const SECTION_HEADERS = new Set([
+  'problem statement',
+  'what participants are asked to build',
+  'core features',
+  'optional innovations',
+  'preparation before the event',
+  'constraints',
+  'open-innovation challenge',
+  'core expectations',
+]);
+
+function formatBodyLines(rawLines: string[]): string {
+  const out: string[] = [];
+  let inList = false;
+
+  for (const line of rawLines) {
+    const lower = line.toLowerCase();
+    if (SECTION_HEADERS.has(lower)) {
+      if (lower === 'what participants are asked to build') {
+        inList = false;
+        continue;
+      }
+      if (out.length > 0) out.push('');
+      out.push(`${line}:`);
+      inList = lower === 'core features' || lower === 'optional innovations' || lower === 'core expectations';
+      continue;
+    }
+    if (lower.startsWith('develop a functional software product addressing')) {
+      continue;
+    }
+    out.push(inList ? `• ${line}` : line);
+  }
+  return out.join('\n').trim();
+}
+
 export function parseProblemLines(lines: string[], defaultMaxTeams = 5): ParsedProblemStatement[] {
   const results: ParsedProblemStatement[] = [];
   let currentDomain = 'General';
@@ -30,12 +65,12 @@ export function parseProblemLines(lines: string[], defaultMaxTeams = 5): ParsedP
 
   const flush = () => {
     if (!current) return;
-    const description = current.bodyLines.join('\n').trim() || current.title;
+    const description = formatBodyLines(current.bodyLines) || current.title;
     results.push({
       code: current.code.toUpperCase(),
       title: current.title,
       domain: current.domain,
-      description: description.slice(0, 2000),
+      description: description.slice(0, 2500),
       max_teams: defaultMaxTeams,
       is_published: true,
     });
