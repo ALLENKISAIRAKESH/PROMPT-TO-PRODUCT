@@ -10,6 +10,7 @@ import ScrollTimeline, { type Milestone } from './components/ui/scroll-timeline'
 import Team01 from './components/ui/team-01';
 import { ToastProvider } from './components/ui/toast';
 import { isSupabaseConfigured } from './lib/supabase';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { participantAuthService } from './services/participantAuthService';
 import { userTeamService } from './services/userTeamService';
 import { type ManualMemberPayload } from './components/dashboard/UserTeamSection';
@@ -348,9 +349,6 @@ function PublicApp() {
     void userTeamService.fetchMyTeam().then((remoteTeam) => {
       if (!active) return;
       if (!remoteTeam) {
-        setTeams((prev) =>
-          prev.filter((t) => t.leadEmail.toLowerCase() !== session.email.toLowerCase()),
-        );
         return;
       }
       setTeams((prev) => {
@@ -583,7 +581,8 @@ function PublicApp() {
 
 export function App() {
   return (
-    <AdminThemeProvider>
+    <ErrorBoundary>
+      <AdminThemeProvider>
       <ToastProvider>
         <AdminAuthProvider>
           <TimerProvider>
@@ -642,6 +641,7 @@ export function App() {
         </AdminAuthProvider>
       </ToastProvider>
     </AdminThemeProvider>
+    </ErrorBoundary>
   );
 }
 
