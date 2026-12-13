@@ -171,7 +171,9 @@ function PublicApp() {
   const navigate = useNavigate();
   const { signIn: signInAdmin, refreshAdmin } = useAdminAuth();
   const [teams, setTeams] = useState<TeamDetails[]>(() =>
-    loadJsonArray<TeamDetails>(TEAMS_STORAGE_KEY, []),
+    loadJsonArray<TeamDetails>(TEAMS_STORAGE_KEY, []).filter(
+      (t) => Boolean(t && t.teamCode && t.leadEmail),
+    ),
   );
   const [session, setSession] = useState<AuthSession | null>(() => {
     const saved = loadSavedSession();
@@ -274,7 +276,7 @@ function PublicApp() {
   const ensureLeaderApplication = (nextSession: AuthSession) => {
     setApplications((prev) => {
       const exists = prev.some(
-        (app) => app.email.toLowerCase() === nextSession.email.toLowerCase(),
+        (app) => (app?.email ?? '').toLowerCase() === (nextSession.email ?? '').toLowerCase(),
       );
       if (exists) return prev;
       const newApp: HackerApplication = {
@@ -306,7 +308,7 @@ function PublicApp() {
 
     setApplications((prev) => {
       const existingIndex = prev.findIndex(
-        (app) => app.email.toLowerCase() === data.email.toLowerCase(),
+        (app) => (app?.email ?? '').toLowerCase() === (data.email ?? '').toLowerCase(),
       );
       if (existingIndex >= 0) {
         const updated = [...prev];
@@ -355,7 +357,7 @@ function PublicApp() {
         const filtered = prev.filter(
           (t) =>
             t.teamCode !== remoteTeam.teamCode &&
-            t.leadEmail.toLowerCase() !== remoteTeam.leadEmail.toLowerCase(),
+            (t.leadEmail ?? '').toLowerCase() !== (remoteTeam.leadEmail ?? '').toLowerCase(),
         );
         return [remoteTeam, ...filtered];
       });
@@ -366,7 +368,7 @@ function PublicApp() {
   }, [session?.email, session?.role]);
 
   const currentUserApplication = session
-    ? applications.find((app) => app.email.toLowerCase() === session.email.toLowerCase())
+    ? applications.find((app) => (app?.email ?? '').toLowerCase() === (session.email ?? '').toLowerCase())
     : undefined;
 
   const handleCreateTeam = (teamName: string) => {

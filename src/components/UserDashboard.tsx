@@ -276,8 +276,8 @@ export function UserDashboard({
   useEffect(() => {
     if (!existingApplication) return;
     let active = true;
-    const myEmail = existingApplication.email.toLowerCase();
-    const currentTeam = teams.find((t) => t.leadEmail.toLowerCase() === myEmail);
+    const myEmail = (existingApplication.email ?? '').toLowerCase();
+    const currentTeam = teams.find((t) => (t?.leadEmail ?? '').toLowerCase() === myEmail);
 
     void supabaseSync.isLeaderCheckedIn().then((att) => {
       if (!active || !att.checkedIn) return;
@@ -471,9 +471,9 @@ export function UserDashboard({
   }
 
   if (existingApplication && workspace) {
-    const myEmail = existingApplication.email.toLowerCase();
+    const myEmail = (existingApplication.email ?? '').toLowerCase();
     const myTeam =
-      teams.find((t) => t.leadEmail.toLowerCase() === myEmail) ?? null;
+      teams.find((t) => (t?.leadEmail ?? '').toLowerCase() === myEmail) ?? null;
 
     const loadingProblems = isSupabaseConfigured && remoteProblems === undefined;
     const problemCatalog =
@@ -496,7 +496,7 @@ export function UserDashboard({
     };
 
     const handleSelectProblem = (problemId: string) => {
-      if (!myTeam || myTeam.leadEmail.toLowerCase() !== myEmail || myTeam.problemStatementId) {
+      if (!myTeam || (myTeam.leadEmail ?? '').toLowerCase() !== myEmail || myTeam.problemStatementId) {
         return;
       }
       onUpdateTeam({ ...myTeam, problemStatementId: problemId });
@@ -507,7 +507,7 @@ export function UserDashboard({
     };
 
     const handleClearProblem = () => {
-      if (!myTeam || myTeam.leadEmail.toLowerCase() !== myEmail) {
+      if (!myTeam || (myTeam.leadEmail ?? '').toLowerCase() !== myEmail) {
         return;
       }
       onUpdateTeam({ ...myTeam, problemStatementId: undefined });
