@@ -307,9 +307,25 @@ export function UserTeamSection({
     });
   };
 
+  const MAX_TEAM_PHOTO_BYTES = 10 * 1024;
+
   const handleSelectTeamPhoto = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      const msg = 'Please select a valid image file (PNG, JPG, or WebP).';
+      setAddFeedback({ type: 'err', text: msg });
+      toast({ title: 'Invalid File', description: msg, type: 'error' });
+      return;
+    }
+    if (file.size > MAX_TEAM_PHOTO_BYTES) {
+      const kb = (file.size / 1024).toFixed(1);
+      const msg = `Team photo must be 10 KB or less (selected file is ${kb} KB).`;
+      setAddFeedback({ type: 'err', text: msg });
+      toast({ title: 'File Too Large (Max 10 KB)', description: msg, type: 'error' });
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result !== 'string') return;
@@ -317,7 +333,10 @@ export function UserTeamSection({
         ...myTeam,
         teamPhoto: reader.result,
       });
-      setAddFeedback({ type: 'ok', text: 'Team photo selected for your Team ID Card.' });
+      setAddFeedback({
+        type: 'ok',
+        text: `Team photo selected (${(file.size / 1024).toFixed(1)} KB) for your Team ID Card.`,
+      });
     };
     reader.readAsDataURL(file);
   };
@@ -541,8 +560,8 @@ export function UserTeamSection({
                     <p className="text-xs font-semibold text-white">Team Photo</p>
                     <p className="mt-0.5 truncate text-[11px] text-[#888]">
                       {myTeam.teamPhoto
-                        ? 'Selected — shown on your Team ID Card'
-                        : 'Optional · defaults to squad avatars'}
+                        ? 'Selected — shown on your Team ID Card (Max 10 KB)'
+                        : 'Optional · Max 10 KB · defaults to squad avatars'}
                     </p>
                   </div>
                 </div>
