@@ -6,6 +6,10 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undef
 const backupUrl = import.meta.env.VITE_BACKUP_SUPABASE_URL as string | undefined;
 const backupAnonKey = import.meta.env.VITE_BACKUP_SUPABASE_ANON_KEY as string | undefined;
 
+export const backupServerUrl =
+  (import.meta.env.VITE_BACKUP_SERVER_URL as string | undefined)?.replace(/\/+$/, '') ||
+  'http://localhost:4000';
+
 function isValidConfig(url?: string, key?: string): boolean {
   return Boolean(
     url &&
@@ -43,7 +47,20 @@ export const backupSupabase: SupabaseClient | null = isBackupSupabaseConfigured
     })
   : null;
 
-export type SupabaseConnectionMode = 'primary' | 'backup';
+export const backupServerClient: SupabaseClient = createClient(
+  backupServerUrl,
+  'backup-server-local-key',
+  {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey: 'ptp-backup-server-auth',
+    },
+  },
+);
+
+export type SupabaseConnectionMode = 'primary' | 'backup' | 'backup-server';
 
 const MODE_STORAGE_KEY = 'ptp_supabase_active_mode';
 
@@ -52,6 +69,7 @@ function loadInitialMode(): SupabaseConnectionMode {
   try {
     const saved = localStorage.getItem(MODE_STORAGE_KEY);
     if (saved === 'backup' && backupSupabase) return 'backup';
+    if (saved === 'backup-server') return 'backup-server';
   } catch {
     // Ignore storage errors
   }
@@ -61,6 +79,7 @@ function loadInitialMode(): SupabaseConnectionMode {
 let activeMode: SupabaseConnectionMode = loadInitialMode();
 let primaryHealthy = Boolean(primarySupabase);
 let backupHealthy = Boolean(backupSupabase);
+let backupServerHealthy = false;
 let lastHealthCheckAt: string | null = null;
 const statusListeners = new Set<() => void>();
 
@@ -85,6 +104,8 @@ export function getSupabaseStatus() {
     backupConfigured: isBackupSupabaseConfigured,
     primaryHealthy,
     backupHealthy,
+    backupServerHealthy,
+    backupServerUrl,
     lastHealthCheckAt,
   };
 }
@@ -107,22 +128,22 @@ export function setActiveSupabaseMode(mode: SupabaseConnectionMode): void {
 }
 
 export function getActiveClient(): SupabaseClient | null {
+  if (activeMode === 'backup-server') return backupServerClient;
   if (activeMode === 'backup' && backupSupabase) return backupSupabase;
-  return primarySupabase ?? backupSupabase;
+  return primarySupabase ?? backupSupabase ?? (backupServerHealthy ? backupServerClient : null);
 }
 
 async function pingClient(client: SupabaseClient | null): Promise<boolean> {
   if (!client) return false;
   try {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 5000);
+    const timer = window.setTimeout(() => controller.abort(), 4500);
     const { error } = await client
       .from('hackathon_timer')
       .select('id')
       .limit(1)
       .abortSignal(controller.signal);
     window.clearTimeout(timer);
-    // Any non-network response (even empty table) means Supabase is reachable
     if (!error) return true;
     const msg = error.message?.toLowerCase() ?? '';
     return !msg.includes('fetch') && !msg.includes('network') && !msg.includes('abort');
@@ -131,30 +152,79 @@ async function pingClient(client: SupabaseClient | null): Promise<boolean> {
   }
 }
 
+async function pingBackupServer(): Promise<boolean> {
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 2500);
+    const res = await fetch(`${backupServerUrl}/health`, { signal: controller.signal });
+    window.clearTimeout(timer);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function checkSupabaseHealth(): Promise<{
   primaryHealthy: boolean;
   backupHealthy: boolean;
+  backupServerHealthy: boolean;
   activeMode: SupabaseConnectionMode;
 }> {
-  const [pOk, bOk] = await Promise.all([
+  const [pOk, bOk, sOk] = await Promise.all([
     pingClient(primarySupabase),
     pingClient(backupSupabase),
+    pingBackupServer(),
   ]);
   primaryHealthy = pOk;
   backupHealthy = bOk;
+  backupServerHealthy = sOk;
   lastHealthCheckAt = new Date().toISOString();
 
-  // Automatic failover if primary is down and backup is healthy
-  if (!primaryHealthy && backupHealthy && activeMode === 'primary') {
-    setActiveSupabaseMode('backup');
+  // Tiered automatic failover: Primary -> Backup Supabase -> Local Backup Server
+  if (!primaryHealthy) {
+    if (backupHealthy) {
+      if (activeMode !== 'backup') setActiveSupabaseMode('backup');
+      else notifyStatusListeners();
+    } else if (backupServerHealthy) {
+      if (activeMode !== 'backup-server') setActiveSupabaseMode('backup-server');
+      else notifyStatusListeners();
+    } else {
+      notifyStatusListeners();
+    }
   } else {
     notifyStatusListeners();
   }
 
-  return { primaryHealthy, backupHealthy, activeMode };
+  return { primaryHealthy, backupHealthy, backupServerHealthy, activeMode };
 }
 
-// Failover-aware Proxy so all existing imports of `supabase` automatically switch to Backup on failure
+export async function triggerBackupServerPull(): Promise<{
+  ok: boolean;
+  pulledRows?: number;
+  error?: string;
+}> {
+  try {
+    const res = await fetch(`${backupServerUrl}/api/sync/pull`, { method: 'POST' });
+    return (await res.json()) as { ok: boolean; pulledRows?: number; error?: string };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Backup server unreachable' };
+  }
+}
+
+export async function triggerBackupServerPush(): Promise<{
+  ok: boolean;
+  pushedRows?: number;
+  error?: string;
+}> {
+  try {
+    const res = await fetch(`${backupServerUrl}/api/sync/push`, { method: 'POST' });
+    return (await res.json()) as { ok: boolean; pushedRows?: number; error?: string };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Backup server unreachable' };
+  }
+}
+
+// Failover-aware Proxy so all existing imports of `supabase` automatically switch across Primary -> Backup -> Backup Server
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? (new Proxy({} as SupabaseClient, {
       get(_target, prop) {
@@ -169,8 +239,8 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
     }) as SupabaseClient)
   : null;
 
-// Periodic background health check when Backup Supabase is configured
-if (typeof window !== 'undefined' && isPrimarySupabaseConfigured && isBackupSupabaseConfigured) {
+if (typeof window !== 'undefined' && isSupabaseConfigured) {
+  void checkSupabaseHealth();
   window.setInterval(() => {
     void checkSupabaseHealth();
   }, 30_000);

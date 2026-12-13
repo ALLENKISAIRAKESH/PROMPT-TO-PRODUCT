@@ -1,0 +1,423 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
+
+const PORT = Number(process.env.BACKUP_SERVER_PORT ?? 4000);
+const HOST = process.env.BACKUP_SERVER_HOST ?? '0.0.0.0';
+const DATA_DIR = path.resolve(process.cwd(), 'server', 'data');
+const DB_FILE = path.join(DATA_DIR, 'backup-db.json');
+
+const SUPABASE_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? '';
+const SUPABASE_KEY =
+  process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.VITE_SUPABASE_ANON_KEY ?? '';
+
+const supabaseAdmin =
+  SUPABASE_URL && SUPABASE_KEY
+    ? createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      })
+    : null;
+
+const TABLES = [
+  'participants',
+  'problem_statements',
+  'teams',
+  'team_members',
+  'submissions',
+  'hackathon_timer',
+  'ptp_attendance_sessions',
+  'ptp_attendance_records',
+  'ptp_certificate_templates',
+  'ptp_certificate_rules',
+  'ptp_certificate_entitlements',
+  'ptp_certificates',
+  'ptp_verification_settings',
+];
+
+function createEmptyDb() {
+  const tables = {};
+  for (const t of TABLES) tables[t] = [];
+  return {
+    tables,
+    dirtyTables: [],
+    lastPullAt: null,
+    lastPushAt: null,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function loadDb() {
+  try {
+    if (!fs.existsSync(DB_FILE)) return createEmptyDb();
+    const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    const base = createEmptyDb();
+    return {
+      ...base,
+      ...parsed,
+      tables: { ...base.tables, ...(parsed.tables ?? {}) },
+      dirtyTables: Array.isArray(parsed.dirtyTables) ? parsed.dirtyTables : [],
+    };
+  } catch {
+    return createEmptyDb();
+  }
+}
+
+let db = loadDb();
+
+function saveDb() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  db.updatedAt = new Date().toISOString();
+  const tmpFile = `${DB_FILE}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), 'utf8');
+  fs.renameSync(tmpFile, DB_FILE);
+}
+
+function markDirty(table) {
+  if (!db.dirtyTables.includes(table)) {
+    db.dirtyTables.push(table);
+  }
+  saveDb();
+}
+
+async function pullFromSupabase() {
+  if (!supabaseAdmin) {
+    return { ok: false, error: 'SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not configured.' };
+  }
+  const errors = [];
+  let pulledRows = 0;
+
+  for (const table of TABLES) {
+    // Do not overwrite tables that have unsynced local writes from an outage
+    if (db.dirtyTables.includes(table)) continue;
+    try {
+      const { data, error } = await supabaseAdmin.from(table).select('*');
+      if (error) {
+        if (!error.message.toLowerCase().includes('does not exist')) {
+          errors.push(`${table}: ${error.message}`);
+        }
+        continue;
+      }
+      db.tables[table] = data ?? [];
+      pulledRows += (data ?? []).length;
+    } catch (err) {
+      errors.push(`${table}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  db.lastPullAt = new Date().toISOString();
+  saveDb();
+  return { ok: errors.length === 0, pulledRows, errors, lastPullAt: db.lastPullAt };
+}
+
+async function pushToSupabase() {
+  if (!supabaseAdmin) {
+    return { ok: false, error: 'SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not configured.' };
+  }
+  const errors = [];
+  let pushedRows = 0;
+  const remainingDirty = [];
+
+  for (const table of TABLES) {
+    if (!db.dirtyTables.includes(table)) continue;
+    const rows = db.tables[table] ?? [];
+    if (rows.length === 0) continue;
+
+    let failed = false;
+    for (let i = 0; i < rows.length; i += 200) {
+      const chunk = rows.slice(i, i + 200);
+      const { error } = await supabaseAdmin
+        .from(table)
+        .upsert(chunk, { onConflict: 'id', ignoreDuplicates: false });
+      if (error) {
+        errors.push(`${table}: ${error.message}`);
+        failed = true;
+        break;
+      }
+    }
+    if (failed) {
+      remainingDirty.push(table);
+    } else {
+      pushedRows += rows.length;
+    }
+  }
+
+  db.dirtyTables = remainingDirty;
+  db.lastPushAt = new Date().toISOString();
+  saveDb();
+  return { ok: errors.length === 0, pushedRows, errors, lastPushAt: db.lastPushAt };
+}
+
+function sendJson(res, status, payload, extraHeaders = {}) {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
+    ...extraHeaders,
+  });
+  res.end(body);
+}
+
+function readBody(req) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8').trim();
+      if (!raw) return resolve(null);
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        resolve(raw);
+      }
+    });
+  });
+}
+
+function applyFilters(rows, searchParams) {
+  let result = [...rows];
+  for (const [key, val] of searchParams.entries()) {
+    if (['select', 'order', 'limit', 'offset', 'on_conflict'].includes(key)) continue;
+    if (val.startsWith('eq.')) {
+      const target = val.slice(3);
+      result = result.filter((r) => String(r[key] ?? '') === target);
+    } else if (val.startsWith('neq.')) {
+      const target = val.slice(4);
+      result = result.filter((r) => String(r[key] ?? '') !== target);
+    } else if (val.startsWith('ilike.')) {
+      const needle = val.slice(6).replace(/%/g, '').toLowerCase();
+      result = result.filter((r) => String(r[key] ?? '').toLowerCase().includes(needle));
+    } else if (val.startsWith('in.(') && val.endsWith(')')) {
+      const list = val.slice(4, -1).split(',').map((s) => s.replace(/^"|"$/g, ''));
+      result = result.filter((r) => list.includes(String(r[key] ?? '')));
+    } else if (val === 'is.null') {
+      result = result.filter((r) => r[key] === null || r[key] === undefined);
+    } else if (val === 'not.is.null') {
+      result = result.filter((r) => r[key] !== null && r[key] !== undefined);
+    }
+  }
+
+  const orderParam = searchParams.get('order');
+  if (orderParam) {
+    const [col, dir] = orderParam.split('.');
+    const desc = dir === 'desc';
+    result.sort((a, b) => {
+      const va = a[col] ?? '';
+      const vb = b[col] ?? '';
+      if (va < vb) return desc ? 1 : -1;
+      if (va > vb) return desc ? -1 : 1;
+      return 0;
+    });
+  }
+
+  const limitParam = Number(searchParams.get('limit'));
+  if (Number.isFinite(limitParam) && limitParam > 0) {
+    result = result.slice(0, limitParam);
+  }
+  return result;
+}
+
+function handleRpc(fnName, body) {
+  switch (fnName) {
+    case 'ptp_cleanup_stale_teamless_users':
+      return 0;
+    case 'ptp_list_attendance_sessions':
+      return db.tables.ptp_attendance_sessions ?? [];
+    case 'ptp_get_my_team_certificates': {
+      return { ok: true, isPublished: false, hasSubmitted: false, items: [] };
+    }
+    case 'ptp_verify_credential': {
+      const publicId = body?.p_public_id;
+      const cert = (db.tables.ptp_certificates ?? []).find((c) => c.public_id === publicId);
+      if (!cert) return { ok: false, error: 'Credential not found in backup.' };
+      return { ok: true, certificate: cert };
+    }
+    case 'ptp_admin_delete_team': {
+      const teamId = body?.p_team_id;
+      db.tables.teams = (db.tables.teams ?? []).filter((t) => t.id !== teamId);
+      db.tables.team_members = (db.tables.team_members ?? []).filter((tm) => tm.team_id !== teamId);
+      db.tables.submissions = (db.tables.submissions ?? []).filter((s) => s.team_id !== teamId);
+      markDirty('teams');
+      markDirty('team_members');
+      return { ok: true };
+    }
+    case 'ptp_admin_delete_participant': {
+      const pid = body?.p_participant_id;
+      db.tables.participants = (db.tables.participants ?? []).filter((p) => p.id !== pid);
+      db.tables.team_members = (db.tables.team_members ?? []).filter((tm) => tm.participant_id !== pid);
+      markDirty('participants');
+      markDirty('team_members');
+      return { ok: true };
+    }
+    default:
+      return { ok: true };
+  }
+}
+
+const server = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
+    });
+    res.end();
+    return;
+  }
+
+  const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+  const pathname = url.pathname;
+
+  if (pathname === '/health') {
+    const counts = {};
+    for (const t of TABLES) counts[t] = (db.tables[t] ?? []).length;
+    return sendJson(res, 200, {
+      ok: true,
+      mode: 'backup-server',
+      supabaseMirrorConfigured: Boolean(supabaseAdmin),
+      lastPullAt: db.lastPullAt,
+      lastPushAt: db.lastPushAt,
+      dirtyTables: db.dirtyTables,
+      counts,
+    });
+  }
+
+  if (pathname === '/api/sync/pull' && req.method === 'POST') {
+    const result = await pullFromSupabase();
+    return sendJson(res, result.ok ? 200 : 502, result);
+  }
+
+  if (pathname === '/api/sync/push' && req.method === 'POST') {
+    const result = await pushToSupabase();
+    return sendJson(res, result.ok ? 200 : 502, result);
+  }
+
+  // Offline Auth fallback for GoTrue /auth/v1/token & /auth/v1/user
+  if (pathname === '/auth/v1/token' && req.method === 'POST') {
+    const body = (await readBody(req)) ?? {};
+    const email = String(body.email ?? '').trim().toLowerCase();
+    const participant = (db.tables.participants ?? []).find(
+      (p) => String(p.email ?? '').toLowerCase() === email,
+    );
+    if (!participant) {
+      return sendJson(res, 400, { error: 'invalid_grant', error_description: 'User not found in offline backup.' });
+    }
+    const userObj = {
+      id: participant.auth_user_id ?? participant.id,
+      email: participant.email,
+      user_metadata: { name: participant.name, role: participant.role },
+    };
+    const token = Buffer.from(JSON.stringify({ sub: userObj.id, email: userObj.email })).toString('base64url');
+    return sendJson(res, 200, {
+      access_token: `backup.${token}.sig`,
+      token_type: 'bearer',
+      expires_in: 3600,
+      refresh_token: `backup-refresh-${userObj.id}`,
+      user: userObj,
+    });
+  }
+
+  if (pathname === '/auth/v1/user' && req.method === 'GET') {
+    const authHeader = req.headers.authorization ?? '';
+    const tokenPart = authHeader.replace(/^Bearer\s+/i, '').split('.')[1];
+    if (!tokenPart) return sendJson(res, 401, { message: 'Missing token' });
+    try {
+      const decoded = JSON.parse(Buffer.from(tokenPart, 'base64url').toString('utf8'));
+      return sendJson(res, 200, { id: decoded.sub, email: decoded.email });
+    } catch {
+      return sendJson(res, 401, { message: 'Invalid token' });
+    }
+  }
+
+  // PostgREST RPC endpoint
+  if (pathname.startsWith('/rest/v1/rpc/') && req.method === 'POST') {
+    const fnName = pathname.slice('/rest/v1/rpc/'.length);
+    const body = await readBody(req);
+    const result = handleRpc(fnName, body);
+    return sendJson(res, 200, result);
+  }
+
+  // PostgREST Table endpoint
+  if (pathname.startsWith('/rest/v1/')) {
+    const table = pathname.slice('/rest/v1/'.length);
+    if (!db.tables[table]) db.tables[table] = [];
+    const rows = db.tables[table];
+    const body = await readBody(req);
+    const prefer = String(req.headers.prefer ?? '');
+    const isSingle = String(req.headers.accept ?? '').includes('application/vnd.pgrst.object+json');
+
+    if (req.method === 'GET') {
+      const filtered = applyFilters(rows, url.searchParams);
+      if (isSingle) {
+        return sendJson(res, 200, filtered[0] ?? null);
+      }
+      return sendJson(res, 200, filtered);
+    }
+
+    if (req.method === 'POST') {
+      const items = Array.isArray(body) ? body : [body];
+      const conflictKey = url.searchParams.get('on_conflict') ?? 'id';
+      const upserted = [];
+      for (const item of items) {
+        if (!item || typeof item !== 'object') continue;
+        const record = { id: item.id ?? crypto.randomUUID(), ...item };
+        const idx = rows.findIndex((r) => String(r[conflictKey]) === String(record[conflictKey]));
+        if (idx >= 0 && prefer.includes('resolution=merge-duplicates')) {
+          rows[idx] = { ...rows[idx], ...record };
+          upserted.push(rows[idx]);
+        } else if (idx >= 0 && prefer.includes('resolution=ignore-duplicates')) {
+          upserted.push(rows[idx]);
+        } else if (idx >= 0) {
+          rows[idx] = { ...rows[idx], ...record };
+          upserted.push(rows[idx]);
+        } else {
+          rows.push(record);
+          upserted.push(record);
+        }
+      }
+      markDirty(table);
+      return sendJson(res, 201, isSingle ? upserted[0] : upserted);
+    }
+
+    if (req.method === 'PATCH') {
+      const matched = applyFilters(rows, url.searchParams);
+      const matchedIds = new Set(matched.map((m) => m.id));
+      const updated = [];
+      for (let i = 0; i < rows.length; i += 1) {
+        if (matchedIds.has(rows[i].id)) {
+          rows[i] = { ...rows[i], ...(body ?? {}) };
+          updated.push(rows[i]);
+        }
+      }
+      markDirty(table);
+      return sendJson(res, 200, isSingle ? updated[0] ?? null : updated);
+    }
+
+    if (req.method === 'DELETE') {
+      const matched = applyFilters(rows, url.searchParams);
+      const matchedIds = new Set(matched.map((m) => m.id));
+      db.tables[table] = rows.filter((r) => !matchedIds.has(r.id));
+      markDirty(table);
+      return sendJson(res, 200, matched);
+    }
+  }
+
+  sendJson(res, 404, { error: 'Not found' });
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`[backup-server] Listening on http://${HOST}:${PORT}`);
+  if (supabaseAdmin) {
+    void pullFromSupabase().then((res) => {
+      console.log('[backup-server] Initial Supabase mirror:', res.ok ? `${res.pulledRows} rows` : res.errors);
+    });
+    setInterval(() => {
+      void pullFromSupabase();
+    }, 30_000);
+  } else {
+    console.log('[backup-server] Running in standalone mode (no SUPABASE_URL/KEY env set).');
+  }
+});
