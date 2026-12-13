@@ -9,21 +9,26 @@ export function buildParticipantViews(): ParticipantView[] {
   const teamMap = new Map(db.teams.map((t) => [t.id, t]));
   const attendanceMap = new Map(db.attendance.map((a) => [a.participant_id, a]));
 
-  return db.participants.map((p) => {
-    const membership = membershipMap.get(p.id);
-    const team = membership ? teamMap.get(membership.team_id) ?? null : null;
-    const att = attendanceMap.get(p.id);
+  return db.participants
+    .filter((p) => {
+      const membership = membershipMap.get(p.id);
+      return Boolean(membership && teamMap.has(membership.team_id));
+    })
+    .map((p) => {
+      const membership = membershipMap.get(p.id)!;
+      const team = teamMap.get(membership.team_id)!;
+      const att = attendanceMap.get(p.id);
 
-    return {
-      ...p,
-      team_id: team?.id ?? null,
-      team_name: team?.name ?? null,
-      team_code: team?.code ?? null,
-      team_role: membership?.role ?? null,
-      attendance_status: att ? 'present' : 'absent',
-      checked_in_at: att?.marked_at ?? null,
-    };
-  });
+      return {
+        ...p,
+        team_id: team.id,
+        team_name: team.name,
+        team_code: team.code,
+        team_role: membership.role ?? null,
+        attendance_status: att ? 'present' : 'absent',
+        checked_in_at: att?.marked_at ?? null,
+      };
+    });
 }
 
 export function buildTeamViews(): TeamView[] {

@@ -49,16 +49,22 @@ export const supabaseSync = {
     ]);
 
     updateMockDb((draft) => {
-      if (!participantsRes.error && participantsRes.data) {
-        draft.participants = (participantsRes.data as Participant[]).filter(
-          (p) => (p as Participant & { role?: string }).role !== 'admin',
-        );
-      }
       if (!teamsRes.error && teamsRes.data) {
         draft.teams = teamsRes.data as Team[];
       }
       if (!teamMembersRes.error && teamMembersRes.data) {
-        draft.team_members = teamMembersRes.data as TeamMember[];
+        const validTeamIds = new Set(draft.teams.map((t) => t.id));
+        draft.team_members = (teamMembersRes.data as TeamMember[]).filter((tm) =>
+          validTeamIds.has(tm.team_id),
+        );
+      }
+      if (!participantsRes.error && participantsRes.data) {
+        const activeParticipantIds = new Set(draft.team_members.map((tm) => tm.participant_id));
+        draft.participants = (participantsRes.data as Participant[]).filter(
+          (p) =>
+            (p as Participant & { role?: string }).role !== 'admin' &&
+            activeParticipantIds.has(p.id),
+        );
       }
       if (!problemsRes.error && problemsRes.data) {
         draft.problem_statements = problemsRes.data as AdminProblemStatement[];
