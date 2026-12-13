@@ -116,7 +116,7 @@ export const dashboardService = {
   getMetrics(): DashboardMetrics {
     const db = getMockDb();
     const teams = buildTeamViews();
-    const totalRegistrations = db.participants.length;
+    const totalRegistrations = teams.reduce((sum, t) => sum + t.member_count, 0);
     const totalTeams = teams.length;
     const presentIds = new Set(db.attendance.map((a) => a.participant_id));
     const presentCount = presentIds.size;
