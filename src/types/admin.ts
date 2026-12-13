@@ -82,6 +82,8 @@ export interface HackathonTimerState {
   manual_checkpoints?: ManualCheckpoint[];
   announcement: string;
   announcement_updated_at: string | null;
+  attendance_frozen?: boolean;
+  submissions_frozen?: boolean;
   updated_at: string;
 }
 
