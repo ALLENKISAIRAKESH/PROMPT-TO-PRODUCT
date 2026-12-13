@@ -282,7 +282,7 @@ export function WinnersPage() {
           });
         }}
         title="Publish Official Winners?"
-        description="Making results public will immediately reveal the 1st, 2nd, 3rd, and track winners on the participant-facing PixelHacks portal."
+        description="Making results public will immediately reveal the 1st, 2nd, 3rd, and track winners on the participant-facing Prompt to Product portal."
         confirmLabel="Publish Results"
         variant="primary"
       />

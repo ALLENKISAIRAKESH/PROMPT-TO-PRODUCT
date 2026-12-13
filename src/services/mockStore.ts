@@ -103,8 +103,8 @@ export function createInitialMockDatabase(): MockDatabase {
       id: 'et-5',
       key: 'results',
       name: 'Winners & Results Announcement',
-      subject: 'PixelHacks 2026 Results Are Out! 🎉',
-      body: `Congratulations {{name}} and Team {{team_name}}!\n\nThank you for shipping incredible projects in just 6 hours at {{venue}}.\n\nThe official winners and track awards are now live on the PixelHacks portal.\n\nKeep building,\n— PixelHacks Organizing Committee`,
+      subject: 'Prompt to Product 2026 Results Are Out! 🎉',
+      body: `Congratulations {{name}} and Team {{team_name}}!\n\nThank you for shipping incredible projects in just 6 hours at {{venue}}.\n\nThe official winners and track awards are now live on the Prompt to Product portal.\n\nKeep building,\n— Prompt to Product Organizing Committee`,
       placeholders: ['{{name}}', '{{team_name}}', '{{venue}}'],
       updated_at: minutesAgo(60),
     },
@@ -112,9 +112,9 @@ export function createInitialMockDatabase(): MockDatabase {
 
   const settings: HackathonSettings = {
     id: 'settings-main',
-    hackathon_name: 'PixelHacks 2026',
-    event_date: '2026-12-12',
-    venue: 'Main Innovation Auditorium, Block C',
+    hackathon_name: 'Prompt to Product 2026',
+    event_date: '2026-12-16',
+    venue: 'MLRITM, Hyderabad',
     min_team_size: 4,
     max_team_size: 5,
     registration_open: true,

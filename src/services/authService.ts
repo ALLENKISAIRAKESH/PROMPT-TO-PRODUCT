@@ -61,7 +61,7 @@ export const authService = {
     const mockUser: AdminUser = {
       id: 'adm-1',
       email: normalizedEmail,
-      name: localName || 'PixelHacks Admin',
+      name: localName || 'Prompt to Product Admin',
       role: 'super_admin',
     };
     window.localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(mockUser));
