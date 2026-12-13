@@ -9,7 +9,9 @@ declare
   v_code text := upper(trim(coalesce(p_team_code, '')));
   v_team record;
   v_leader_name text;
-  v_ps record;
+  v_ps_domain text := null;
+  v_ps_code text := null;
+  v_ps_title text := null;
   v_members jsonb;
 begin
   if v_code = '' then
@@ -33,8 +35,8 @@ begin
   limit 1;
 
   if v_team.problem_statement_id is not null then
-    select ps.code, ps.title, ps.domain
-    into v_ps
+    select ps.domain, ps.code, ps.title
+    into v_ps_domain, v_ps_code, v_ps_title
     from public.problem_statements ps
     where ps.id = v_team.problem_statement_id
     limit 1;
@@ -63,9 +65,9 @@ begin
     'team_code', v_team.code,
     'is_formed', v_team.is_formed,
     'leader_name', coalesce(v_leader_name, ''),
-    'domain', coalesce(v_ps.domain, null),
-    'problem_code', coalesce(v_ps.code, null),
-    'problem_title', coalesce(v_ps.title, null),
+    'domain', v_ps_domain,
+    'problem_code', v_ps_code,
+    'problem_title', v_ps_title,
     'members', v_members
   );
 end;
