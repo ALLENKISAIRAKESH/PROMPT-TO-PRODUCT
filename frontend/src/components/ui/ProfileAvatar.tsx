@@ -1,6 +1,7 @@
 import { Pencil } from 'lucide-react';
 import { useAvatar } from '@/context/AvatarContext';
 import { getAvatarPreset } from '@/data/avatars';
+import type { UserGender } from '@/types/auth';
 
 export type ProfileAvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
@@ -16,6 +17,7 @@ interface ProfileAvatarProps {
   email?: string;
   name?: string;
   avatarId?: string;
+  gender?: UserGender;
   size?: ProfileAvatarSize;
   editable?: boolean;
   onClick?: () => void;
@@ -26,14 +28,15 @@ export function ProfileAvatar({
   email,
   name,
   avatarId,
+  gender,
   size = 'md',
   editable = false,
   onClick,
   className = '',
 }: ProfileAvatarProps) {
   const { getUserAvatarId } = useAvatar();
-  const resolvedId = avatarId ?? getUserAvatarId(email, name);
-  const preset = getAvatarPreset(resolvedId, email || name || '');
+  const resolvedId = avatarId ?? getUserAvatarId(email, name, gender);
+  const preset = getAvatarPreset(resolvedId, email || name || '', gender);
 
   const avatarNode = (
     <span

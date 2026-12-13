@@ -670,6 +670,8 @@ export function UserDashboard({
                 <ProfileAvatar
                   email={existingApplication.email}
                   name={existingApplication.name}
+                  avatarId={existingApplication.avatarId}
+                  gender={existingApplication.gender}
                   size="sm"
                 />
                 <div className="min-w-0">
@@ -1105,6 +1107,7 @@ export function UserDashboard({
                   email={existingApplication.email}
                   name={existingApplication.name}
                   avatarId={existingApplication.avatarId}
+                  gender={existingApplication.gender}
                   size="sm"
                 />
                 <div className="min-w-0">

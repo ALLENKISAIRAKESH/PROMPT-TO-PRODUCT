@@ -431,7 +431,7 @@ export function UserTeamSection({
                       className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[#1a1a1a] cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <ProfileAvatar email={member.email} name={member.name} size="sm" />
+                        <ProfileAvatar email={member.email} name={member.name} gender={member.gender} size="sm" />
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-white">
                             {member.name}
@@ -795,7 +795,7 @@ export function UserTeamSection({
                       className="flex items-center justify-between gap-3 px-4 py-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <ProfileAvatar email={member.email} name={member.name} size="sm" />
+                        <ProfileAvatar email={member.email} name={member.name} gender={member.gender} size="sm" />
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-white">
                             {member.name}
@@ -929,7 +929,7 @@ export function UserTeamSection({
                         className="flex items-center justify-between gap-3 px-3.5 py-2.5"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <ProfileAvatar email={member.email} name={member.name} size="sm" />
+                          <ProfileAvatar email={member.email} name={member.name} gender={member.gender} size="sm" />
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold text-white">
                               {member.name}
@@ -1036,6 +1036,7 @@ export function UserTeamSection({
                       email={selectedMember.email}
                       name={selectedMember.name}
                       avatarId={matchedApp?.avatarId}
+                      gender={selectedMember.gender ?? matchedApp?.gender}
                       size="lg"
                     />
                     <div className="min-w-0">
