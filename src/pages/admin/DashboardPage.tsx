@@ -33,6 +33,8 @@ import {
   getSupabaseStatus,
   setActiveSupabaseMode,
   subscribeSupabaseStatus,
+  triggerBackupServerPull,
+  triggerBackupServerPush,
 } from '../../lib/supabase';
 import {
   dashboardService,
@@ -333,8 +335,21 @@ export function DashboardPage() {
                   <p className="text-sm font-semibold text-slate-900 dark:text-white">
                     Database Failover &amp; Synchronization
                   </p>
-                  <Badge variant={dbStatus.activeMode === 'primary' ? 'success' : 'warning'}>
-                    Active: {dbStatus.activeMode === 'primary' ? 'Primary' : 'Backup'}
+                  <Badge
+                    variant={
+                      dbStatus.activeMode === 'primary'
+                        ? 'success'
+                        : dbStatus.activeMode === 'backup'
+                          ? 'warning'
+                          : 'danger'
+                    }
+                  >
+                    Active:{' '}
+                    {dbStatus.activeMode === 'primary'
+                      ? 'Primary'
+                      : dbStatus.activeMode === 'backup'
+                        ? 'Backup Supabase'
+                        : 'Backup Server'}
                   </Badge>
                   <Badge variant={dbStatus.primaryHealthy ? 'success' : 'danger'}>
                     Primary: {dbStatus.primaryConfigured ? (dbStatus.primaryHealthy ? 'Online' : 'Unreachable') : 'Not Set'}
@@ -342,11 +357,13 @@ export function DashboardPage() {
                   <Badge variant={dbStatus.backupConfigured ? (dbStatus.backupHealthy ? 'success' : 'warning') : 'default'}>
                     Backup: {dbStatus.backupConfigured ? (dbStatus.backupHealthy ? 'Online' : 'Unreachable') : 'Not Configured'}
                   </Badge>
+                  <Badge variant={dbStatus.backupServerHealthy ? 'success' : 'default'}>
+                    Backup Server: {dbStatus.backupServerHealthy ? 'Online' : 'Offline'}
+                  </Badge>
                 </div>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {dbStatus.backupConfigured
-                    ? 'Auto-failover switches to Backup Supabase if Primary becomes unreachable. Sync keeps tables aligned across both databases.'
-                    : 'Add VITE_BACKUP_SUPABASE_URL and VITE_BACKUP_SUPABASE_ANON_KEY in .env to enable automatic failover and sync.'}
+                  Tiered auto-failover: Primary Supabase → Backup Supabase → Local Backup Server (
+                  {dbStatus.backupServerUrl}).
                 </p>
               </div>
             </div>
@@ -360,6 +377,70 @@ export function DashboardPage() {
                 <RefreshCw className="h-3.5 w-3.5" />
                 Check Health
               </Button>
+              {dbStatus.backupServerHealthy && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={syncingDirection !== null}
+                    onClick={async () => {
+                      setSyncingDirection('server-pull');
+                      try {
+                        const r = await triggerBackupServerPull();
+                        setLastSyncInfo({
+                          ok: r.ok,
+                          direction: 'primary-to-backup',
+                          syncedTables: 13,
+                          totalRows: r.pulledRows ?? 0,
+                          errors: r.error ? [r.error] : [],
+                          completedAt: new Date().toISOString(),
+                        });
+                      } finally {
+                        setSyncingDirection(null);
+                      }
+                    }}
+                  >
+                    {syncingDirection === 'server-pull' ? 'Mirroring...' : 'Mirror to Backup Server'}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={syncingDirection !== null}
+                    onClick={async () => {
+                      setSyncingDirection('server-push');
+                      try {
+                        const r = await triggerBackupServerPush();
+                        setLastSyncInfo({
+                          ok: r.ok,
+                          direction: 'backup-to-primary',
+                          syncedTables: 13,
+                          totalRows: r.pushedRows ?? 0,
+                          errors: r.error ? [r.error] : [],
+                          completedAt: new Date().toISOString(),
+                        });
+                      } finally {
+                        setSyncingDirection(null);
+                      }
+                    }}
+                  >
+                    {syncingDirection === 'server-push' ? 'Pushing...' : 'Push Server → Supabase'}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={dbStatus.activeMode === 'backup-server' ? 'primary' : 'danger'}
+                    onClick={() =>
+                      setActiveSupabaseMode(
+                        dbStatus.activeMode === 'backup-server' ? 'primary' : 'backup-server',
+                      )
+                    }
+                  >
+                    <ShieldAlert className="h-3.5 w-3.5" />
+                    {dbStatus.activeMode === 'backup-server'
+                      ? 'Restore Primary'
+                      : 'Use Backup Server'}
+                  </Button>
+                </>
+              )}
               {dbStatus.backupConfigured && (
                 <>
                   <Button
