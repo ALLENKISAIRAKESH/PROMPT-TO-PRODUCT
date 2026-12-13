@@ -1,4 +1,4 @@
-import { MapPin, Phone } from 'lucide-react';
+import { Mail, MapPin, Phone } from 'lucide-react';
 
 const GOOGLE_COLORS = ['#4285F4', '#EA4335', '#FBBC05', '#34A853'] as const;
 
@@ -73,9 +73,18 @@ export function Footer() {
 
           {/* Column 3 — Need Help? */}
           <div className="space-y-1 md:text-right">
-            <p className="text-xs font-semibold tracking-tight text-white">
-              Need Help? <span className="font-normal text-[#888]">· Student Coordinators</span>
-            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 md:justify-end">
+              <p className="text-xs font-semibold tracking-tight text-white">
+                Need Help? <span className="font-normal text-[#888]">· Student Coordinators</span>
+              </p>
+              <a
+                href="mailto:prompttoproduct.16@gmail.com"
+                className="inline-flex items-center gap-1 text-[11px] text-[#a1a1aa] transition hover:text-white"
+              >
+                <Mail className="h-3 w-3 text-[#EA4335]" />
+                prompttoproduct.16@gmail.com
+              </a>
+            </div>
 
             <div className="grid grid-cols-2 gap-4 text-xs md:inline-grid md:text-left">
               <a
