@@ -1,10 +1,13 @@
 import {
+  ArrowLeftRight,
   Database,
   FileSpreadsheet,
   FileText,
   FolderGit2,
   Lightbulb,
   Lock,
+  RefreshCw,
+  ShieldAlert,
   Unlock,
   UserCheck,
   UserPlus,
@@ -26,11 +29,18 @@ import {
 } from '../../components/ui/primitives';
 import { useHackathonTimer } from '../../contexts/TimerContext';
 import {
+  checkSupabaseHealth,
+  getSupabaseStatus,
+  setActiveSupabaseMode,
+  subscribeSupabaseStatus,
+} from '../../lib/supabase';
+import {
   dashboardService,
   type DashboardMetrics,
   type ProblemStatementProgressItem,
 } from '../../services/dashboardService';
 import { emergencyBackupService } from '../../services/emergencyBackupService';
+import { supabaseFailoverSync, type FailoverSyncResult } from '../../services/supabaseFailoverSync';
 import { timerService } from '../../services/timerService';
 
 interface DomainProgressGroup {
@@ -52,9 +62,19 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [exportingFormat, setExportingFormat] = useState<'excel' | 'pdf' | null>(null);
+  const [dbStatus, setDbStatus] = useState(() => getSupabaseStatus());
+  const [syncingDirection, setSyncingDirection] = useState<string | null>(null);
+  const [lastSyncInfo, setLastSyncInfo] = useState<FailoverSyncResult | null>(() =>
+    supabaseFailoverSync.getLastSync(),
+  );
   const { timerState } = useHackathonTimer();
   const attendanceFrozen = Boolean(timerState.attendance_frozen);
   const submissionsFrozen = Boolean(timerState.submissions_frozen);
+
+  useEffect(() => {
+    const unsub = subscribeSupabaseStatus(() => setDbStatus(getSupabaseStatus()));
+    return unsub;
+  }, []);
 
   useEffect(() => {
     setMetrics(dashboardService.getMetrics());
@@ -297,6 +317,110 @@ export function DashboardPage() {
               {exportingFormat === 'pdf' ? 'Exporting...' : 'Download PDF (.pdf)'}
             </Button>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Primary + Backup Supabase Failover & Synchronization */}
+      <Card>
+        <CardContent className="space-y-4 p-5">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-500">
+                <ArrowLeftRight className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Database Failover &amp; Synchronization
+                  </p>
+                  <Badge variant={dbStatus.activeMode === 'primary' ? 'success' : 'warning'}>
+                    Active: {dbStatus.activeMode === 'primary' ? 'Primary' : 'Backup'}
+                  </Badge>
+                  <Badge variant={dbStatus.primaryHealthy ? 'success' : 'danger'}>
+                    Primary: {dbStatus.primaryConfigured ? (dbStatus.primaryHealthy ? 'Online' : 'Unreachable') : 'Not Set'}
+                  </Badge>
+                  <Badge variant={dbStatus.backupConfigured ? (dbStatus.backupHealthy ? 'success' : 'warning') : 'default'}>
+                    Backup: {dbStatus.backupConfigured ? (dbStatus.backupHealthy ? 'Online' : 'Unreachable') : 'Not Configured'}
+                  </Badge>
+                </div>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {dbStatus.backupConfigured
+                    ? 'Auto-failover switches to Backup Supabase if Primary becomes unreachable. Sync keeps tables aligned across both databases.'
+                    : 'Add VITE_BACKUP_SUPABASE_URL and VITE_BACKUP_SUPABASE_ANON_KEY in .env to enable automatic failover and sync.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void checkSupabaseHealth()}
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Check Health
+              </Button>
+              {dbStatus.backupConfigured && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={syncingDirection !== null}
+                    onClick={async () => {
+                      setSyncingDirection('p2b');
+                      try {
+                        setLastSyncInfo(await supabaseFailoverSync.syncPrimaryToBackup());
+                      } finally {
+                        setSyncingDirection(null);
+                      }
+                    }}
+                  >
+                    {syncingDirection === 'p2b' ? 'Syncing...' : 'Sync Primary → Backup'}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={syncingDirection !== null}
+                    onClick={async () => {
+                      setSyncingDirection('b2p');
+                      try {
+                        setLastSyncInfo(await supabaseFailoverSync.syncBackupToPrimary());
+                      } finally {
+                        setSyncingDirection(null);
+                      }
+                    }}
+                  >
+                    {syncingDirection === 'b2p' ? 'Syncing...' : 'Sync Backup → Primary'}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={dbStatus.activeMode === 'backup' ? 'primary' : 'danger'}
+                    onClick={() =>
+                      setActiveSupabaseMode(dbStatus.activeMode === 'primary' ? 'backup' : 'primary')
+                    }
+                  >
+                    <ShieldAlert className="h-3.5 w-3.5" />
+                    {dbStatus.activeMode === 'primary' ? 'Switch to Backup' : 'Restore Primary'}
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {lastSyncInfo && (
+            <div
+              className={`rounded-lg border px-3 py-2 text-xs ${
+                lastSyncInfo.ok
+                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+              }`}
+            >
+              Last sync ({lastSyncInfo.direction}): {lastSyncInfo.syncedTables} tables,{' '}
+              {lastSyncInfo.totalRows} rows at{' '}
+              {new Date(lastSyncInfo.completedAt).toLocaleTimeString()}.
+              {lastSyncInfo.errors.length > 0 && ` Errors: ${lastSyncInfo.errors.join('; ')}`}
+            </div>
+          )}
         </CardContent>
       </Card>
 
