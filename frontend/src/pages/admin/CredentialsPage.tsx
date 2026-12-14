@@ -11,6 +11,7 @@ import {
   Input,
 } from '../../components/ui/primitives';
 import { useToast } from '../../components/ui/toast';
+import { backupServerUrl } from '../../lib/supabase';
 
 export interface AdminCredentialSlot {
   slot: number;
@@ -59,6 +60,7 @@ export function CredentialsPage() {
   const [slots, setSlots] = useState<AdminCredentialSlot[]>(() => loadCredentialSlots());
   const [visiblePasswords, setVisiblePasswords] = useState<Record<number, boolean>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const updateSlot = (
     slotNum: number,
@@ -100,21 +102,54 @@ export function CredentialsPage() {
     }
   };
 
-  const handleSave = (e: FormEvent) => {
+  const handleSave = async (e: FormEvent) => {
     e.preventDefault();
+    setSaving(true);
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(slots));
-      toast({
-        title: 'Admin credentials saved',
-        description: `Saved ${slots.length} organizer credential ${slots.length === 1 ? 'slot' : 'slots'}.`,
-        type: 'success',
-      });
+      const configuredCount = slots.filter(
+        (s) => s.email.trim() && s.password.trim().length >= 6,
+      ).length;
+
+      try {
+        const res = await fetch(`${backupServerUrl}/api/admin/sync-credentials`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slots }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          provisioned?: string[];
+          errors?: string[];
+        };
+        if (!res.ok || data.errors?.length) {
+          toast({
+            title: 'Saved locally with sync warning',
+            description: data.errors?.join('; ') || 'Could not sync all accounts to Supabase Auth.',
+            type: 'warning',
+          });
+          return;
+        }
+        toast({
+          title: 'Admin credentials saved & synced',
+          description: `Provisioned ${data.provisioned?.length ?? configuredCount} organizer login(s) in Supabase Auth.`,
+          type: 'success',
+        });
+      } catch {
+        toast({
+          title: 'Saved locally only',
+          description: 'Backend server unreachable — start/check Render backend to sync to Supabase Auth.',
+          type: 'warning',
+        });
+      }
     } catch {
       toast({
         title: 'Save failed',
         description: 'Could not persist credential slots.',
         type: 'error',
       });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -276,9 +311,9 @@ export function CredentialsPage() {
         </div>
 
         <div className="flex justify-end">
-          <Button type="submit">
+          <Button type="submit" disabled={saving}>
             <Save className="h-4 w-4" />
-            Save Credentials
+            {saving ? 'Saving & Syncing...' : 'Save Credentials'}
           </Button>
         </div>
       </form>

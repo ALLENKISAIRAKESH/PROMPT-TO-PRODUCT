@@ -474,6 +474,84 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, result.ok ? 200 : 400, result);
   }
 
+  if (pathname === '/api/admin/sync-credentials' && req.method === 'POST') {
+    const body = (await readBody(req)) ?? {};
+    const slots = Array.isArray(body.slots) ? body.slots : [];
+    const targets = [supabaseAdmin, backupSupabaseAdmin].filter(Boolean);
+    if (targets.length === 0) {
+      return sendJson(res, 400, { ok: false, error: 'Supabase service_role not configured on server.' });
+    }
+    const provisioned = [];
+    const errors = [];
+
+    for (const slot of slots) {
+      const email = String(slot?.email ?? '').trim().toLowerCase();
+      const password = String(slot?.password ?? '');
+      const label = String(slot?.label ?? `Co-Organizer ${slot?.slot ?? ''}`).trim() || 'Organizer';
+      const slotNum = Number(slot?.slot ?? 1);
+      if (!email || password.length < 6) continue;
+
+      for (const target of targets) {
+        try {
+          const { data: usersData } = await target.auth.admin.listUsers({ perPage: 1000 });
+          const existing = (usersData?.users ?? []).find(
+            (u) => String(u.email ?? '').toLowerCase() === email,
+          );
+          let uid = existing?.id;
+          if (!uid) {
+            const created = await target.auth.admin.createUser({
+              email,
+              password,
+              email_confirm: true,
+              user_metadata: { name: label, role: 'admin' },
+            });
+            if (created.error) {
+              errors.push(`${email}: ${created.error.message}`);
+              continue;
+            }
+            uid = created.data?.user?.id;
+          } else {
+            const upd = await target.auth.admin.updateUserById(uid, {
+              password,
+              user_metadata: { name: label, role: 'admin' },
+            });
+            if (upd.error) {
+              errors.push(`${email}: ${upd.error.message}`);
+              continue;
+            }
+          }
+
+          if (uid) {
+            const { error: partErr } = await target.from('participants').upsert(
+              {
+                auth_user_id: uid,
+                name: label,
+                email,
+                roll_no: `ADMIN-0${slotNum}`,
+                branch: 'ADMIN',
+                qr_code: `ADMIN-QR-0${slotNum}`,
+                role: 'admin',
+              },
+              { onConflict: 'email', ignoreDuplicates: false },
+            );
+            if (partErr) {
+              errors.push(`${email} participant: ${partErr.message}`);
+            }
+          }
+        } catch (err) {
+          errors.push(`${email}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+      if (!provisioned.includes(email)) provisioned.push(email);
+    }
+
+    return sendJson(res, errors.length === 0 ? 200 : 207, {
+      ok: errors.length === 0,
+      provisioned,
+      errors,
+    });
+  }
+
   // Offline Auth fallback for GoTrue /auth/v1/token & /auth/v1/user
   if (pathname === '/auth/v1/token' && req.method === 'POST') {
     const body = (await readBody(req)) ?? {};
