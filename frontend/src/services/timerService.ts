@@ -41,6 +41,7 @@ async function syncTimerToSupabase(nextState: HackathonTimerState): Promise<void
       attendance_frozen: Boolean(nextState.attendance_frozen),
       submissions_frozen: Boolean(nextState.submissions_frozen),
       committee_visible: nextState.committee_visible ?? true,
+      admin_submissions_locked: Boolean(nextState.admin_submissions_locked),
     });
     if (error && error.message?.toLowerCase().includes('column')) {
       await supabase.from('hackathon_timer').upsert(basePayload);
@@ -260,6 +261,7 @@ export const timerService = {
     attendance_frozen?: boolean;
     submissions_frozen?: boolean;
     committee_visible?: boolean;
+    admin_submissions_locked?: boolean;
   }): HackathonTimerState {
     let result!: HackathonTimerState;
     updateMockDb((draft) => {

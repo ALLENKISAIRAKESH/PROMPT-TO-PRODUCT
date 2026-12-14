@@ -9,10 +9,13 @@ import {
   GitBranch,
   Image as ImageIcon,
   Layers,
+  Lock,
   Plus,
   Save,
   Search,
+  ShieldAlert,
   Star,
+  Unlock,
   Users,
   Video,
   X,
@@ -33,10 +36,14 @@ import {
   Textarea,
 } from '../../components/ui/primitives';
 import { useToast } from '../../components/ui/toast';
+import { isPrimaryOrganizer } from '../../config/primaryOrganizer';
+import { useAdminAuth } from '../../contexts/AdminAuthContext';
+import { useHackathonTimer } from '../../contexts/TimerContext';
 import { formatDateTime } from '../../lib/utils';
 import { evaluationService } from '../../services/evaluationService';
 import { problemsService } from '../../services/problemsService';
 import { submissionsService, type SubmissionTeamRow } from '../../services/submissionsService';
+import { timerService } from '../../services/timerService';
 import type { Evaluation, EvaluationCriterion, Judge, ProblemStatement } from '../../types/admin';
 
 type TeamStatusFilter =
@@ -62,6 +69,18 @@ interface ProblemGroup {
 
 export function SubmissionsPage() {
   const { toast } = useToast();
+  const { admin } = useAdminAuth();
+  const { timerState } = useHackathonTimer();
+  const isPrimary = isPrimaryOrganizer(admin?.email);
+  const submissionsLocked = Boolean(timerState.admin_submissions_locked);
+  const [lockedPopupDismissed, setLockedPopupDismissed] = useState(false);
+
+  useEffect(() => {
+    if (submissionsLocked && !isPrimary) {
+      setLockedPopupDismissed(false);
+    }
+  }, [submissionsLocked, isPrimary]);
+
   const [rows, setRows] = useState<SubmissionTeamRow[]>([]);
   const [problems, setProblems] = useState<ProblemStatement[]>([]);
   const [judges, setJudges] = useState<Judge[]>([]);
@@ -322,8 +341,100 @@ export function SubmissionsPage() {
       ? 'problems'
       : 'evaluate';
 
+  if (submissionsLocked && !isPrimary) {
+    return (
+      <div className="space-y-6">
+        <Dialog
+          open={!lockedPopupDismissed}
+          onClose={() => setLockedPopupDismissed(true)}
+          title="Submissions Locked by Primary Organizer"
+          description="Submissions monitoring is currently restricted."
+        >
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">
+              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
+              <p>
+                Submissions are locked by <strong>Primary Organizer</strong>. Contact Primary
+                Organizer to get access.
+              </p>
+            </div>
+            <div className="flex justify-end">
+              <Button variant="primary" onClick={() => setLockedPopupDismissed(true)}>
+                OK
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+
+        <Card>
+          <CardContent className="flex min-h-[55vh] flex-col items-center justify-center p-8 text-center">
+            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-rose-500/40 bg-rose-500/15 text-rose-400">
+              <Lock className="h-8 w-8" />
+            </div>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+              Submissions Locked by Primary Organizer
+            </h2>
+            <p className="mt-2 max-w-md text-sm text-slate-500 dark:text-slate-400">
+              Submissions are locked by Primary Organizer. Contact Primary Organizer to get access.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
+      {isPrimary && (
+        <Card>
+          <CardContent className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">
+                {submissionsLocked ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Primary Organizer Lock
+                  </p>
+                  <Badge variant={submissionsLocked ? 'danger' : 'success'}>
+                    {submissionsLocked ? 'Enabled (Locked for Others)' : 'Disabled (Open to All)'}
+                  </Badge>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Only Primary Organizer can enable or disable Submissions access for co-organizers.
+                </p>
+              </div>
+            </div>
+            <Button
+              size="sm"
+              variant={submissionsLocked ? 'outline' : 'danger'}
+              onClick={() => {
+                const next = !submissionsLocked;
+                timerService.setWindowFreeze({ admin_submissions_locked: next });
+                toast({
+                  title: next ? 'Submissions locked' : 'Submissions unlocked',
+                  description: next
+                    ? 'Other organizers will see a lock popup and must contact Primary Organizer.'
+                    : 'All organizers can now access Submissions monitoring.',
+                  type: next ? 'warning' : 'success',
+                });
+              }}
+            >
+              {submissionsLocked ? (
+                <>
+                  <Unlock className="h-3.5 w-3.5" /> Disable Lock
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3.5 w-3.5" /> Enable Lock
+                </>
+              )}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Top Summary + Excel Export */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">

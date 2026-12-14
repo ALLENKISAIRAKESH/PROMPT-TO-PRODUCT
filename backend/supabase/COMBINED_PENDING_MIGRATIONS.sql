@@ -222,3 +222,7 @@ create policy "team_members_select" on public.team_members
     public.is_admin()
     or team_id = public.ptp_my_team_id()
   );
+
+-- 6. Primary Organizer lock flag for Admin Submissions Monitoring
+alter table public.hackathon_timer
+  add column if not exists admin_submissions_locked boolean not null default false;

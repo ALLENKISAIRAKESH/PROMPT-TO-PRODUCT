@@ -1,4 +1,4 @@
-﻿-- FULL SUPABASE SCHEMA SETUP (schema.sql + step7a_teams.sql + all migrations in order)
+-- FULL SUPABASE SCHEMA SETUP (schema.sql + step7a_teams.sql + all migrations in order)
 
 
 -- ============================================================================
@@ -3761,3 +3761,9 @@ create policy "team_members_manage_leader_or_admin" on public.team_members
     or public.ptp_is_team_leader(team_id)
   );
 
+
+-- ============================================================================
+-- SOURCE: 20261214215000_ptp_admin_submissions_lock.sql
+-- ============================================================================
+alter table public.hackathon_timer
+  add column if not exists admin_submissions_locked boolean not null default false;
