@@ -14,7 +14,10 @@ begin
   where team_id = old.id;
 
   if v_member_ids is not null and array_length(v_member_ids, 1) > 0 then
-    delete from public.ptp_certificate_jobs where participant_id = any(v_member_ids);
+    delete from public.ptp_certificate_jobs
+    where entitlement_id in (
+      select id from public.ptp_certificate_entitlements where participant_id = any(v_member_ids)
+    );
     delete from public.ptp_certificates where participant_id = any(v_member_ids);
     delete from public.ptp_certificate_entitlements where participant_id = any(v_member_ids);
     delete from public.ptp_attendance_records where participant_id = any(v_member_ids);

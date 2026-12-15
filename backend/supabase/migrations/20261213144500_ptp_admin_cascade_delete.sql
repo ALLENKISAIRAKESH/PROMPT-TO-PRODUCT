@@ -33,7 +33,10 @@ begin
     return jsonb_build_object('ok', false, 'error', 'Cannot delete an admin account.');
   end if;
 
-  delete from public.ptp_certificate_jobs where participant_id = p_participant_id;
+  delete from public.ptp_certificate_jobs
+  where entitlement_id in (
+    select id from public.ptp_certificate_entitlements where participant_id = p_participant_id
+  );
   delete from public.ptp_certificates where participant_id = p_participant_id;
   delete from public.ptp_certificate_entitlements where participant_id = p_participant_id;
   delete from public.ptp_attendance_records where participant_id = p_participant_id;
