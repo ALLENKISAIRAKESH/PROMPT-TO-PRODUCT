@@ -69,3 +69,6 @@ create policy "ptp_seating_allocations_participant_select"
     is_published = true
     and team_id = public.ptp_my_team_id()
   );
+
+grant select, insert, update, delete on public.ptp_seating_rooms to authenticated, service_role;
+grant select, insert, update, delete on public.ptp_seating_allocations to authenticated, service_role;
