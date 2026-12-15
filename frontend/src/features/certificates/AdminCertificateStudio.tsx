@@ -162,6 +162,32 @@ export function AdminCertificateStudio() {
     }
   };
 
+  const [unpublishingNow, setUnpublishingNow] = useState(false);
+
+  const handleQuickUnpublish = async () => {
+    setUnpublishingNow(true);
+    try {
+      const tpl = templates.find((t) => t.id === selectedTemplateId) ?? templates[0];
+      const res = await certificatesApi.setCertificatesReleaseState(
+        false,
+        tpl?.category ?? 'participation',
+      );
+      if (!res.ok) {
+        toast({ title: 'Unpublish failed', description: res.error, type: 'error' });
+        return;
+      }
+      setIsReleased(false);
+      toast({
+        title: 'Certificates Unpublished',
+        description: 'Certificates are now hidden from participant portals.',
+        type: 'success',
+      });
+      await loadAll();
+    } finally {
+      setUnpublishingNow(false);
+    }
+  };
+
   const handlePreviewIssuedCert = async (c: IssuedCertificateRow) => {
     if (!c.storage_key) return;
     setPreviewLoadingId(c.id);
@@ -187,17 +213,21 @@ export function AdminCertificateStudio() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [tpls, sess, jobList, certList, vSettings] = await Promise.all([
+      const [tpls, sess, jobList, certList, vSettings, latestRule] = await Promise.all([
         certificatesApi.listTemplates(),
         attendanceApi.listSessions(),
         certificatesApi.listJobs(),
         certificatesApi.listCertificates(),
         certificatesApi.getVerificationSettings(),
+        certificatesApi.getLatestReleaseRule(),
       ]);
       setTemplates(tpls);
       setSessions(sess);
       setJobs(jobList);
       setCertificates(certList);
+      if (latestRule) {
+        setIsReleased(Boolean(latestRule.is_released));
+      }
       if (tpls.length > 0 && !selectedTemplateId) {
         const published = tpls.find((t) => t.state === 'published');
         if (published) setSelectedTemplateId(published.id);
@@ -219,34 +249,68 @@ export function AdminCertificateStudio() {
     setFields((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)));
   };
 
-  const handlePreviewDraftPdf = async () => {
-    if (!selectedFile) {
-      toast({ title: 'Select a template file first', type: 'warning' });
-      return;
+  const handlePreviewSamplePdf = async (templateOverride?: CertificateTemplate) => {
+    let templateBytes: Uint8Array | null = null;
+    let mimeType: 'image/png' | 'image/jpeg' | 'application/pdf' = 'image/png';
+    let layoutToUse = fields;
+    let titleLabel = 'Sample Certificate Preview (Draft)';
+
+    if (!templateOverride && selectedFile) {
+      const validated = await validateTemplateFile(selectedFile);
+      if (!validated.ok) {
+        toast({ title: 'Invalid file', description: validated.error, type: 'error' });
+        return;
+      }
+      templateBytes = validated.bytes;
+      mimeType = validated.mimeType;
+    } else {
+      const targetTpl =
+        templateOverride ??
+        templates.find((t) => t.id === selectedTemplateId) ??
+        templates[0];
+      if (!targetTpl) {
+        toast({ title: 'Upload or select a template first', type: 'warning' });
+        return;
+      }
+      templateBytes = await certificatesApi.downloadTemplateBytes(targetTpl.storage_key);
+      if (!templateBytes) {
+        toast({
+          title: 'Unable to load template file',
+          description: 'Could not download template from storage.',
+          type: 'error',
+        });
+        return;
+      }
+      mimeType = targetTpl.mime_type;
+      if (Array.isArray(targetTpl.layout_json) && targetTpl.layout_json.length > 0 && templateOverride) {
+        layoutToUse = targetTpl.layout_json;
+      }
+      titleLabel = `Sample Preview — ${targetTpl.name} (v${targetTpl.version})`;
     }
-    const validated = await validateTemplateFile(selectedFile);
-    if (!validated.ok) {
-      toast({ title: 'Invalid file', description: validated.error, type: 'error' });
-      return;
-    }
+
     const pdfBytes = await renderCertificatePdf({
-      templateBytes: validated.bytes,
-      mimeType: validated.mimeType,
-      fields,
+      templateBytes,
+      mimeType,
+      fields: layoutToUse,
       values: {
         recipientName: 'Alex Rivera (Sample)',
         teamDisplay: 'HS-1024 — Team PromptCraft',
-        publicId: 'PTP-PART-2026-DRAFTPREVIEW',
+        publicId: 'PTP-PART-2026-SAMPLE01',
         issueDate: 'Dec 16, 2026',
         eventName: 'Prompt to Product',
         category: 'Participation',
       },
-      verifyUrl: `${window.location.origin}/verify?id=DRAFT-PREVIEW`,
+      verifyUrl: `${window.location.origin}/verify?id=SAMPLE-PREVIEW`,
       draftWatermark: true,
     });
     const blob = new Blob([pdfBytes.slice().buffer], { type: 'application/pdf' });
     const url = URL.createObjectURL(blob);
-    window.open(url, '_blank', 'noopener,noreferrer');
+    setPreviewCert({
+      title: titleLabel,
+      subtitle: 'Sample Participant · HS-1024 — Team PromptCraft',
+      pdfUrl: url,
+      publicId: 'SAMPLE-PREVIEW',
+    });
   };
 
   const handlePublishTemplate = async () => {
@@ -390,14 +454,35 @@ export function AdminCertificateStudio() {
             {issuingNow ? 'Issuing...' : 'Issue Certificates'}
           </Button>
           <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void handlePreviewSamplePdf()}
+            disabled={loading}
+          >
+            <Eye className="h-3.5 w-3.5" />
+            Sample Preview
+          </Button>
+          <Button
             variant="primary"
             size="sm"
             onClick={() => void handleQuickPublish()}
-            disabled={publishingNow || issuingNow || loading}
+            disabled={publishingNow || issuingNow || unpublishingNow || loading}
           >
             <Upload className="h-3.5 w-3.5" />
             {publishingNow ? 'Publishing...' : isReleased ? 'Published' : 'Publish Certificates'}
           </Button>
+          {isReleased && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void handleQuickUnpublish()}
+              disabled={unpublishingNow || publishingNow || issuingNow || loading}
+              className="border-rose-500/40 text-rose-300 hover:bg-rose-500/10"
+            >
+              <ShieldAlert className="h-3.5 w-3.5" />
+              {unpublishingNow ? 'Unpublishing...' : 'Unpublish'}
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={() => void loadAll()} disabled={loading}>
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -678,8 +763,8 @@ export function AdminCertificateStudio() {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => void handlePreviewDraftPdf()}>
-                <Eye className="h-4 w-4" /> Preview DRAFT PDF
+              <Button variant="outline" onClick={() => void handlePreviewSamplePdf()}>
+                <Eye className="h-4 w-4" /> Sample Preview (PDF)
               </Button>
               <Button onClick={() => void handlePublishTemplate()} disabled={publishingTemplate}>
                 <FileCheck className="h-4 w-4" />
@@ -694,7 +779,7 @@ export function AdminCertificateStudio() {
                   {templates.map((t) => (
                     <div
                       key={t.id}
-                      className="flex items-center justify-between rounded-lg border border-[#222] px-3 py-2 text-xs"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[#222] px-3 py-2 text-xs"
                     >
                       <div>
                         <p className="font-semibold text-white">
@@ -704,9 +789,18 @@ export function AdminCertificateStudio() {
                           {t.category} · {t.mime_type}
                         </p>
                       </div>
-                      <Badge variant={t.state === 'published' ? 'success' : 'default'}>
-                        {t.state}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void handlePreviewSamplePdf(t)}
+                        >
+                          <Eye className="h-3 w-3" /> Sample
+                        </Button>
+                        <Badge variant={t.state === 'published' ? 'success' : 'default'}>
+                          {t.state}
+                        </Badge>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -822,10 +916,23 @@ export function AdminCertificateStudio() {
               </label>
             </div>
 
-            <Button onClick={() => void handlePublishRules()} disabled={publishingRules}>
-              <CheckCircle2 className="h-4 w-4" />
-              {publishingRules ? 'Evaluating & Enqueueing...' : 'Save Rules & Evaluate Eligibility'}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => void handlePublishRules()} disabled={publishingRules}>
+                <CheckCircle2 className="h-4 w-4" />
+                {publishingRules ? 'Evaluating & Enqueueing...' : 'Save Rules & Evaluate Eligibility'}
+              </Button>
+              {isReleased && (
+                <Button
+                  variant="outline"
+                  onClick={() => void handleQuickUnpublish()}
+                  disabled={unpublishingNow}
+                  className="border-rose-500/40 text-rose-300 hover:bg-rose-500/10"
+                >
+                  <ShieldAlert className="h-4 w-4" />
+                  {unpublishingNow ? 'Unpublishing...' : 'Unpublish Certificates'}
+                </Button>
+              )}
+            </div>
           </CardContent>
         </Card>
       )}
@@ -898,7 +1005,25 @@ export function AdminCertificateStudio() {
                         {j.attempts}/{j.max_attempts}
                       </td>
                       <td className="py-2 pr-3 text-rose-300">{j.last_error ?? '—'}</td>
-                      <td className="py-2 text-right">
+                      <td className="py-2 text-right space-x-2">
+                        {j.status === 'succeeded' && (() => {
+                          const matchedCert = certificates.find(
+                            (c) =>
+                              c.public_id === String(j.snapshot_json?.publicId ?? '') &&
+                              Boolean(c.storage_key),
+                          );
+                          return matchedCert ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={previewLoadingId === matchedCert.id}
+                              onClick={() => void handlePreviewIssuedCert(matchedCert)}
+                            >
+                              <Eye className="h-3 w-3" />{' '}
+                              {previewLoadingId === matchedCert.id ? 'Loading...' : 'View Certificate'}
+                            </Button>
+                          ) : null;
+                        })()}
                         {(j.status === 'failed' || j.status === 'cancelled') && (
                           <Button
                             size="sm"
@@ -991,7 +1116,7 @@ export function AdminCertificateStudio() {
                                 onClick={() => void handlePreviewIssuedCert(c)}
                               >
                                 <Eye className="h-3 w-3" />{' '}
-                                {previewLoadingId === c.id ? 'Loading...' : 'Preview'}
+                                {previewLoadingId === c.id ? 'Loading...' : 'View Certificate'}
                               </Button>
                             )}
                             <Button

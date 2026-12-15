@@ -216,6 +216,53 @@ export const certificatesApi = {
     return data as CertificateTemplate[];
   },
 
+  async downloadTemplateBytes(storageKey: string): Promise<Uint8Array | null> {
+    if (!isSupabaseConfigured || !supabase || !storageKey) return null;
+    const { data, error } = await supabase.storage
+      .from('ptp-certificate-templates')
+      .download(storageKey);
+    if (error || !data) return null;
+    return new Uint8Array(await data.arrayBuffer());
+  },
+
+  async getLatestReleaseRule(
+    category = 'participation',
+    eventId = DEFAULT_EVENT_ID,
+  ): Promise<{ id: string; is_released: boolean; version: number } | null> {
+    if (!isSupabaseConfigured || !supabase) return null;
+    const { data, error } = await supabase
+      .from('ptp_certificate_rules')
+      .select('id, is_released, version')
+      .eq('event_id', eventId)
+      .eq('category', category)
+      .order('version', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error || !data) return null;
+    return data as { id: string; is_released: boolean; version: number };
+  },
+
+  async setCertificatesReleaseState(
+    isReleased: boolean,
+    category = 'participation',
+    eventId = DEFAULT_EVENT_ID,
+  ): Promise<{ ok: true } | { ok: false; error: string }> {
+    if (!isSupabaseConfigured || !supabase) return { ok: false, error: 'Supabase not configured.' };
+    const latest = await this.getLatestReleaseRule(category, eventId);
+    if (!latest) {
+      return {
+        ok: false,
+        error: 'No certificate release rule found yet. Save Rules & Evaluate Eligibility first.',
+      };
+    }
+    const { error } = await supabase
+      .from('ptp_certificate_rules')
+      .update({ is_released: isReleased })
+      .eq('id', latest.id);
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  },
+
   async publishRulesAndRelease(params: {
     category: string;
     templateId: string;
