@@ -30,7 +30,7 @@ import { useToast } from '../../components/ui/toast';
 import { attendanceApi } from './attendanceApi';
 import {
   downloadAttendanceSignSheetPdf,
-  downloadCheckInAttendancePdf,
+  downloadSessionAttendancePdf,
 } from './attendanceSignSheetPdf';
 import { exportAttendancePdf, exportAttendanceXlsx, parseTeamQrPayload } from './attendanceUtils';
 import type {
@@ -854,20 +854,30 @@ export function AdminAttendanceConsole() {
                     variant="outline"
                     size="sm"
                     onClick={async () => {
-                      if (item.slug === 'checkin') {
+                      const subtitleMap: Record<
+                        string,
+                        'Check-in Attendance' | 'Morning Attendance' | 'Afternoon Attendance'
+                      > = {
+                        checkin: 'Check-in Attendance',
+                        p1: 'Morning Attendance',
+                        p2: 'Afternoon Attendance',
+                      };
+                      const subtitle = subtitleMap[item.slug];
+                      if (subtitle) {
                         try {
-                          const count = await downloadCheckInAttendancePdf(
-                            targetRows,
-                            'ptp-attendance-checkin.pdf',
-                          );
+                          const count = await downloadSessionAttendancePdf(targetRows, {
+                            subtitle,
+                            fileName: `ptp-attendance-${item.slug}.pdf`,
+                            sessionLabel: item.label,
+                          });
                           toast({
-                            title: 'Check-in Attendance PDF Downloaded',
-                            description: `Exported ${count} present check-in records.`,
+                            title: `${item.label} Attendance PDF Downloaded`,
+                            description: `Exported ${count} present ${item.label} records.`,
                             type: 'success',
                           });
                         } catch (err) {
                           toast({
-                            title: 'Check-in Export Failed',
+                            title: `${item.label} Export Failed`,
                             description:
                               err instanceof Error ? err.message : 'Unable to generate PDF.',
                             type: 'error',

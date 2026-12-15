@@ -386,18 +386,22 @@ export async function downloadAttendanceSignSheetPdf(
 }
 
 /**
- * Generates and downloads the Check-in Attendance PDF matching
- * `Prompt to Product_Check-in Attendance Sign sheet.docx` (MLRITM banner,
- * centered title block with "Check-in Attendance", Date line, and 5-column
- * bordered table: S.No | Team Name | Name | Roll No | Dept).
+ * Generates and downloads an official session attendance PDF matching the
+ * Check-in / Morning (P1) / Afternoon (P2) Attendance `.docx` templates
+ * (MLRITM banner, centered title block, Date line, and 5-column bordered
+ * table: S.No | Team Name | Name | Roll No | Dept).
  */
-export async function downloadCheckInAttendancePdf(
+export async function downloadSessionAttendancePdf(
   records: AttendanceRecordRow[],
-  fileName = 'ptp-attendance-checkin.pdf',
+  options: {
+    subtitle: 'Check-in Attendance' | 'Morning Attendance' | 'Afternoon Attendance';
+    fileName: string;
+    sessionLabel: string;
+  },
 ): Promise<number> {
   const presentRecords = records.filter((r) => r.state === 'present');
   if (presentRecords.length === 0) {
-    throw new Error('No present Check-in attendance records found to export.');
+    throw new Error(`No present ${options.sessionLabel} attendance records found to export.`);
   }
 
   const participantIds = Array.from(new Set(presentRecords.map((r) => r.participant_id)));
@@ -461,10 +465,10 @@ export async function downloadCheckInAttendancePdf(
   ];
 
   await renderOfficialTablePdf({
-    subtitle: 'Check-in Attendance',
+    subtitle: options.subtitle,
     columns,
     rows: enriched.map((r, idx) => [String(idx + 1), r.teamName, r.name, r.rollNo, r.dept]),
-    fileName,
+    fileName: options.fileName,
   });
 
   return enriched.length;
