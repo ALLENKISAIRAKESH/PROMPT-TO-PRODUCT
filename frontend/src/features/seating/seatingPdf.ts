@@ -22,9 +22,10 @@ function triggerPdfDownload(bytes: Uint8Array, fileName: string): void {
 }
 
 /**
- * Exports either a Consolidated PDF (all rooms sequentially) or a Room-wise PDF
- * (each room starts on a fresh page) with Room Number, Team ID, Team Name,
- * Domain, and Member Count.
+ * Exports either a Consolidated PDF or Room-wise PDF matching the official
+ * Attendance template format (MLRITM + IIC banner, centered title block,
+ * Date line, and bordered 6-column table:
+ * S.No | Room No | Team ID | Team Name | Domain | Members).
  */
 export async function downloadSeatingArrangementPdf(params: {
   rooms: SeatingRoom[];
@@ -37,49 +38,102 @@ export async function downloadSeatingArrangementPdf(params: {
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
-  const pageWidth = 595.28; // A4 portrait
+  let bannerImage: Awaited<ReturnType<typeof pdfDoc.embedPng>> | null = null;
+  try {
+    const res = await fetch('/logos/mlritm-attendance-banner.png');
+    if (res.ok) {
+      const imgBytes = await res.arrayBuffer();
+      bannerImage = await pdfDoc.embedPng(imgBytes);
+    }
+  } catch {
+    bannerImage = null;
+  }
+
+  // A4 Portrait: 595.28 x 841.89 pt (matching official Attendance template)
+  const pageWidth = 595.28;
   const pageHeight = 841.89;
-  const marginX = 42;
+  const marginX = 56;
   const usableWidth = pageWidth - marginX * 2;
-  const marginBottom = 42;
+  const marginBottom = 48;
 
   const colWidths = [
-    usableWidth * 0.16, // Room
+    usableWidth * 0.09, // S.No
+    usableWidth * 0.15, // Room No
     usableWidth * 0.14, // Team ID
-    usableWidth * 0.28, // Team Name
-    usableWidth * 0.28, // Domain
-    usableWidth * 0.14, // Members
+    usableWidth * 0.27, // Team Name
+    usableWidth * 0.24, // Domain
+    usableWidth * 0.11, // Members
   ];
-  const headers = ['Room No', 'Team ID', 'Team Name', 'Domain', 'Members'];
+  const headers = ['S.No', 'Room No', 'Team ID', 'Team Name', 'Domain', 'Members'];
 
-  const borderColor = rgb(0.18, 0.18, 0.18);
-  const headerFill = rgb(0.93, 0.95, 0.98);
+  const borderColor = rgb(0.15, 0.15, 0.15);
+  const headerFill = rgb(0.95, 0.96, 0.98);
   const textColor = rgb(0.08, 0.08, 0.08);
   const rowHeight = 22;
   const headerRowHeight = 24;
+  const dateStr = new Date().toLocaleDateString('en-GB'); // DD/MM/YYYY
 
-  const drawDocBanner = (page: ReturnType<typeof pdfDoc.addPage>, subtitle: string): number => {
-    let y = pageHeight - 36;
-    const title = 'Prompt to Product (PTP-2026) — Seating Arrangement';
-    const tw = fontBold.widthOfTextAtSize(title, 13);
-    page.drawText(title, {
-      x: (pageWidth - tw) / 2,
+  const drawPageHeader = (
+    page: ReturnType<typeof pdfDoc.addPage>,
+    subtitleLine: string,
+    rightMeta?: string,
+  ): number => {
+    let y = pageHeight - 28;
+
+    if (bannerImage) {
+      const scaled = bannerImage.scaleToFit(usableWidth, 105);
+      const imgX = marginX + (usableWidth - scaled.width) / 2;
+      page.drawImage(bannerImage, {
+        x: imgX,
+        y: y - scaled.height,
+        width: scaled.width,
+        height: scaled.height,
+      });
+      y -= scaled.height + 14;
+    } else {
+      y -= 10;
+    }
+
+    const centeredLines = [
+      { text: 'Prompt to Product: Anybody Can Code', bold: true, size: 12 },
+      { text: 'Hackathon', bold: true, size: 11.5 },
+      { text: subtitleLine, bold: true, size: 11.5 },
+    ];
+
+    for (const line of centeredLines) {
+      const activeFont = line.bold ? fontBold : font;
+      const w = activeFont.widthOfTextAtSize(line.text, line.size);
+      page.drawText(line.text, {
+        x: (pageWidth - w) / 2,
+        y,
+        size: line.size,
+        font: activeFont,
+        color: textColor,
+      });
+      y -= 16;
+    }
+
+    y -= 4;
+    page.drawText(`Date: ${dateStr}`, {
+      x: marginX,
       y,
-      size: 13,
+      size: 11,
       font: fontBold,
       color: textColor,
     });
-    y -= 16;
 
-    const sw = font.widthOfTextAtSize(subtitle, 10.5);
-    page.drawText(subtitle, {
-      x: (pageWidth - sw) / 2,
-      y,
-      size: 10.5,
-      font,
-      color: rgb(0.3, 0.3, 0.3),
-    });
-    y -= 20;
+    if (rightMeta) {
+      const rw = fontBold.widthOfTextAtSize(rightMeta, 10.5);
+      page.drawText(rightMeta, {
+        x: pageWidth - marginX - rw,
+        y,
+        size: 10.5,
+        font: fontBold,
+        color: textColor,
+      });
+    }
+
+    y -= 14;
     return y;
   };
 
@@ -110,17 +164,52 @@ export async function downloadSeatingArrangementPdf(params: {
     return topY - headerRowHeight;
   };
 
+  const drawDataRow = (page: ReturnType<typeof pdfDoc.addPage>, y: number, cells: string[]) => {
+    let x = marginX;
+    for (let i = 0; i < cells.length; i++) {
+      const w = colWidths[i];
+      page.drawRectangle({
+        x,
+        y: y - rowHeight,
+        width: w,
+        height: rowHeight,
+        borderColor,
+        borderWidth: 0.65,
+      });
+      const txt = cells[i];
+      if (i === 0 || i === 5) {
+        const cw = font.widthOfTextAtSize(txt, 9);
+        page.drawText(txt, {
+          x: x + (w - cw) / 2,
+          y: y - rowHeight + 7,
+          size: 9,
+          font,
+          color: textColor,
+        });
+      } else {
+        page.drawText(txt, {
+          x: x + 5,
+          y: y - rowHeight + 7,
+          size: 9,
+          font,
+          color: textColor,
+        });
+      }
+      x += w;
+    }
+  };
+
   if (params.mode === 'room-wise') {
     for (const room of sortedRooms) {
       const roomRows = params.allocations
         .filter((a) => a.room_id === room.id)
         .sort((a, b) => a.slot_index - b.slot_index);
 
+      const subtitle = `Seating Arrangement — ${room.room_name}`;
+      const meta = `Capacity: ${roomRows.length}/${room.capacity} Teams`;
+
       let page = pdfDoc.addPage([pageWidth, pageHeight]);
-      let y = drawDocBanner(
-        page,
-        `Room: ${room.room_name} · Allocated: ${roomRows.length} / ${room.capacity} teams`,
-      );
+      let y = drawPageHeader(page, subtitle, meta);
       y = drawTableHeader(page, y);
 
       if (roomRows.length === 0) {
@@ -134,64 +223,32 @@ export async function downloadSeatingArrangementPdf(params: {
         continue;
       }
 
-      for (const item of roomRows) {
+      roomRows.forEach((item, idx) => {
         if (y - rowHeight < marginBottom) {
           page = pdfDoc.addPage([pageWidth, pageHeight]);
-          y = drawDocBanner(page, `Room: ${room.room_name} (continued)`);
+          y = drawPageHeader(page, subtitle, meta);
           y = drawTableHeader(page, y);
         }
 
-        const cells = [
-          fitText(room.room_name, 14),
-          fitText(item.team_code, 12),
-          fitText(item.team_name, 22),
-          fitText(item.domain || 'Unassigned', 22),
+        drawDataRow(page, y, [
+          String(idx + 1),
+          fitText(room.room_name, 12),
+          fitText(item.team_code, 10),
+          fitText(item.team_name, 20),
+          fitText(item.domain || 'Unassigned', 18),
           String(item.member_count),
-        ];
-
-        let x = marginX;
-        for (let i = 0; i < cells.length; i++) {
-          const w = colWidths[i];
-          page.drawRectangle({
-            x,
-            y: y - rowHeight,
-            width: w,
-            height: rowHeight,
-            borderColor,
-            borderWidth: 0.6,
-          });
-          const txt = cells[i];
-          if (i === 4) {
-            const cw = font.widthOfTextAtSize(txt, 9);
-            page.drawText(txt, {
-              x: x + (w - cw) / 2,
-              y: y - rowHeight + 7,
-              size: 9,
-              font,
-              color: textColor,
-            });
-          } else {
-            page.drawText(txt, {
-              x: x + 5,
-              y: y - rowHeight + 7,
-              size: 9,
-              font,
-              color: textColor,
-            });
-          }
-          x += w;
-        }
+        ]);
         y -= rowHeight;
-      }
+      });
     }
   } else {
+    const subtitle = 'Seating Arrangement (Consolidated)';
+    const meta = `Total: ${params.allocations.length} Teams`;
     let page = pdfDoc.addPage([pageWidth, pageHeight]);
-    let y = drawDocBanner(
-      page,
-      `Consolidated Allocation · ${params.allocations.length} teams across ${sortedRooms.length} rooms`,
-    );
+    let y = drawPageHeader(page, subtitle, meta);
     y = drawTableHeader(page, y);
 
+    let sno = 1;
     for (const room of sortedRooms) {
       const roomRows = params.allocations
         .filter((a) => a.room_id === room.id)
@@ -200,50 +257,18 @@ export async function downloadSeatingArrangementPdf(params: {
       for (const item of roomRows) {
         if (y - rowHeight < marginBottom) {
           page = pdfDoc.addPage([pageWidth, pageHeight]);
-          y = drawDocBanner(page, 'Consolidated Allocation (continued)');
+          y = drawPageHeader(page, subtitle, meta);
           y = drawTableHeader(page, y);
         }
 
-        const cells = [
-          fitText(room.room_name, 14),
-          fitText(item.team_code, 12),
-          fitText(item.team_name, 22),
-          fitText(item.domain || 'Unassigned', 22),
+        drawDataRow(page, y, [
+          String(sno++),
+          fitText(room.room_name, 12),
+          fitText(item.team_code, 10),
+          fitText(item.team_name, 20),
+          fitText(item.domain || 'Unassigned', 18),
           String(item.member_count),
-        ];
-
-        let x = marginX;
-        for (let i = 0; i < cells.length; i++) {
-          const w = colWidths[i];
-          page.drawRectangle({
-            x,
-            y: y - rowHeight,
-            width: w,
-            height: rowHeight,
-            borderColor,
-            borderWidth: 0.6,
-          });
-          const txt = cells[i];
-          if (i === 4) {
-            const cw = font.widthOfTextAtSize(txt, 9);
-            page.drawText(txt, {
-              x: x + (w - cw) / 2,
-              y: y - rowHeight + 7,
-              size: 9,
-              font,
-              color: textColor,
-            });
-          } else {
-            page.drawText(txt, {
-              x: x + 5,
-              y: y - rowHeight + 7,
-              size: 9,
-              font,
-              color: textColor,
-            });
-          }
-          x += w;
-        }
+        ]);
         y -= rowHeight;
       }
     }
