@@ -8,6 +8,7 @@ import {
   ExternalLink,
   IdCard,
   Lock,
+  Plus,
   Search,
   Trash2,
   UserMinus,
@@ -35,7 +36,7 @@ import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { attendanceApi } from '../../features/qr-attendance/attendanceApi';
 import { downloadAttendanceSignSheetPdf } from '../../features/qr-attendance/attendanceSignSheetPdf';
 import type { AttendanceRecordRow, AttendanceSession } from '../../features/qr-attendance/types';
-import { participantsService } from '../../services/participantsService';
+import { participantsService, type SpotMemberInput } from '../../services/participantsService';
 import { problemsService } from '../../services/problemsService';
 import { settingsService } from '../../services/settingsService';
 import type { ParticipantView, ProblemStatement, TeamView } from '../../types/admin';
@@ -299,6 +300,68 @@ export function TeamsPage() {
   const [deleteParticipantTarget, setDeleteParticipantTarget] = useState<ParticipantView | null>(null);
   const [attSessions, setAttSessions] = useState<AttendanceSession[]>([]);
   const [attRecords, setAttRecords] = useState<AttendanceRecordRow[]>([]);
+
+  const makeBlankSpotMember = (): SpotMemberInput => ({
+    name: '',
+    roll_no: '',
+    email: '',
+    branch: 'CSE',
+    section: '',
+    phone: '',
+    gender: 'male',
+  });
+  const [spotModalOpen, setSpotModalOpen] = useState(false);
+  const [spotTeamName, setSpotTeamName] = useState('');
+  const [spotProblemId, setSpotProblemId] = useState('');
+  const [spotIsFormed, setSpotIsFormed] = useState(true);
+  const [spotMembers, setSpotMembers] = useState<SpotMemberInput[]>(() => [
+    makeBlankSpotMember(),
+    makeBlankSpotMember(),
+    makeBlankSpotMember(),
+    makeBlankSpotMember(),
+  ]);
+  const [creatingSpotTeam, setCreatingSpotTeam] = useState(false);
+
+  const resetSpotForm = () => {
+    setSpotTeamName('');
+    setSpotProblemId('');
+    setSpotIsFormed(true);
+    setSpotMembers([
+      makeBlankSpotMember(),
+      makeBlankSpotMember(),
+      makeBlankSpotMember(),
+      makeBlankSpotMember(),
+    ]);
+  };
+
+  const handleCreateSpotTeam = async (e: FormEvent) => {
+    e.preventDefault();
+    setCreatingSpotTeam(true);
+    try {
+      const { teamCode } = await participantsService.createSpotTeam({
+        teamName: spotTeamName,
+        problemStatementId: spotProblemId || null,
+        isFormed: spotIsFormed,
+        members: spotMembers,
+      });
+      toast({
+        title: 'Spot Registration Team Created',
+        description: `${spotTeamName.trim()} (${teamCode}) has been added.`,
+        type: 'success',
+      });
+      setSpotModalOpen(false);
+      resetSpotForm();
+      await refresh();
+    } catch (err) {
+      toast({
+        title: 'Spot Registration Failed',
+        description: err instanceof Error ? err.message : 'Unable to create spot team.',
+        type: 'error',
+      });
+    } finally {
+      setCreatingSpotTeam(false);
+    }
+  };
 
   const refresh = async () => {
     const [pList, lList, tList, sessionsList, recordsList] = await Promise.all([
@@ -585,6 +648,15 @@ export function TeamsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            onClick={() => {
+              resetSpotForm();
+              setSpotModalOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" />
+            Spot Registration Team
+          </Button>
           <Button
             variant="outline"
             onClick={() => {
@@ -1136,6 +1208,181 @@ export function TeamsPage() {
             </p>
           </div>
         )}
+      </Dialog>
+
+      {/* Spot Registration Team Creation Dialog */}
+      <Dialog
+        open={spotModalOpen}
+        onClose={() => {
+          if (!creatingSpotTeam) setSpotModalOpen(false);
+        }}
+        title="Spot Registration — Create Team"
+        maxWidthClass="max-w-3xl"
+      >
+        <form onSubmit={(e) => void handleCreateSpotTeam(e)} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                Team Name *
+              </label>
+              <Input
+                required
+                placeholder="e.g. Spot Innovators"
+                value={spotTeamName}
+                onChange={(e) => setSpotTeamName(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                Problem Statement (Optional)
+              </label>
+              <Select
+                value={spotProblemId}
+                onChange={(e) => setSpotProblemId(e.target.value)}
+              >
+                <option value="">Not selected</option>
+                {problems.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.code}: {p.title}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={spotIsFormed}
+              onChange={(e) => setSpotIsFormed(e.target.checked)}
+              className="h-4 w-4 accent-emerald-500"
+            />
+            <span>Mark team as Complete / Submitted (includes team in Attendance Sign Sheet PDF)</span>
+          </label>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Team Members ({spotMembers.length}/{limits.max}) — Member 1 is Team Leader
+              </p>
+              {spotMembers.length < limits.max && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSpotMembers((prev) => [...prev, makeBlankSpotMember()])}
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Member
+                </Button>
+              )}
+            </div>
+
+            <div className="max-h-[45vh] space-y-2.5 overflow-y-auto pr-1">
+              {spotMembers.map((member, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/60"
+                >
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-300">
+                      {idx === 0 ? 'Member 1 (Team Leader)' : `Member ${idx + 1}`}
+                    </span>
+                    {spotMembers.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSpotMembers((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="text-xs text-rose-500 hover:text-rose-400 cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <Input
+                      required={idx === 0}
+                      placeholder="Full Name *"
+                      value={member.name}
+                      onChange={(e) =>
+                        setSpotMembers((prev) =>
+                          prev.map((m, i) => (i === idx ? { ...m, name: e.target.value } : m)),
+                        )
+                      }
+                    />
+                    <Input
+                      required={idx === 0}
+                      placeholder="Roll No * (e.g. 247Y1A0501)"
+                      value={member.roll_no}
+                      onChange={(e) =>
+                        setSpotMembers((prev) =>
+                          prev.map((m, i) => (i === idx ? { ...m, roll_no: e.target.value } : m)),
+                        )
+                      }
+                    />
+                    <Input
+                      type="email"
+                      placeholder="Email (optional)"
+                      value={member.email}
+                      onChange={(e) =>
+                        setSpotMembers((prev) =>
+                          prev.map((m, i) => (i === idx ? { ...m, email: e.target.value } : m)),
+                        )
+                      }
+                    />
+                    <Input
+                      placeholder="Branch / Dept (e.g. CSE)"
+                      value={member.branch}
+                      onChange={(e) =>
+                        setSpotMembers((prev) =>
+                          prev.map((m, i) => (i === idx ? { ...m, branch: e.target.value } : m)),
+                        )
+                      }
+                    />
+                    <Input
+                      placeholder="Phone"
+                      value={member.phone}
+                      onChange={(e) =>
+                        setSpotMembers((prev) =>
+                          prev.map((m, i) => (i === idx ? { ...m, phone: e.target.value } : m)),
+                        )
+                      }
+                    />
+                    <Select
+                      value={member.gender}
+                      onChange={(e) =>
+                        setSpotMembers((prev) =>
+                          prev.map((m, i) =>
+                            i === idx
+                              ? { ...m, gender: e.target.value === 'female' ? 'female' : 'male' }
+                              : m,
+                          ),
+                        )
+                      }
+                    >
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                    </Select>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={creatingSpotTeam}
+              onClick={() => setSpotModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={creatingSpotTeam}>
+              {creatingSpotTeam ? 'Creating Team...' : 'Create Spot Team'}
+            </Button>
+          </div>
+        </form>
       </Dialog>
     </div>
   );

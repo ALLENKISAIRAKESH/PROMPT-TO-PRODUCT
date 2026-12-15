@@ -1,7 +1,24 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import type { ParticipantView, Team, TeamView } from '../types/admin';
+import type { Participant, ParticipantView, Team, TeamMember, TeamView } from '../types/admin';
 import { exportRowsToExcel, exportRowsToPdf } from './excelExport';
 import { getMockDb, pushActivity, subscribeMockDb, updateMockDb } from './mockStore';
+
+export interface SpotMemberInput {
+  name: string;
+  roll_no: string;
+  email: string;
+  branch: string;
+  section?: string;
+  phone: string;
+  gender: 'male' | 'female';
+}
+
+export interface CreateSpotTeamInput {
+  teamName: string;
+  problemStatementId?: string | null;
+  isFormed?: boolean;
+  members: SpotMemberInput[];
+}
 
 export function buildParticipantViews(): ParticipantView[] {
   const db = getMockDb();
@@ -343,6 +360,185 @@ export const participantsService = {
     } else {
       exportRowsToExcel(rows, 'Team Leaders', 'ptp-team-leaders.xlsx');
     }
+  },
+
+  async createSpotTeam(input: CreateSpotTeamInput): Promise<{ teamId: string; teamCode: string }> {
+    const teamName = input.teamName.trim();
+    if (!teamName) {
+      throw new Error('Team name is required.');
+    }
+    const validMembers = input.members.filter((m) => m.name.trim() && m.roll_no.trim());
+    if (validMembers.length === 0) {
+      throw new Error('At least 1 member (Team Leader) with Name and Roll No is required.');
+    }
+
+    const randSuffix = () => Math.random().toString(36).slice(2, 6).toUpperCase();
+    const teamCode = `HS-${1000 + Math.floor(Math.random() * 9000)}`;
+    const isFormed = input.isFormed ?? true;
+    const problemStatementId = input.problemStatementId || null;
+
+    const preparedMembers = validMembers.map((m) => {
+      const cleanRoll = m.roll_no.trim().toUpperCase();
+      const safeRollSlug = cleanRoll.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const email = m.email.trim().toLowerCase() || `${safeRollSlug || randSuffix().toLowerCase()}@spot.ptp.local`;
+      return {
+        name: m.name.trim(),
+        roll_no: cleanRoll,
+        email,
+        college: 'MLRITM',
+        branch: m.branch.trim() || 'CSE',
+        section: (m.section ?? '').trim(),
+        gender: m.gender === 'female' ? ('female' as const) : ('male' as const),
+        phone: m.phone.trim(),
+        qr_code: `HS-${cleanRoll.replace(/[^A-Z0-9]/g, '')}-${randSuffix()}`,
+        id_card_status: 'generated' as const,
+        role: 'participant' as const,
+      };
+    });
+
+    // Check duplicate roll numbers / emails inside the form itself
+    const seenRolls = new Set<string>();
+    const seenEmails = new Set<string>();
+    for (const m of preparedMembers) {
+      if (seenRolls.has(m.roll_no)) {
+        throw new Error(`Duplicate Roll No in form: ${m.roll_no}`);
+      }
+      if (seenEmails.has(m.email)) {
+        throw new Error(`Duplicate Email in form: ${m.email}`);
+      }
+      seenRolls.add(m.roll_no);
+      seenEmails.add(m.email);
+    }
+
+    let createdTeamId = `team-spot-${Date.now()}`;
+    let createdParticipants: Participant[] = [];
+    let createdMemberships: TeamMember[] = [];
+    let createdTeamRow: Team | null = null;
+
+    if (isSupabaseConfigured && supabase) {
+      const insertedParticipantIds: string[] = [];
+      try {
+        const { data: partRows, error: partErr } = await supabase
+          .from('participants')
+          .insert(preparedMembers)
+          .select('*');
+
+        if (partErr || !partRows || partRows.length === 0) {
+          throw new Error(partErr?.message || 'Failed to create spot registration participants.');
+        }
+
+        createdParticipants = partRows as Participant[];
+        for (const p of createdParticipants) insertedParticipantIds.push(p.id);
+
+        const leaderId = createdParticipants[0].id;
+        const { data: teamData, error: teamErr } = await supabase
+          .from('teams')
+          .insert({
+            name: teamName,
+            code: teamCode,
+            leader_id: leaderId,
+            problem_statement_id: problemStatementId,
+            is_formed: isFormed,
+          })
+          .select('*')
+          .single();
+
+        if (teamErr || !teamData) {
+          throw new Error(teamErr?.message || 'Failed to create spot registration team.');
+        }
+
+        createdTeamRow = teamData as Team;
+        createdTeamId = createdTeamRow.id;
+
+        const memberInserts = createdParticipants.map((p, idx) => ({
+          team_id: createdTeamId,
+          participant_id: p.id,
+          role: idx === 0 ? ('leader' as const) : ('member' as const),
+        }));
+
+        const { data: tmRows, error: tmErr } = await supabase
+          .from('team_members')
+          .insert(memberInserts)
+          .select('*');
+
+        if (tmErr || !tmRows) {
+          throw new Error(tmErr?.message || 'Failed to link spot registration members to team.');
+        }
+
+        createdMemberships = tmRows as TeamMember[];
+
+        if (problemStatementId) {
+          await supabase
+            .from('problem_statement_selections')
+            .upsert(
+              { team_id: createdTeamId, problem_statement_id: problemStatementId },
+              { onConflict: 'team_id' },
+            );
+        }
+      } catch (err) {
+        // Rollback created rows on partial failure
+        if (createdTeamRow) {
+          await supabase.from('teams').delete().eq('id', createdTeamRow.id);
+        }
+        for (const pid of insertedParticipantIds) {
+          await supabase.from('participants').delete().eq('id', pid).eq('role', 'participant');
+        }
+        throw err;
+      }
+    } else {
+      const now = new Date().toISOString();
+      createdParticipants = preparedMembers.map((m, idx) => ({
+        id: `spot-part-${Date.now()}-${idx}`,
+        name: m.name,
+        email: m.email,
+        college: m.college,
+        branch: m.branch,
+        roll_no: m.roll_no,
+        phone: m.phone,
+        qr_code: m.qr_code,
+        id_card_status: 'generated',
+        avatar_url: null,
+        created_at: now,
+      }));
+      createdTeamRow = {
+        id: createdTeamId,
+        name: teamName,
+        code: teamCode,
+        leader_id: createdParticipants[0].id,
+        problem_statement_id: problemStatementId,
+        created_at: now,
+      };
+      createdMemberships = createdParticipants.map((p, idx) => ({
+        id: `spot-tm-${Date.now()}-${idx}`,
+        team_id: createdTeamId,
+        participant_id: p.id,
+        role: idx === 0 ? ('leader' as const) : ('member' as const),
+        joined_at: now,
+      }));
+    }
+
+    updateMockDb((draft) => {
+      for (const p of createdParticipants) {
+        if (!draft.participants.some((existing) => existing.id === p.id)) {
+          draft.participants.unshift(p);
+        }
+      }
+      if (createdTeamRow && !draft.teams.some((t) => t.id === createdTeamRow!.id)) {
+        draft.teams.unshift(createdTeamRow);
+      }
+      for (const tm of createdMemberships) {
+        if (!draft.team_members.some((existing) => existing.id === tm.id)) {
+          draft.team_members.push(tm);
+        }
+      }
+      pushActivity(draft, {
+        type: 'team_created',
+        title: 'Spot team created',
+        description: `Admin created spot registration team ${teamName} (${teamCode}) with ${createdParticipants.length} members`,
+      });
+    });
+
+    return { teamId: createdTeamId, teamCode };
   },
 
   subscribe(listener: () => void): () => void {
