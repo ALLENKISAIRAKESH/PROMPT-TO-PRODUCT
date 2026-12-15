@@ -7,10 +7,13 @@ import {
   ExternalLink,
   Eye,
   Lock,
+  MessageSquare,
   RefreshCw,
   ShieldX,
+  Star,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { supabase } from '../../lib/supabase';
 import { certificatesApi } from './certificatesApi';
 import { CertificatePreviewModal } from './CertificatePreviewModal';
 import type { MyCertificateItem } from './types';
@@ -21,6 +24,7 @@ const LINKEDIN_VISITED_KEY = 'ptp_tiic_linkedin_visited_v1';
 const LINKEDIN_FOLLOWED_KEY = 'ptp_tiic_linkedin_followed_v1';
 const INSTAGRAM_VISITED_KEY = 'ptp_iic_instagram_visited_v1';
 const INSTAGRAM_FOLLOWED_KEY = 'ptp_iic_instagram_followed_v1';
+const FEEDBACK_SUBMITTED_KEY = 'ptp_event_feedback_submitted_v1';
 
 function readStoredFlag(key: string): boolean {
   try {
@@ -63,8 +67,99 @@ export function ParticipantCertificatesPanel({ hasSubmitted }: ParticipantCertif
   const [followedInstagram, setFollowedInstagram] = useState<boolean>(() =>
     readStoredFlag(INSTAGRAM_FOLLOWED_KEY),
   );
-  const socialUnlocked =
-    visitedLinkedIn && followedLinkedIn && visitedInstagram && followedInstagram;
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState<boolean>(() =>
+    readStoredFlag(FEEDBACK_SUBMITTED_KEY),
+  );
+  const [feedbackRating, setFeedbackRating] = useState<number>(5);
+  const [feedbackText, setFeedbackText] = useState<string>('');
+  const [submittingFeedback, setSubmittingFeedback] = useState<boolean>(false);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
+
+  const allUnlocked =
+    visitedLinkedIn &&
+    followedLinkedIn &&
+    visitedInstagram &&
+    followedInstagram &&
+    feedbackSubmitted;
+
+  useEffect(() => {
+    if (!supabase || feedbackSubmitted) return;
+    let active = true;
+    void (async () => {
+      const { data: sessData } = await supabase.auth.getSession();
+      const email = sessData.session?.user?.email;
+      if (!email) return;
+      const { data } = await supabase
+        .from('ptp_event_feedback')
+        .select('id')
+        .eq('event_id', 'PTP-2026')
+        .eq('participant_email', email.toLowerCase())
+        .maybeSingle();
+      if (active && data) {
+        setFeedbackSubmitted(true);
+        writeStoredFlag(FEEDBACK_SUBMITTED_KEY, true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [feedbackSubmitted]);
+
+  const handleSubmitFeedback = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = feedbackText.trim();
+    if (trimmed.length < 10) {
+      setFeedbackError('Please write at least 10 characters of feedback about the event.');
+      return;
+    }
+    setFeedbackError(null);
+    setSubmittingFeedback(true);
+    try {
+      if (supabase) {
+        const { data: sessData } = await supabase.auth.getSession();
+        const email = sessData.session?.user?.email?.toLowerCase() ?? '';
+        let teamCode = '';
+        let teamName = '';
+        if (sessData.session?.user?.id) {
+          const { data: part } = await supabase
+            .from('participants')
+            .select('id')
+            .eq('auth_user_id', sessData.session.user.id)
+            .maybeSingle();
+          if (part?.id) {
+            const { data: tm } = await supabase
+              .from('team_members')
+              .select('teams(code, name)')
+              .eq('participant_id', part.id)
+              .maybeSingle();
+            const joined = Array.isArray(tm?.teams) ? tm?.teams[0] : tm?.teams;
+            teamCode = (joined as { code?: string } | null)?.code ?? '';
+            teamName = (joined as { name?: string } | null)?.name ?? '';
+          }
+        }
+        const { error: insErr } = await supabase.from('ptp_event_feedback').insert({
+          event_id: 'PTP-2026',
+          team_code: teamCode,
+          team_name: teamName,
+          participant_email: email,
+          rating: feedbackRating,
+          feedback_text: trimmed,
+        });
+        if (
+          insErr &&
+          !insErr.message.toLowerCase().includes('duplicate') &&
+          !insErr.message.toLowerCase().includes('does not exist')
+        ) {
+          setFeedbackError(insErr.message);
+          return;
+        }
+      }
+      setFeedbackSubmitted(true);
+      writeStoredFlag(FEEDBACK_SUBMITTED_KEY, true);
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  };
 
   const handleVisitLinkedIn = () => {
     setVisitedLinkedIn(true);
@@ -216,7 +311,7 @@ export function ParticipantCertificatesPanel({ hasSubmitted }: ParticipantCertif
           {items.some((i) => i.certificate?.status === 'issued') && (
             <div
               className={`rounded-xl border p-4 space-y-3 ${
-                socialUnlocked
+                allUnlocked
                   ? 'border-emerald-500/30 bg-emerald-500/10'
                   : 'border-sky-500/35 bg-sky-500/10'
               }`}
@@ -224,14 +319,14 @@ export function ParticipantCertificatesPanel({ hasSubmitted }: ParticipantCertif
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center rounded-full border border-sky-400/30 bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-300">
-                    {socialUnlocked ? 'Completed' : 'Mandatory Step'}
+                    {allUnlocked ? 'Completed' : 'Mandatory Steps'}
                   </span>
                   <p className="text-sm font-semibold text-white">
-                    Visit &amp; Follow TIIC MLRITM (LinkedIn &amp; Instagram) to Unlock Certificate Download
+                    Complete All 3 Steps to Unlock Certificate Download
                   </p>
                 </div>
                 <p className="text-xs text-[#bbb]">
-                  Visit and follow <strong>both</strong> official pages below, then check both confirmations to unlock View &amp; Download PDF.
+                  Follow TIIC MLRITM on <strong>LinkedIn</strong> &amp; <strong>Instagram</strong>, and submit a short <strong>Event Feedback</strong> below.
                 </p>
               </div>
 
@@ -303,6 +398,72 @@ export function ParticipantCertificatesPanel({ hasSubmitted }: ParticipantCertif
                     </span>
                   </label>
                 </div>
+              </div>
+
+              {/* Step 3: Mandatory Event Feedback */}
+              <div className="rounded-lg border border-white/10 bg-black/30 p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                    <MessageSquare className="h-3.5 w-3.5 text-sky-400" />
+                    3. Short Event Feedback
+                  </span>
+                  {feedbackSubmitted && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                      <CheckCircle2 className="h-3 w-3" /> Feedback Submitted
+                    </span>
+                  )}
+                </div>
+
+                {!feedbackSubmitted ? (
+                  <form onSubmit={(e) => void handleSubmitFeedback(e)} className="space-y-2.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[11px] text-[#aaa] mr-1">Rating:</span>
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setFeedbackRating(star)}
+                          className="p-0.5 cursor-pointer"
+                          aria-label={`Rate ${star} stars`}
+                        >
+                          <Star
+                            className={`h-4 w-4 ${
+                              star <= feedbackRating
+                                ? 'fill-amber-400 text-amber-400'
+                                : 'text-[#555]'
+                            }`}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                    <textarea
+                      rows={2}
+                      required
+                      minLength={10}
+                      maxLength={400}
+                      value={feedbackText}
+                      onChange={(e) => setFeedbackText(e.target.value)}
+                      placeholder="Share a short feedback about Prompt to Product (mentors, problem statements, organization, etc.)..."
+                      className="w-full rounded-md border border-[#333] bg-[#121212] px-3 py-2 text-xs text-white placeholder:text-[#666] focus:border-sky-500 focus:outline-none"
+                    />
+                    {feedbackError && (
+                      <p className="text-[11px] text-rose-400">{feedbackError}</p>
+                    )}
+                    <div className="flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={submittingFeedback}
+                        className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-black hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
+                      >
+                        {submittingFeedback ? 'Submitting...' : 'Submit Feedback'}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <p className="text-xs text-emerald-300">
+                    Thank you! Your team&apos;s event feedback has been recorded.
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -389,19 +550,19 @@ export function ParticipantCertificatesPanel({ hasSubmitted }: ParticipantCertif
                     <button
                       type="button"
                       onClick={() => void handleView(item)}
-                      disabled={!socialUnlocked || previewingId === cert.id}
+                      disabled={!allUnlocked || previewingId === cert.id}
                       title={
-                        !socialUnlocked
-                          ? 'Visit and follow TIIC MLRITM on LinkedIn & Instagram above to unlock'
+                        !allUnlocked
+                          ? 'Complete LinkedIn, Instagram & Event Feedback steps above to unlock'
                           : undefined
                       }
                       className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold ${
-                        !socialUnlocked
+                        !allUnlocked
                           ? 'border-[#2a2a2a] bg-[#111] text-[#666] cursor-not-allowed'
                           : 'border-[#333] bg-[#141414] text-white hover:border-[#555] cursor-pointer'
                       }`}
                     >
-                      {!socialUnlocked ? (
+                      {!allUnlocked ? (
                         <Lock className="h-3.5 w-3.5" />
                       ) : (
                         <Eye className="h-3.5 w-3.5" />
@@ -411,27 +572,27 @@ export function ParticipantCertificatesPanel({ hasSubmitted }: ParticipantCertif
                     <button
                       type="button"
                       onClick={() => void handleDownload(item)}
-                      disabled={!socialUnlocked || downloadingId === cert.id}
+                      disabled={!allUnlocked || downloadingId === cert.id}
                       title={
-                        !socialUnlocked
-                          ? 'Visit and follow TIIC MLRITM on LinkedIn & Instagram above to unlock'
+                        !allUnlocked
+                          ? 'Complete LinkedIn, Instagram & Event Feedback steps above to unlock'
                           : undefined
                       }
                       className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold ${
-                        !socialUnlocked
+                        !allUnlocked
                           ? 'bg-[#222] text-[#777] cursor-not-allowed'
                           : 'bg-[#ededed] text-black hover:bg-white cursor-pointer'
                       }`}
                     >
-                      {!socialUnlocked ? (
+                      {!allUnlocked ? (
                         <Lock className="h-3.5 w-3.5" />
                       ) : (
                         <Download className="h-3.5 w-3.5" />
                       )}
                       {downloadingId === cert.id
                         ? 'Preparing...'
-                        : !socialUnlocked
-                          ? 'Follow LinkedIn & IG to Download'
+                        : !allUnlocked
+                          ? 'Complete Steps to Download'
                           : 'Download PDF'}
                     </button>
                     <a

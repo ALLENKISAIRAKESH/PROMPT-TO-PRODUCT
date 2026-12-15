@@ -3,14 +3,17 @@ import {
   CheckCircle2,
   Eye,
   FileCheck,
+  MessageSquare,
   RefreshCw,
   RotateCcw,
   Settings,
   ShieldAlert,
   Sliders,
+  Star,
   Upload,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { supabase } from '../../lib/supabase';
 import {
   Badge,
   Button,
@@ -39,7 +42,17 @@ import type {
   VerificationSettingsConfig,
 } from './types';
 
-type StudioTab = 'templates' | 'rules' | 'jobs' | 'credentials' | 'verification';
+type StudioTab = 'templates' | 'rules' | 'jobs' | 'credentials' | 'verification' | 'feedback';
+
+interface EventFeedbackRow {
+  id: string;
+  team_code: string;
+  team_name: string;
+  participant_email: string;
+  rating: number;
+  feedback_text: string;
+  created_at: string;
+}
 
 export function AdminCertificateStudio() {
   const { toast } = useToast();
@@ -49,6 +62,7 @@ export function AdminCertificateStudio() {
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
   const [jobs, setJobs] = useState<CertificateJobRow[]>([]);
   const [certificates, setCertificates] = useState<IssuedCertificateRow[]>([]);
+  const [feedbackRows, setFeedbackRows] = useState<EventFeedbackRow[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Template studio state
@@ -227,6 +241,13 @@ export function AdminCertificateStudio() {
       setCertificates(certList);
       if (latestRule) {
         setIsReleased(Boolean(latestRule.is_released));
+      }
+      if (supabase) {
+        const { data: fbData } = await supabase
+          .from('ptp_event_feedback')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (fbData) setFeedbackRows(fbData as EventFeedbackRow[]);
       }
       if (tpls.length > 0) {
         const published = tpls.find((t) => t.state === 'published') ?? tpls[0];
@@ -446,6 +467,7 @@ export function AdminCertificateStudio() {
               { id: 'jobs', label: `Jobs (${jobs.length})`, icon: RefreshCw },
               { id: 'credentials', label: `Credentials (${certificates.length})`, icon: Award },
               { id: 'verification', label: 'Verification Page', icon: Settings },
+              { id: 'feedback', label: `Feedback (${feedbackRows.length})`, icon: MessageSquare },
             ] as const
           ).map((item) => {
             const Icon = item.icon;
@@ -1289,6 +1311,55 @@ export function AdminCertificateStudio() {
               >
                 <Eye className="h-4 w-4" /> Open /verify
               </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {tab === 'feedback' && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Team Event Feedback ({feedbackRows.length})</CardTitle>
+            <CardDescription>
+              Short feedback submitted by teams before unlocking their certificates.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {feedbackRows.map((fb) => (
+                <div
+                  key={fb.id}
+                  className="rounded-xl border border-[#222] bg-[#0b0b0b] p-4 space-y-2 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-white">
+                        {fb.team_name || fb.participant_email}
+                      </span>
+                      {fb.team_code && (
+                        <Badge variant="indigo">{fb.team_code}</Badge>
+                      )}
+                      <span className="text-[#888]">{fb.participant_email}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Star
+                          key={s}
+                          className={`h-3.5 w-3.5 ${
+                            s <= fb.rating ? 'fill-amber-400 text-amber-400' : 'text-[#444]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <p className="text-[#ddd]">{fb.feedback_text}</p>
+                </div>
+              ))}
+              {feedbackRows.length === 0 && (
+                <p className="py-6 text-center text-xs text-[#888]">
+                  No event feedback submitted yet.
+                </p>
+              )}
             </div>
           </CardContent>
         </Card>
