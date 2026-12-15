@@ -244,6 +244,27 @@ async function syncBetweenSupabases(source, target, direction) {
       rows = rows.map((row) => ({
         ...row,
         marked_by: mapAuthId(row.marked_by),
+        corrected_by: mapAuthId(row.corrected_by),
+      }));
+    } else if (table === 'ptp_certificate_templates') {
+      rows = rows.map((row) => ({
+        ...row,
+        created_by: mapAuthId(row.created_by),
+      }));
+    } else if (table === 'ptp_certificate_rules') {
+      rows = rows.map((row) => ({
+        ...row,
+        published_by: mapAuthId(row.published_by),
+      }));
+    } else if (table === 'ptp_certificates') {
+      rows = rows.map((row) => ({
+        ...row,
+        revoked_by: mapAuthId(row.revoked_by),
+      }));
+    } else if (table === 'ptp_verification_settings') {
+      rows = rows.map((row) => ({
+        ...row,
+        updated_by: mapAuthId(row.updated_by),
       }));
     }
     let failed = false;
@@ -256,9 +277,10 @@ async function syncBetweenSupabases(source, target, direction) {
         if (
           table === 'participants' &&
           (upsertErr.message.includes('participants_email_key') ||
-            upsertErr.message.includes('participants_auth_user_id_key'))
+            upsertErr.message.includes('participants_auth_user_id_key') ||
+            upsertErr.message.includes('participants_roll_no_key'))
         ) {
-          // Handle pre-existing rows with same email or auth_user_id but different UUID
+          // Handle pre-existing rows with same email, roll_no, or auth_user_id under a different UUID
           for (const row of chunk) {
             const { error: singleErr } = await target
               .from('participants')
@@ -266,15 +288,96 @@ async function syncBetweenSupabases(source, target, direction) {
             if (
               singleErr &&
               (singleErr.message.includes('participants_email_key') ||
-                singleErr.message.includes('participants_auth_user_id_key'))
+                singleErr.message.includes('participants_auth_user_id_key') ||
+                singleErr.message.includes('participants_roll_no_key'))
             ) {
-              const { id: _omitId, ...rest } = row;
-              const { error: byEmailErr } = await target
+              // Remove conflicting stale rows in target with a different UUID so source UUID wins
+              if (row.roll_no) {
+                await target.from('participants').delete().eq('roll_no', row.roll_no).neq('id', row.id);
+              }
+              if (row.email) {
+                await target.from('participants').delete().eq('email', row.email).neq('id', row.id);
+              }
+              if (row.auth_user_id) {
+                await target.from('participants').delete().eq('auth_user_id', row.auth_user_id).neq('id', row.id);
+              }
+              const { error: retryErr } = await target
                 .from('participants')
-                .update(rest)
-                .eq('email', row.email);
-              if (byEmailErr) {
-                errors.push(`${table} write: ${byEmailErr.message}`);
+                .upsert(row, { onConflict: 'id', ignoreDuplicates: false });
+              if (retryErr) {
+                const { id: _omitId, ...rest } = row;
+                const { error: byEmailErr } = await target
+                  .from('participants')
+                  .update(rest)
+                  .eq('email', row.email);
+                if (byEmailErr) {
+                  errors.push(`${table} write: ${byEmailErr.message}`);
+                  failed = true;
+                  break;
+                }
+              }
+            } else if (singleErr) {
+              errors.push(`${table} write: ${singleErr.message}`);
+              failed = true;
+              break;
+            }
+          }
+          if (failed) break;
+        } else if (
+          table === 'problem_statements' &&
+          upsertErr.message.includes('problem_statements_code_key')
+        ) {
+          for (const row of chunk) {
+            const { error: singleErr } = await target
+              .from('problem_statements')
+              .upsert(row, { onConflict: 'id', ignoreDuplicates: false });
+            if (singleErr && singleErr.message.includes('problem_statements_code_key')) {
+              const { data: conflictRows } = await target
+                .from('problem_statements')
+                .select('id')
+                .eq('code', row.code)
+                .neq('id', row.id);
+              for (const cr of conflictRows ?? []) {
+                await target
+                  .from('teams')
+                  .update({ problem_statement_id: null })
+                  .eq('problem_statement_id', cr.id);
+                await target.from('problem_statements').delete().eq('id', cr.id);
+              }
+              const { error: retryErr } = await target
+                .from('problem_statements')
+                .upsert(row, { onConflict: 'id', ignoreDuplicates: false });
+              if (retryErr) {
+                errors.push(`${table} write: ${retryErr.message}`);
+                failed = true;
+                break;
+              }
+            } else if (singleErr) {
+              errors.push(`${table} write: ${singleErr.message}`);
+              failed = true;
+              break;
+            }
+          }
+          if (failed) break;
+        } else if (
+          table === 'team_members' &&
+          upsertErr.message.includes('team_members_participant_id_key')
+        ) {
+          for (const row of chunk) {
+            const { error: singleErr } = await target
+              .from('team_members')
+              .upsert(row, { onConflict: 'id', ignoreDuplicates: false });
+            if (singleErr && singleErr.message.includes('team_members_participant_id_key')) {
+              await target
+                .from('team_members')
+                .delete()
+                .eq('participant_id', row.participant_id)
+                .neq('id', row.id);
+              const { error: retryErr } = await target
+                .from('team_members')
+                .upsert(row, { onConflict: 'id', ignoreDuplicates: false });
+              if (retryErr) {
+                errors.push(`${table} write: ${retryErr.message}`);
                 failed = true;
                 break;
               }
