@@ -16,8 +16,27 @@ import { CertificatePreviewModal } from './CertificatePreviewModal';
 import type { MyCertificateItem } from './types';
 
 const TIIC_LINKEDIN_URL = 'https://www.linkedin.com/company/tiic-mlritm/posts/';
+const TIIC_INSTAGRAM_URL = 'https://www.instagram.com/iic_mlritm?evlk=MTA4bzJ6M2w0MmdqdA==';
 const LINKEDIN_VISITED_KEY = 'ptp_tiic_linkedin_visited_v1';
 const LINKEDIN_FOLLOWED_KEY = 'ptp_tiic_linkedin_followed_v1';
+const INSTAGRAM_VISITED_KEY = 'ptp_iic_instagram_visited_v1';
+const INSTAGRAM_FOLLOWED_KEY = 'ptp_iic_instagram_followed_v1';
+
+function readStoredFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function writeStoredFlag(key: string, value: boolean): void {
+  try {
+    localStorage.setItem(key, value ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface ParticipantCertificatesPanelProps {
   hasSubmitted?: boolean;
@@ -32,39 +51,41 @@ export function ParticipantCertificatesPanel({ hasSubmitted }: ParticipantCertif
   const [error, setError] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [previewingId, setPreviewingId] = useState<string | null>(null);
-  const [visitedLinkedIn, setVisitedLinkedIn] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(LINKEDIN_VISITED_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [followedLinkedIn, setFollowedLinkedIn] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(LINKEDIN_FOLLOWED_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const linkedinUnlocked = visitedLinkedIn && followedLinkedIn;
+  const [visitedLinkedIn, setVisitedLinkedIn] = useState<boolean>(() =>
+    readStoredFlag(LINKEDIN_VISITED_KEY),
+  );
+  const [followedLinkedIn, setFollowedLinkedIn] = useState<boolean>(() =>
+    readStoredFlag(LINKEDIN_FOLLOWED_KEY),
+  );
+  const [visitedInstagram, setVisitedInstagram] = useState<boolean>(() =>
+    readStoredFlag(INSTAGRAM_VISITED_KEY),
+  );
+  const [followedInstagram, setFollowedInstagram] = useState<boolean>(() =>
+    readStoredFlag(INSTAGRAM_FOLLOWED_KEY),
+  );
+  const socialUnlocked =
+    visitedLinkedIn && followedLinkedIn && visitedInstagram && followedInstagram;
 
   const handleVisitLinkedIn = () => {
     setVisitedLinkedIn(true);
-    try {
-      localStorage.setItem(LINKEDIN_VISITED_KEY, 'true');
-    } catch {
-      // ignore storage errors
-    }
+    writeStoredFlag(LINKEDIN_VISITED_KEY, true);
   };
 
-  const handleToggleFollowed = (checked: boolean) => {
+  const handleToggleLinkedInFollowed = (checked: boolean) => {
     if (!visitedLinkedIn) return;
     setFollowedLinkedIn(checked);
-    try {
-      localStorage.setItem(LINKEDIN_FOLLOWED_KEY, checked ? 'true' : 'false');
-    } catch {
-      // ignore storage errors
-    }
+    writeStoredFlag(LINKEDIN_FOLLOWED_KEY, checked);
+  };
+
+  const handleVisitInstagram = () => {
+    setVisitedInstagram(true);
+    writeStoredFlag(INSTAGRAM_VISITED_KEY, true);
+  };
+
+  const handleToggleInstagramFollowed = (checked: boolean) => {
+    if (!visitedInstagram) return;
+    setFollowedInstagram(checked);
+    writeStoredFlag(INSTAGRAM_FOLLOWED_KEY, checked);
   };
   const [previewCert, setPreviewCert] = useState<{
     title: string;
@@ -195,56 +216,94 @@ export function ParticipantCertificatesPanel({ hasSubmitted }: ParticipantCertif
           {items.some((i) => i.certificate?.status === 'issued') && (
             <div
               className={`rounded-xl border p-4 space-y-3 ${
-                linkedinUnlocked
+                socialUnlocked
                   ? 'border-emerald-500/30 bg-emerald-500/10'
                   : 'border-sky-500/35 bg-sky-500/10'
               }`}
             >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center rounded-full border border-sky-400/30 bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-300">
-                      {linkedinUnlocked ? 'Completed' : 'Mandatory Step'}
-                    </span>
-                    <p className="text-sm font-semibold text-white">
-                      Visit &amp; Follow TIIC MLRITM on LinkedIn to Unlock Certificate Download
-                    </p>
-                  </div>
-                  <p className="text-xs text-[#bbb]">
-                    Step 1: Visit our official LinkedIn page and click <strong>Follow</strong>.
-                    Step 2: Confirm below to unlock View &amp; Download PDF.
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center rounded-full border border-sky-400/30 bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                    {socialUnlocked ? 'Completed' : 'Mandatory Step'}
+                  </span>
+                  <p className="text-sm font-semibold text-white">
+                    Visit &amp; Follow TIIC MLRITM (LinkedIn &amp; Instagram) to Unlock Certificate Download
                   </p>
                 </div>
-                <a
-                  href={TIIC_LINKEDIN_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={handleVisitLinkedIn}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-[#0a66c2] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#004182] transition-colors"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  Visit &amp; Follow on LinkedIn
-                </a>
+                <p className="text-xs text-[#bbb]">
+                  Visit and follow <strong>both</strong> official pages below, then check both confirmations to unlock View &amp; Download PDF.
+                </p>
               </div>
 
-              <label
-                className={`flex items-center gap-2.5 text-xs ${
-                  visitedLinkedIn ? 'cursor-pointer text-white' : 'cursor-not-allowed text-[#777]'
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={followedLinkedIn}
-                  disabled={!visitedLinkedIn}
-                  onChange={(e) => handleToggleFollowed(e.target.checked)}
-                  className="h-4 w-4 rounded border-[#444] bg-[#141414] accent-emerald-500"
-                />
-                <span>
-                  {visitedLinkedIn
-                    ? 'I have visited and followed the TIIC MLRITM LinkedIn page.'
-                    : 'Click "Visit & Follow on LinkedIn" first to enable this confirmation.'}
-                </span>
-              </label>
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="rounded-lg border border-white/10 bg-black/30 p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-white">1. LinkedIn Page</span>
+                    <a
+                      href={TIIC_LINKEDIN_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={handleVisitLinkedIn}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#0a66c2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#004182] transition-colors"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Visit &amp; Follow LinkedIn
+                    </a>
+                  </div>
+                  <label
+                    className={`flex items-center gap-2 text-xs ${
+                      visitedLinkedIn ? 'cursor-pointer text-white' : 'cursor-not-allowed text-[#777]'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={followedLinkedIn}
+                      disabled={!visitedLinkedIn}
+                      onChange={(e) => handleToggleLinkedInFollowed(e.target.checked)}
+                      className="h-4 w-4 rounded border-[#444] bg-[#141414] accent-emerald-500"
+                    />
+                    <span>
+                      {visitedLinkedIn
+                        ? 'I have visited and followed TIIC MLRITM on LinkedIn.'
+                        : 'Click "Visit & Follow LinkedIn" first.'}
+                    </span>
+                  </label>
+                </div>
+
+                <div className="rounded-lg border border-white/10 bg-black/30 p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-white">2. Instagram Page</span>
+                    <a
+                      href={TIIC_INSTAGRAM_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={handleVisitInstagram}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-gradient-to-r from-[#f58529] via-[#dd2a7b] to-[#8134af] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 transition-opacity"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Visit &amp; Follow Instagram
+                    </a>
+                  </div>
+                  <label
+                    className={`flex items-center gap-2 text-xs ${
+                      visitedInstagram ? 'cursor-pointer text-white' : 'cursor-not-allowed text-[#777]'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={followedInstagram}
+                      disabled={!visitedInstagram}
+                      onChange={(e) => handleToggleInstagramFollowed(e.target.checked)}
+                      className="h-4 w-4 rounded border-[#444] bg-[#141414] accent-emerald-500"
+                    />
+                    <span>
+                      {visitedInstagram
+                        ? 'I have visited and followed IIC MLRITM on Instagram.'
+                        : 'Click "Visit & Follow Instagram" first.'}
+                    </span>
+                  </label>
+                </div>
+              </div>
             </div>
           )}
 
@@ -330,19 +389,19 @@ export function ParticipantCertificatesPanel({ hasSubmitted }: ParticipantCertif
                     <button
                       type="button"
                       onClick={() => void handleView(item)}
-                      disabled={!linkedinUnlocked || previewingId === cert.id}
+                      disabled={!socialUnlocked || previewingId === cert.id}
                       title={
-                        !linkedinUnlocked
-                          ? 'Visit and follow TIIC MLRITM on LinkedIn above to unlock'
+                        !socialUnlocked
+                          ? 'Visit and follow TIIC MLRITM on LinkedIn & Instagram above to unlock'
                           : undefined
                       }
                       className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold ${
-                        !linkedinUnlocked
+                        !socialUnlocked
                           ? 'border-[#2a2a2a] bg-[#111] text-[#666] cursor-not-allowed'
                           : 'border-[#333] bg-[#141414] text-white hover:border-[#555] cursor-pointer'
                       }`}
                     >
-                      {!linkedinUnlocked ? (
+                      {!socialUnlocked ? (
                         <Lock className="h-3.5 w-3.5" />
                       ) : (
                         <Eye className="h-3.5 w-3.5" />
@@ -352,27 +411,27 @@ export function ParticipantCertificatesPanel({ hasSubmitted }: ParticipantCertif
                     <button
                       type="button"
                       onClick={() => void handleDownload(item)}
-                      disabled={!linkedinUnlocked || downloadingId === cert.id}
+                      disabled={!socialUnlocked || downloadingId === cert.id}
                       title={
-                        !linkedinUnlocked
-                          ? 'Visit and follow TIIC MLRITM on LinkedIn above to unlock'
+                        !socialUnlocked
+                          ? 'Visit and follow TIIC MLRITM on LinkedIn & Instagram above to unlock'
                           : undefined
                       }
                       className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold ${
-                        !linkedinUnlocked
+                        !socialUnlocked
                           ? 'bg-[#222] text-[#777] cursor-not-allowed'
                           : 'bg-[#ededed] text-black hover:bg-white cursor-pointer'
                       }`}
                     >
-                      {!linkedinUnlocked ? (
+                      {!socialUnlocked ? (
                         <Lock className="h-3.5 w-3.5" />
                       ) : (
                         <Download className="h-3.5 w-3.5" />
                       )}
                       {downloadingId === cert.id
                         ? 'Preparing...'
-                        : !linkedinUnlocked
-                          ? 'Follow LinkedIn to Download'
+                        : !socialUnlocked
+                          ? 'Follow LinkedIn & IG to Download'
                           : 'Download PDF'}
                     </button>
                     <a
