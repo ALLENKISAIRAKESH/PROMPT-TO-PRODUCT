@@ -981,7 +981,8 @@ export function TeamsPage() {
                             size="sm"
                             onClick={() => setDrawerTeamId(team.id)}
                           >
-                            Quick View
+                            <Edit3 className="h-3.5 w-3.5" />
+                            Edit Team
                           </Button>
                           <Link
                             to={`/admin/teams/${team.id}`}

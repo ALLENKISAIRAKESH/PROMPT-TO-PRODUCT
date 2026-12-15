@@ -7,6 +7,7 @@ import {
   Copy,
   Lock,
   Mail,
+  Pencil,
   Phone,
   Plus,
   ShieldCheck,
@@ -203,7 +204,8 @@ export function UserTeamSection({
   /* CASE 2: TEAM EXISTS (LEAD MANAGES FORMATION & ROSTER)          */
   /* ─────────────────────────────────────────────────────────────── */
   const isTeamLead = myTeam.leadEmail.toLowerCase() === currentUser.email.toLowerCase();
-  const showManagementView = isTeamLead && !myTeam.isFormed;
+  const [isEditingLockedTeam, setIsEditingLockedTeam] = useState(false);
+  const showManagementView = isTeamLead && (!myTeam.isFormed || isEditingLockedTeam);
   const hasMinMembers = myTeam.members.length >= MIN_TEAM_SIZE;
 
   const handleSaveTeamChanges = (e: FormEvent<HTMLFormElement>) => {
@@ -223,6 +225,7 @@ export function UserTeamSection({
       teamName: editTeamName.trim() || myTeam.teamName,
       isFormed: true,
     });
+    setIsEditingLockedTeam(false);
     setAddFeedback(null);
     if (isInitialFormation) {
       launchConfetti();
@@ -391,6 +394,16 @@ export function UserTeamSection({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {isTeamLead && (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingLockedTeam(true)}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#333] bg-[#141414] px-3 py-1.5 text-xs font-semibold text-white transition hover:border-[#555] hover:bg-[#1c1c1c] cursor-pointer"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit Team
+                  </button>
+                )}
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
                   <Lock className="h-3.5 w-3.5" />
                   Team Locked
