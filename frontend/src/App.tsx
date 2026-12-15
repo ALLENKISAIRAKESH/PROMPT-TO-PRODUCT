@@ -458,7 +458,15 @@ function PublicApp() {
       return;
     }
 
-    if (prevTeam?.isFormed) {
+    if (prevTeam?.isFormed && nextTeam.isFormed) {
+      void userTeamService.updateMyLockedTeam(nextTeam).then((res) => {
+        if (!res.ok) {
+          setTeams((prev) =>
+            prev.map((t) => (t.teamCode === nextTeam.teamCode ? prevTeam : t)),
+          );
+        }
+      });
+    } else if (prevTeam?.isFormed) {
       void userTeamService.updateTeam(nextTeam.teamCode, {
         teamName: nextTeam.teamName,
         isFormed: nextTeam.isFormed,

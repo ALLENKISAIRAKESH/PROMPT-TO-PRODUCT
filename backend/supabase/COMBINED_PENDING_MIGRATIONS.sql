@@ -226,3 +226,7 @@ create policy "team_members_select" on public.team_members
 -- 6. Primary Organizer lock flag for Admin Submissions Monitoring
 alter table public.hackathon_timer
   add column if not exists admin_submissions_locked boolean not null default false;
+
+-- 7. Team Editing lock flag + update_my_team RPC
+alter table public.hackathon_timer
+  add column if not exists team_edit_locked boolean not null default false;

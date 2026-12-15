@@ -75,6 +75,7 @@ export function DashboardPage() {
   const attendanceFrozen = Boolean(timerState.attendance_frozen);
   const submissionsFrozen = Boolean(timerState.submissions_frozen);
   const committeeVisible = timerState.committee_visible ?? true;
+  const teamEditLocked = Boolean(timerState.team_edit_locked);
 
   useEffect(() => {
     const unsub = subscribeSupabaseStatus(() => setDbStatus(getSupabaseStatus()));
@@ -195,7 +196,7 @@ export function DashboardPage() {
       </div>
 
       {/* Window Freeze & Section Visibility Controls */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardContent className="flex items-center justify-between gap-4 p-5">
             <div>
@@ -301,6 +302,43 @@ export function DashboardPage() {
               ) : (
                 <>
                   <Eye className="h-3.5 w-3.5" /> Show
+                </>
+              )}
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="flex items-center justify-between gap-4 p-5">
+            <div>
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Team Editing
+                </p>
+                <Badge variant={teamEditLocked ? 'danger' : 'success'}>
+                  {teamEditLocked ? 'Locked' : 'Open'}
+                </Badge>
+              </div>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {teamEditLocked
+                  ? 'Team Leaders cannot edit locked teams or rosters.'
+                  : 'Team Leaders can edit their team details and roster.'}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant={teamEditLocked ? 'outline' : 'danger'}
+              onClick={() =>
+                timerService.setWindowFreeze({ team_edit_locked: !teamEditLocked })
+              }
+            >
+              {teamEditLocked ? (
+                <>
+                  <Unlock className="h-3.5 w-3.5" /> Unlock
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3.5 w-3.5" /> Lock Edit Team
                 </>
               )}
             </Button>

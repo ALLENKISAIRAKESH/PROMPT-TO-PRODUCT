@@ -22,6 +22,7 @@ import { createPortal } from 'react-dom';
 import { DotMatrixBackground } from '@/components/ui/modern-login-signup';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
 import { useAvatar } from '@/context/AvatarContext';
+import { useHackathonTimer } from '@/contexts/TimerContext';
 import { getAvatarsByGender } from '@/data/avatars';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { useToast } from '../ui/toast';
@@ -204,8 +205,10 @@ export function UserTeamSection({
   /* CASE 2: TEAM EXISTS (LEAD MANAGES FORMATION & ROSTER)          */
   /* ─────────────────────────────────────────────────────────────── */
   const isTeamLead = myTeam.leadEmail.toLowerCase() === currentUser.email.toLowerCase();
+  const { timerState } = useHackathonTimer();
+  const teamEditLocked = Boolean(timerState.team_edit_locked);
   const [isEditingLockedTeam, setIsEditingLockedTeam] = useState(false);
-  const showManagementView = isTeamLead && (!myTeam.isFormed || isEditingLockedTeam);
+  const showManagementView = isTeamLead && (!myTeam.isFormed || (isEditingLockedTeam && !teamEditLocked));
   const hasMinMembers = myTeam.members.length >= MIN_TEAM_SIZE;
 
   const handleSaveTeamChanges = (e: FormEvent<HTMLFormElement>) => {
@@ -394,7 +397,7 @@ export function UserTeamSection({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {isTeamLead && (
+                {isTeamLead && !teamEditLocked && (
                   <button
                     type="button"
                     onClick={() => setIsEditingLockedTeam(true)}
@@ -403,6 +406,12 @@ export function UserTeamSection({
                     <Pencil className="h-3.5 w-3.5" />
                     Edit Team
                   </button>
+                )}
+                {teamEditLocked && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-xs font-semibold text-rose-300">
+                    <Lock className="h-3.5 w-3.5" />
+                    Edit Locked by Admin
+                  </span>
                 )}
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
                   <Lock className="h-3.5 w-3.5" />

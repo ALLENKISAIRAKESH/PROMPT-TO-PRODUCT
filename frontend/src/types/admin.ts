@@ -86,6 +86,7 @@ export interface HackathonTimerState {
   submissions_frozen?: boolean;
   committee_visible?: boolean;
   admin_submissions_locked?: boolean;
+  team_edit_locked?: boolean;
   updated_at: string;
 }
 

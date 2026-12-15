@@ -3767,3 +3767,9 @@ create policy "team_members_manage_leader_or_admin" on public.team_members
 -- ============================================================================
 alter table public.hackathon_timer
   add column if not exists admin_submissions_locked boolean not null default false;
+
+-- ============================================================================
+-- SOURCE: 20261215173000_ptp_team_edit_lock.sql
+-- ============================================================================
+alter table public.hackathon_timer
+  add column if not exists team_edit_locked boolean not null default false;

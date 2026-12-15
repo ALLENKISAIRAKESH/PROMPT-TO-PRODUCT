@@ -20,6 +20,24 @@ function splitBranchSection(branchSection: string): { branch: string; section: s
   return { branch, section };
 }
 
+function formatMembersForRpc(team: TeamDetails) {
+  return team.members.map((m) => {
+    const { branch, section } = splitBranchSection(m.branchSection || '');
+    const gender = m.gender ?? 'male';
+    return {
+      name: m.name,
+      email: m.email ?? '',
+      phone: m.mobileNumber ?? '',
+      rollNo: m.rollNo,
+      branch,
+      section,
+      gender,
+      role: m.role,
+      avatarId: getAvatarsByGender(gender)[0].id,
+    };
+  });
+}
+
 export const userTeamService = {
   async fetchMyTeam(): Promise<TeamDetails | null> {
     if (!(await hasActiveSupabaseSession()) || !supabase) return null;
@@ -49,27 +67,23 @@ export const userTeamService = {
   async submitAndLockTeam(team: TeamDetails): Promise<RpcResult> {
     if (!(await hasActiveSupabaseSession()) || !supabase) return { ok: true };
 
-    const formattedMembers = team.members.map((m) => {
-      const { branch, section } = splitBranchSection(m.branchSection || '');
-      const gender = m.gender ?? 'male';
-      return {
-        name: m.name,
-        email: m.email ?? '',
-        phone: m.mobileNumber ?? '',
-        rollNo: m.rollNo,
-        branch,
-        section,
-        gender,
-        role: m.role,
-        avatarId: getAvatarsByGender(gender)[0].id,
-      };
-    });
-
     const { data, error } = await supabase.rpc('submit_and_lock_team', {
       p_team_name: team.teamName,
       p_team_code: team.teamCode,
       p_team_photo: team.teamPhoto ?? null,
-      p_members: formattedMembers,
+      p_members: formatMembersForRpc(team),
+    });
+    if (error) return { ok: false, error: error.message };
+    return (data as RpcResult) ?? { ok: true };
+  },
+
+  async updateMyLockedTeam(team: TeamDetails): Promise<RpcResult> {
+    if (!(await hasActiveSupabaseSession()) || !supabase) return { ok: true };
+
+    const { data, error } = await supabase.rpc('update_my_team', {
+      p_team_name: team.teamName,
+      p_team_photo: team.teamPhoto ?? null,
+      p_members: formatMembersForRpc(team),
     });
     if (error) return { ok: false, error: error.message };
     return (data as RpcResult) ?? { ok: true };

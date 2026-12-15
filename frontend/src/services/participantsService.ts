@@ -147,6 +147,12 @@ export const participantsService = {
     teamId: string,
     patch: Partial<Pick<Team, 'name' | 'code' | 'problem_statement_id'>>,
   ): Promise<TeamView | null> {
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase.from('teams').update(patch).eq('id', teamId);
+      if (error) {
+        throw new Error(error.message);
+      }
+    }
     updateMockDb((draft) => {
       const idx = draft.teams.findIndex((t) => t.id === teamId);
       if (idx === -1) return;
