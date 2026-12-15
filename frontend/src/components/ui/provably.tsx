@@ -3776,38 +3776,42 @@ const HeroCopy = () => {
         {COPY.subtext}
       </motion.p>
       <div className='cv-actions flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row sm:gap-5'>
-        <motion.a
-          href={LINKS.explore.href}
-          onClick={
-            ON_EXPLORE_CLICK
-              ? e => {
-                  e.preventDefault()
-                  ON_EXPLORE_CLICK()
-                }
-              : undefined
-          }
-          className='cv-sweep cv-solid cv-enter h-13 w-full max-w-[300px] gap-2.5 pr-6 pl-7 text-[15px] font-semibold sm:h-[58px] sm:w-auto sm:max-w-none sm:pr-[26px] sm:pl-[30px] sm:text-[15.5px]'
-          {...fadeUp(ENTRANCE.copy + 0.1)}
-        >
-          <span className='cv-label'>{LINKS.explore.label}</span>
-          <ArrowRightIcon className='cv-sweep-arrow size-[18px]' strokeWidth={2.3} aria-hidden />
-        </motion.a>
-        <motion.a
-          href={LINKS.howItWorks.href}
-          onClick={
-            ON_HOW_IT_WORKS_CLICK
-              ? e => {
-                  e.preventDefault()
-                  ON_HOW_IT_WORKS_CLICK()
-                }
-              : undefined
-          }
-          className='cv-sweep cv-outline cv-enter h-13 w-full max-w-[300px] gap-2.5 pr-7 pl-6 text-[15px] font-semibold sm:h-[58px] sm:w-auto sm:max-w-none sm:pr-[30px] sm:pl-[26px] sm:text-[15.5px]'
-          {...fadeUp(ENTRANCE.copy + 0.2)}
-        >
-          <PlayIcon className='size-[18px] fill-current' strokeWidth={0} aria-hidden />
-          <span className='cv-label'>{LINKS.howItWorks.label}</span>
-        </motion.a>
+        {LINKS.explore.label && (
+          <motion.a
+            href={LINKS.explore.href}
+            onClick={
+              ON_EXPLORE_CLICK
+                ? e => {
+                    e.preventDefault()
+                    ON_EXPLORE_CLICK()
+                  }
+                : undefined
+            }
+            className='cv-sweep cv-solid cv-enter h-13 w-full max-w-[300px] gap-2.5 pr-6 pl-7 text-[15px] font-semibold sm:h-[58px] sm:w-auto sm:max-w-none sm:pr-[26px] sm:pl-[30px] sm:text-[15.5px]'
+            {...fadeUp(ENTRANCE.copy + 0.1)}
+          >
+            <span className='cv-label'>{LINKS.explore.label}</span>
+            <ArrowRightIcon className='cv-sweep-arrow size-[18px]' strokeWidth={2.3} aria-hidden />
+          </motion.a>
+        )}
+        {LINKS.howItWorks.label && (
+          <motion.a
+            href={LINKS.howItWorks.href}
+            onClick={
+              ON_HOW_IT_WORKS_CLICK
+                ? e => {
+                    e.preventDefault()
+                    ON_HOW_IT_WORKS_CLICK()
+                  }
+                : undefined
+            }
+            className='cv-sweep cv-outline cv-enter h-13 w-full max-w-[300px] gap-2.5 pr-7 pl-6 text-[15px] font-semibold sm:h-[58px] sm:w-auto sm:max-w-none sm:pr-[30px] sm:pl-[26px] sm:text-[15.5px]'
+            {...fadeUp(ENTRANCE.copy + 0.2)}
+          >
+            <PlayIcon className='size-[18px] fill-current' strokeWidth={0} aria-hidden />
+            <span className='cv-label'>{LINKS.howItWorks.label}</span>
+          </motion.a>
+        )}
       </div>
     </div>
   )

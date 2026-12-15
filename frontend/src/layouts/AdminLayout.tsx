@@ -9,6 +9,7 @@ import {
   Lightbulb,
   LogOut,
   Menu,
+  Monitor,
   QrCode,
   Users,
   X,
@@ -187,7 +188,19 @@ export function AdminLayout() {
         })}
       </nav>
 
-      <div className="border-t border-[#222] p-4">
+      <div className="space-y-2 border-t border-[#222] p-4">
+        <Link
+          to="/demo"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center justify-between rounded-md border border-[#333] bg-[#121212] px-3 py-2 text-xs font-medium text-emerald-300 transition hover:border-emerald-500/50 hover:text-emerald-200"
+        >
+          <span className="flex items-center gap-2">
+            <Monitor className="h-3.5 w-3.5" />
+            Demo Screen
+          </span>
+          <ChevronRight className="h-3.5 w-3.5" />
+        </Link>
         <Link
           to="/"
           className="flex items-center justify-between rounded-md border border-[#333] bg-black px-3 py-2 text-xs font-medium text-[#aaa] transition hover:border-[#666] hover:text-white"

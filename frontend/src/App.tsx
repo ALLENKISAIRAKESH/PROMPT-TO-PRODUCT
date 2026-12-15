@@ -598,6 +598,23 @@ function PublicApp() {
   );
 }
 
+function DemoScreenPage() {
+  const noop = () => {};
+  return (
+    <div className="min-h-screen bg-[#020202] text-[#f4f4f5]">
+      <Hero
+        session={null}
+        onOpenLogin={noop}
+        onAdminLogin={noop}
+        onLogout={noop}
+        onOpenRegister={noop}
+        onOpenDashboard={noop}
+        displayOnly
+      />
+    </div>
+  );
+}
+
 export function App() {
   return (
     <ErrorBoundary>
@@ -608,6 +625,7 @@ export function App() {
             <BrowserRouter>
               <Routes>
                 <Route path="/" element={<PublicApp />} />
+                <Route path="/demo" element={<DemoScreenPage />} />
                 <Route
                   path="/verify"
                   element={

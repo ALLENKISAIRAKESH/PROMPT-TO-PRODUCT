@@ -10,6 +10,7 @@ interface HeroProps {
   onLogout: () => void;
   onOpenRegister: () => void;
   onOpenDashboard: () => void;
+  displayOnly?: boolean;
 }
 
 export function Hero({
@@ -19,6 +20,7 @@ export function Hero({
   onLogout: _onLogout,
   onOpenRegister,
   onOpenDashboard: _onOpenDashboard,
+  displayOnly = false,
 }: HeroProps) {
   return (
     <Provably
@@ -32,10 +34,12 @@ export function Hero({
           'Join aspiring developers, creative thinkers, and student innovators at Prompt to Product, a hands-on hackathon designed to transform ideas into real-world AI-powered products. Learn, collaborate, build, and innovate — because Anybody Can Code!',
       }}
       links={{
-        explore: { label: 'Register as Team Leader', href: '#register' },
+        explore: displayOnly
+          ? { label: '', href: '#top' }
+          : { label: 'Register as Team Leader', href: '#register' },
         howItWorks: { label: 'Explore Tracks', href: '#tracks' },
       }}
-      onExploreClick={onOpenRegister}
+      onExploreClick={displayOnly ? undefined : onOpenRegister}
       onHowItWorksClick={() => {
         document.getElementById('tracks')?.scrollIntoView({ behavior: 'smooth' });
       }}
