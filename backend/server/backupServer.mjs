@@ -278,9 +278,10 @@ async function syncBetweenSupabases(source, target, direction) {
           table === 'participants' &&
           (upsertErr.message.includes('participants_email_key') ||
             upsertErr.message.includes('participants_auth_user_id_key') ||
-            upsertErr.message.includes('participants_roll_no_key'))
+            upsertErr.message.includes('participants_roll_no_key') ||
+            upsertErr.message.includes('participants_qr_code_key'))
         ) {
-          // Handle pre-existing rows with same email, roll_no, or auth_user_id under a different UUID
+          // Handle pre-existing rows with same email, roll_no, qr_code, or auth_user_id under a different UUID
           for (const row of chunk) {
             const { error: singleErr } = await target
               .from('participants')
@@ -289,32 +290,94 @@ async function syncBetweenSupabases(source, target, direction) {
               singleErr &&
               (singleErr.message.includes('participants_email_key') ||
                 singleErr.message.includes('participants_auth_user_id_key') ||
-                singleErr.message.includes('participants_roll_no_key'))
+                singleErr.message.includes('participants_roll_no_key') ||
+                singleErr.message.includes('participants_qr_code_key'))
             ) {
-              // Remove conflicting stale rows in target with a different UUID so source UUID wins
-              if (row.roll_no) {
-                await target.from('participants').delete().eq('roll_no', row.roll_no).neq('id', row.id);
+              const conflictIds = new Set();
+              const collectConflicts = async (col, val) => {
+                if (!val) return;
+                const { data: found } = await target
+                  .from('participants')
+                  .select('id')
+                  .eq(col, val)
+                  .neq('id', row.id);
+                for (const item of found ?? []) conflictIds.add(item.id);
+              };
+              await Promise.all([
+                collectConflicts('roll_no', row.roll_no),
+                collectConflicts('email', row.email),
+                collectConflicts('auth_user_id', row.auth_user_id),
+                collectConflicts('qr_code', row.qr_code),
+              ]);
+
+              if (conflictIds.size > 0) {
+                const ids = Array.from(conflictIds);
+                // Clear restrict FKs (teams.leader_id, ptp_certificates.participant_id, etc.) before deleting stale participant
+                const { data: staleTeams } = await target
+                  .from('teams')
+                  .select('id')
+                  .in('leader_id', ids);
+                const staleTeamIds = (staleTeams ?? []).map((t) => t.id);
+                if (staleTeamIds.length > 0) {
+                  await target.from('submissions').delete().in('team_id', staleTeamIds);
+                  await target.from('team_members').delete().in('team_id', staleTeamIds);
+                  await target.from('teams').delete().in('id', staleTeamIds);
+                }
+                const { data: staleEnts } = await target
+                  .from('ptp_certificate_entitlements')
+                  .select('id')
+                  .in('participant_id', ids);
+                const staleEntIds = (staleEnts ?? []).map((e) => e.id);
+                if (staleEntIds.length > 0) {
+                  await target.from('ptp_certificate_jobs').delete().in('entitlement_id', staleEntIds);
+                }
+                await target.from('ptp_certificates').delete().in('participant_id', ids);
+                await target.from('ptp_certificate_entitlements').delete().in('participant_id', ids);
+                await target.from('ptp_attendance_records').delete().in('participant_id', ids);
+                await target.from('ptp_attendance_tokens').delete().in('participant_id', ids);
+                await target.from('team_members').delete().in('participant_id', ids);
+                await target.from('participants').delete().in('id', ids);
               }
-              if (row.email) {
-                await target.from('participants').delete().eq('email', row.email).neq('id', row.id);
-              }
-              if (row.auth_user_id) {
-                await target.from('participants').delete().eq('auth_user_id', row.auth_user_id).neq('id', row.id);
-              }
+
               const { error: retryErr } = await target
                 .from('participants')
                 .upsert(row, { onConflict: 'id', ignoreDuplicates: false });
               if (retryErr) {
-                const { id: _omitId, ...rest } = row;
-                const { error: byEmailErr } = await target
-                  .from('participants')
-                  .update(rest)
-                  .eq('email', row.email);
-                if (byEmailErr) {
-                  errors.push(`${table} write: ${byEmailErr.message}`);
-                  failed = true;
-                  break;
-                }
+                errors.push(`${table} write: ${retryErr.message}`);
+                failed = true;
+                break;
+              }
+            } else if (singleErr) {
+              errors.push(`${table} write: ${singleErr.message}`);
+              failed = true;
+              break;
+            }
+          }
+          if (failed) break;
+        } else if (table === 'teams' && upsertErr.message.includes('teams_code_key')) {
+          for (const row of chunk) {
+            const { error: singleErr } = await target
+              .from('teams')
+              .upsert(row, { onConflict: 'id', ignoreDuplicates: false });
+            if (singleErr && singleErr.message.includes('teams_code_key')) {
+              const { data: conflictTeams } = await target
+                .from('teams')
+                .select('id')
+                .eq('code', row.code)
+                .neq('id', row.id);
+              const cIds = (conflictTeams ?? []).map((t) => t.id);
+              if (cIds.length > 0) {
+                await target.from('submissions').delete().in('team_id', cIds);
+                await target.from('team_members').delete().in('team_id', cIds);
+                await target.from('teams').delete().in('id', cIds);
+              }
+              const { error: retryErr } = await target
+                .from('teams')
+                .upsert(row, { onConflict: 'id', ignoreDuplicates: false });
+              if (retryErr) {
+                errors.push(`${table} write: ${retryErr.message}`);
+                failed = true;
+                break;
               }
             } else if (singleErr) {
               errors.push(`${table} write: ${singleErr.message}`);
