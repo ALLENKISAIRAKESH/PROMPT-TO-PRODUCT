@@ -16,9 +16,10 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { useToast } from '../components/ui/toast';
+import { resolveAllowedAdminRoutes } from '../config/adminAccess';
 import { useAdminAuth } from '../contexts/AdminAuthContext';
 import { useHackathonTimer } from '../contexts/TimerContext';
 import { cn, formatDurationHMS, getInitials } from '../lib/utils';
@@ -140,10 +141,27 @@ export function AdminLayout() {
         ? 'border-amber-500/30 bg-amber-500/15 text-amber-300'
         : 'border-[#333] bg-[#121212] text-[#ccc]';
 
+  const allowedRoutes = resolveAllowedAdminRoutes(admin);
+  const visibleNavItems =
+    allowedRoutes === 'all'
+      ? NAV_ITEMS
+      : NAV_ITEMS.filter((item) => allowedRoutes.includes(item.path));
+  const homeRoute =
+    allowedRoutes === 'all' ? '/admin/dashboard' : (allowedRoutes[0] ?? '/admin/teams');
+  const isCurrentRouteAllowed =
+    allowedRoutes === 'all' ||
+    allowedRoutes.some(
+      (route) => location.pathname === route || location.pathname.startsWith(`${route}/`),
+    );
+
+  if (!isCurrentRouteAllowed) {
+    return <Navigate to={homeRoute} replace />;
+  }
+
   const SidebarContent = () => (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center justify-between border-b border-[#222] px-5">
-        <Link to="/admin/dashboard" className="flex items-center gap-2.5">
+        <Link to={homeRoute} className="flex items-center gap-2.5">
           <img
             src="/ptp-logo.jpg"
             alt="Prompt to Product"
@@ -169,7 +187,7 @@ export function AdminLayout() {
       </div>
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-        {NAV_ITEMS.map((item) => {
+        {visibleNavItems.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink

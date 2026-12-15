@@ -39,6 +39,9 @@ export const authService = {
           normalizedEmail.split('@')[0] ||
           'Admin',
         role: 'super_admin',
+        allowed_routes: Array.isArray(data.user.user_metadata?.allowed_routes)
+          ? (data.user.user_metadata.allowed_routes as string[])
+          : null,
       };
       return user;
     }
@@ -100,6 +103,9 @@ export const authService = {
           user.email?.split('@')[0] ||
           'Admin',
         role: 'super_admin',
+        allowed_routes: Array.isArray(user.user_metadata?.allowed_routes)
+          ? (user.user_metadata.allowed_routes as string[])
+          : null,
       };
     }
 

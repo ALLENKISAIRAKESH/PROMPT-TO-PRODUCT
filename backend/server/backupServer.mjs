@@ -663,6 +663,11 @@ const server = http.createServer(async (req, res) => {
       const password = String(slot?.password ?? '');
       const label = String(slot?.label ?? `Co-Organizer ${slot?.slot ?? ''}`).trim() || 'Organizer';
       const slotNum = Number(slot?.slot ?? 1);
+      const allowedRoutes = Array.isArray(slot?.allowedRoutes)
+        ? slot.allowedRoutes
+        : slotNum <= 2
+          ? null
+          : ['/admin/teams', '/admin/seating', '/admin/attendance'];
       if (!email || password.length < 6) continue;
 
       for (const target of targets) {
@@ -677,7 +682,7 @@ const server = http.createServer(async (req, res) => {
               email,
               password,
               email_confirm: true,
-              user_metadata: { name: label, role: 'admin' },
+              user_metadata: { name: label, role: 'admin', allowed_routes: allowedRoutes },
             });
             if (created.error) {
               errors.push(`${email}: ${created.error.message}`);
@@ -687,7 +692,7 @@ const server = http.createServer(async (req, res) => {
           } else {
             const upd = await target.auth.admin.updateUserById(uid, {
               password,
-              user_metadata: { name: label, role: 'admin' },
+              user_metadata: { name: label, role: 'admin', allowed_routes: allowedRoutes },
             });
             if (upd.error) {
               errors.push(`${email}: ${upd.error.message}`);

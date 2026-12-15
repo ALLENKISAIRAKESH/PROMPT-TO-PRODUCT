@@ -200,6 +200,7 @@ export interface AdminUser {
   email: string;
   name: string;
   role: string;
+  allowed_routes?: string[] | null;
 }
 
 // Hydrated view models for UI consumption

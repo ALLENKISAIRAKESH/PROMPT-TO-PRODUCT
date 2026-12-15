@@ -11,6 +11,11 @@ import {
   Input,
 } from '../../components/ui/primitives';
 import { useToast } from '../../components/ui/toast';
+import {
+  ADMIN_PERMISSION_ROUTES,
+  DEFAULT_RESTRICTED_ADMIN_ROUTES,
+  isSuperAdminEmail,
+} from '../../config/adminAccess';
 import { backupServerUrl } from '../../lib/supabase';
 
 export interface AdminCredentialSlot {
@@ -18,6 +23,7 @@ export interface AdminCredentialSlot {
   label: string;
   email: string;
   password: string;
+  allowedRoutes?: string[];
 }
 
 const STORAGE_KEY = 'ptp_admin_credentials_v1';
@@ -81,6 +87,7 @@ export function CredentialsPage() {
           label: `Co-Organizer ${nextSlot}`,
           email: '',
           password: '',
+          allowedRoutes: [...DEFAULT_RESTRICTED_ADMIN_ROUTES],
         },
       ];
     });
@@ -303,6 +310,53 @@ export function CredentialsPage() {
                         )}
                       </Button>
                     </div>
+                  </div>
+
+                  {/* Per-credential Admin Panel Access Controls */}
+                  <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
+                    {item.slot <= 2 || isSuperAdminEmail(item.email) ? (
+                      <div className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-400">
+                        <span>Full Admin Access (All Pages)</span>
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          Allowed Admin Pages
+                        </p>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {ADMIN_PERMISSION_ROUTES.map((route) => {
+                            const currentAllowed =
+                              Array.isArray(item.allowedRoutes) && item.allowedRoutes.length > 0
+                                ? item.allowedRoutes
+                                : DEFAULT_RESTRICTED_ADMIN_ROUTES;
+                            const checked = currentAllowed.includes(route.path);
+                            return (
+                              <label
+                                key={route.path}
+                                className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) => {
+                                    const next = e.target.checked
+                                      ? Array.from(new Set([...currentAllowed, route.path]))
+                                      : currentAllowed.filter((p) => p !== route.path);
+                                    updateSlot(item.slot, {
+                                      allowedRoutes:
+                                        next.length > 0 ? next : ['/admin/teams'],
+                                    });
+                                  }}
+                                  className="h-3.5 w-3.5 accent-emerald-500"
+                                />
+                                <span className="truncate">{route.label}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
