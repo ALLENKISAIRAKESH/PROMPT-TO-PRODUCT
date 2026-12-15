@@ -599,18 +599,50 @@ function PublicApp() {
 }
 
 function DemoScreenPage() {
+  const { timerState } = useHackathonTimer();
   const noop = () => {};
   return (
-    <div className="min-h-screen bg-[#020202] text-[#f4f4f5]">
-      <Hero
-        session={null}
-        onOpenLogin={noop}
-        onAdminLogin={noop}
-        onLogout={noop}
-        onOpenRegister={noop}
-        onOpenDashboard={noop}
-        displayOnly
-      />
+    <div className="min-h-screen bg-black text-white">
+      <main>
+        <Hero
+          session={null}
+          onOpenLogin={noop}
+          onAdminLogin={noop}
+          onLogout={noop}
+          onOpenRegister={noop}
+          onOpenDashboard={noop}
+          displayOnly
+        />
+        <section
+          id="timeline-flow"
+          className="relative w-full overflow-hidden border-t border-b border-white/10 bg-[#000000] pt-14 pb-10 text-white sm:pt-20 sm:pb-14"
+          style={{
+            backgroundColor: '#000000',
+            backgroundImage:
+              'linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px)',
+            backgroundSize: '72px 72px',
+          }}
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_35%,rgba(0,0,0,0.85)_100%)]"
+          />
+          <div className="relative z-10 mx-auto mb-8 max-w-4xl px-4 text-center sm:mb-12">
+            <p className="font-mono text-xs tracking-[0.24em] text-[#4285F4] uppercase">
+              {EVENT_INFO.dates} · 10:00 AM – 4:00 PM
+            </p>
+            <h2 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-5xl">
+              Event Timeline Flow
+            </h2>
+          </div>
+          <div className="relative z-10">
+            <ScrollTimeline milestones={EVENT_MILESTONES} />
+          </div>
+        </section>
+        <Tracks />
+        {(timerState.committee_visible ?? true) && <Team01 />}
+      </main>
+      <Footer />
     </div>
   );
 }
