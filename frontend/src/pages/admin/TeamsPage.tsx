@@ -37,9 +37,9 @@ import { attendanceApi } from '../../features/qr-attendance/attendanceApi';
 import { downloadAttendanceSignSheetPdf } from '../../features/qr-attendance/attendanceSignSheetPdf';
 import type { AttendanceRecordRow, AttendanceSession } from '../../features/qr-attendance/types';
 import { participantsService, type SpotMemberInput } from '../../services/participantsService';
-import { problemsService } from '../../services/problemsService';
+import { problemsService, type ProblemStatementWithTeams } from '../../services/problemsService';
 import { settingsService } from '../../services/settingsService';
-import type { ParticipantView, ProblemStatement, TeamView } from '../../types/admin';
+import type { ParticipantView, TeamView } from '../../types/admin';
 
 const PAGE_SIZE = 8;
 
@@ -53,7 +53,7 @@ function TeamDetailContent({
   onDeleteTeam,
 }: {
   team: TeamView;
-  problems: ProblemStatement[];
+  problems: ProblemStatementWithTeams[];
   minSize: number;
   maxSize: number;
   onSaveTeam: (teamId: string, patch: { name: string; code: string; problem_statement_id: string | null }) => Promise<void>;
@@ -148,11 +148,15 @@ function TeamDetailContent({
             </label>
             <Select value={problemId} onChange={(e) => setProblemId(e.target.value)}>
               <option value="">Not assigned</option>
-              {problems.map((ps) => (
-                <option key={ps.id} value={ps.id}>
-                  {ps.code} — {ps.title}
-                </option>
-              ))}
+              {problems.map((ps) => {
+                const used = ps.selected_count ?? 0;
+                const isFull = used >= ps.max_teams && team.problem_statement_id !== ps.id;
+                return (
+                  <option key={ps.id} value={ps.id} disabled={isFull}>
+                    {ps.code} — {ps.title} ({used}/{ps.max_teams}{isFull ? ' Full' : ''})
+                  </option>
+                );
+              })}
             </Select>
           </div>
           <div className="flex justify-end gap-2">
@@ -282,7 +286,7 @@ export function TeamsPage() {
   const [participants, setParticipants] = useState<ParticipantView[]>([]);
   const [leaders, setLeaders] = useState<ParticipantView[]>([]);
   const [teams, setTeams] = useState<TeamView[]>([]);
-  const [problems, setProblems] = useState<ProblemStatement[]>([]);
+  const [problems, setProblems] = useState<ProblemStatementWithTeams[]>([]);
   const [limits, setLimits] = useState(() => {
     const s = settingsService.getSettings();
     return { min: s.min_team_size, max: s.max_team_size };
@@ -1064,11 +1068,15 @@ export function TeamsPage() {
                           }}
                         >
                           <option value="">Not selected</option>
-                          {problems.map((ps) => (
-                            <option key={ps.id} value={ps.id}>
-                              {ps.code}: {ps.title}
-                            </option>
-                          ))}
+                          {problems.map((ps) => {
+                            const used = ps.selected_count ?? 0;
+                            const isFull = used >= ps.max_teams && team.problem_statement_id !== ps.id;
+                            return (
+                              <option key={ps.id} value={ps.id} disabled={isFull}>
+                                {ps.code}: {ps.title} ({used}/{ps.max_teams}{isFull ? ' Full' : ''})
+                              </option>
+                            );
+                          })}
                         </Select>
                       </td>
                       <td className="px-4 py-3">
@@ -1258,11 +1266,15 @@ export function TeamsPage() {
                 onChange={(e) => setSpotProblemId(e.target.value)}
               >
                 <option value="">Not selected</option>
-                {problems.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.code}: {p.title}
-                  </option>
-                ))}
+                {problems.map((p) => {
+                  const used = p.selected_count ?? 0;
+                  const isFull = used >= p.max_teams;
+                  return (
+                    <option key={p.id} value={p.id} disabled={isFull}>
+                      {p.code}: {p.title} ({used}/{p.max_teams}{isFull ? ' Full' : ''})
+                    </option>
+                  );
+                })}
               </Select>
             </div>
           </div>

@@ -12,6 +12,7 @@ const SYNC_TABLES: { table: string; conflictKey: string }[] = [
   { table: 'participants', conflictKey: 'id' },
   { table: 'problem_statements', conflictKey: 'id' },
   { table: 'teams', conflictKey: 'id' },
+  { table: 'problem_statement_selections', conflictKey: 'team_id' },
   { table: 'team_members', conflictKey: 'id' },
   { table: 'submissions', conflictKey: 'id' },
   { table: 'hackathon_timer', conflictKey: 'id' },

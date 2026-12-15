@@ -165,6 +165,26 @@ export const participantsService = {
     patch: Partial<Pick<Team, 'name' | 'code' | 'problem_statement_id'>>,
   ): Promise<TeamView | null> {
     if (isSupabaseConfigured && supabase) {
+      if (patch.problem_statement_id) {
+        const [{ data: psRow }, { count: usedCount }] = await Promise.all([
+          supabase
+            .from('problem_statements')
+            .select('max_teams, code')
+            .eq('id', patch.problem_statement_id)
+            .maybeSingle(),
+          supabase
+            .from('teams')
+            .select('id', { count: 'exact', head: true })
+            .eq('problem_statement_id', patch.problem_statement_id)
+            .neq('id', teamId),
+        ]);
+        const maxTeams = (psRow as { max_teams?: number; code?: string } | null)?.max_teams ?? 5;
+        const psCode = (psRow as { code?: string } | null)?.code ?? 'Selected PS';
+        if ((usedCount ?? 0) >= maxTeams) {
+          throw new Error(`Slot limit reached (${usedCount}/${maxTeams}) for ${psCode}.`);
+        }
+      }
+
       const { error } = await supabase.from('teams').update(patch).eq('id', teamId);
       if (error) {
         throw new Error(error.message);
@@ -437,6 +457,24 @@ export const participantsService = {
     let createdTeamRow: Team | null = null;
 
     if (isSupabaseConfigured && supabase) {
+      if (problemStatementId) {
+        const [{ data: psRow }, { count: usedCount }] = await Promise.all([
+          supabase
+            .from('problem_statements')
+            .select('max_teams, code')
+            .eq('id', problemStatementId)
+            .maybeSingle(),
+          supabase
+            .from('teams')
+            .select('id', { count: 'exact', head: true })
+            .eq('problem_statement_id', problemStatementId),
+        ]);
+        const maxTeams = (psRow as { max_teams?: number; code?: string } | null)?.max_teams ?? 5;
+        const psCode = (psRow as { code?: string } | null)?.code ?? 'Selected PS';
+        if ((usedCount ?? 0) >= maxTeams) {
+          throw new Error(`Slot limit reached (${usedCount}/${maxTeams}) for ${psCode}.`);
+        }
+      }
       const insertedParticipantIds: string[] = [];
       try {
         const { data: partRows, error: partErr } = await supabase

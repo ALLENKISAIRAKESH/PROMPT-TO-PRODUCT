@@ -36,6 +36,7 @@ const TABLES = [
   'participants',
   'problem_statements',
   'teams',
+  'problem_statement_selections',
   'team_members',
   'submissions',
   'hackathon_timer',
@@ -205,7 +206,12 @@ async function syncBetweenSupabases(source, target, direction) {
   };
 
   for (const table of TABLES) {
-    const conflictKey = table === 'ptp_verification_settings' ? 'event_id' : 'id';
+    const conflictKey =
+      table === 'ptp_verification_settings'
+        ? 'event_id'
+        : table === 'problem_statement_selections'
+          ? 'team_id'
+          : 'id';
     const { data, error: fetchErr } = await source.from(table).select('*');
     if (fetchErr) {
       if (!fetchErr.message.toLowerCase().includes('does not exist')) {
