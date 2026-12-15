@@ -15,6 +15,10 @@ import { certificatesApi } from './certificatesApi';
 import { CertificatePreviewModal } from './CertificatePreviewModal';
 import type { MyCertificateItem } from './types';
 
+const TIIC_LINKEDIN_URL = 'https://www.linkedin.com/company/tiic-mlritm/posts/';
+const LINKEDIN_VISITED_KEY = 'ptp_tiic_linkedin_visited_v1';
+const LINKEDIN_FOLLOWED_KEY = 'ptp_tiic_linkedin_followed_v1';
+
 interface ParticipantCertificatesPanelProps {
   hasSubmitted?: boolean;
 }
@@ -28,6 +32,40 @@ export function ParticipantCertificatesPanel({ hasSubmitted }: ParticipantCertif
   const [error, setError] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [previewingId, setPreviewingId] = useState<string | null>(null);
+  const [visitedLinkedIn, setVisitedLinkedIn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(LINKEDIN_VISITED_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [followedLinkedIn, setFollowedLinkedIn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(LINKEDIN_FOLLOWED_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const linkedinUnlocked = visitedLinkedIn && followedLinkedIn;
+
+  const handleVisitLinkedIn = () => {
+    setVisitedLinkedIn(true);
+    try {
+      localStorage.setItem(LINKEDIN_VISITED_KEY, 'true');
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleToggleFollowed = (checked: boolean) => {
+    if (!visitedLinkedIn) return;
+    setFollowedLinkedIn(checked);
+    try {
+      localStorage.setItem(LINKEDIN_FOLLOWED_KEY, checked ? 'true' : 'false');
+    } catch {
+      // ignore storage errors
+    }
+  };
   const [previewCert, setPreviewCert] = useState<{
     title: string;
     subtitle: string;
@@ -153,7 +191,64 @@ export function ParticipantCertificatesPanel({ hasSubmitted }: ParticipantCertif
           project submission are evaluated.
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-4">
+          {items.some((i) => i.certificate?.status === 'issued') && (
+            <div
+              className={`rounded-xl border p-4 space-y-3 ${
+                linkedinUnlocked
+                  ? 'border-emerald-500/30 bg-emerald-500/10'
+                  : 'border-sky-500/35 bg-sky-500/10'
+              }`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center rounded-full border border-sky-400/30 bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                      {linkedinUnlocked ? 'Completed' : 'Mandatory Step'}
+                    </span>
+                    <p className="text-sm font-semibold text-white">
+                      Visit &amp; Follow TIIC MLRITM on LinkedIn to Unlock Certificate Download
+                    </p>
+                  </div>
+                  <p className="text-xs text-[#bbb]">
+                    Step 1: Visit our official LinkedIn page and click <strong>Follow</strong>.
+                    Step 2: Confirm below to unlock View &amp; Download PDF.
+                  </p>
+                </div>
+                <a
+                  href={TIIC_LINKEDIN_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleVisitLinkedIn}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-[#0a66c2] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#004182] transition-colors"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Visit &amp; Follow on LinkedIn
+                </a>
+              </div>
+
+              <label
+                className={`flex items-center gap-2.5 text-xs ${
+                  visitedLinkedIn ? 'cursor-pointer text-white' : 'cursor-not-allowed text-[#777]'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={followedLinkedIn}
+                  disabled={!visitedLinkedIn}
+                  onChange={(e) => handleToggleFollowed(e.target.checked)}
+                  className="h-4 w-4 rounded border-[#444] bg-[#141414] accent-emerald-500"
+                />
+                <span>
+                  {visitedLinkedIn
+                    ? 'I have visited and followed the TIIC MLRITM LinkedIn page.'
+                    : 'Click "Visit & Follow on LinkedIn" first to enable this confirmation.'}
+                </span>
+              </label>
+            </div>
+          )}
+
+          <div className="grid gap-4 md:grid-cols-2">
           {items.map((item) => {
             const cert = item.certificate;
             const job = item.latestJob;
@@ -235,20 +330,50 @@ export function ParticipantCertificatesPanel({ hasSubmitted }: ParticipantCertif
                     <button
                       type="button"
                       onClick={() => void handleView(item)}
-                      disabled={previewingId === cert.id}
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[#333] bg-[#141414] px-3 py-2 text-xs font-semibold text-white hover:border-[#555] cursor-pointer"
+                      disabled={!linkedinUnlocked || previewingId === cert.id}
+                      title={
+                        !linkedinUnlocked
+                          ? 'Visit and follow TIIC MLRITM on LinkedIn above to unlock'
+                          : undefined
+                      }
+                      className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold ${
+                        !linkedinUnlocked
+                          ? 'border-[#2a2a2a] bg-[#111] text-[#666] cursor-not-allowed'
+                          : 'border-[#333] bg-[#141414] text-white hover:border-[#555] cursor-pointer'
+                      }`}
                     >
-                      <Eye className="h-3.5 w-3.5" />
+                      {!linkedinUnlocked ? (
+                        <Lock className="h-3.5 w-3.5" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" />
+                      )}
                       {previewingId === cert.id ? 'Opening...' : 'View Certificate'}
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleDownload(item)}
-                      disabled={downloadingId === cert.id}
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-[#ededed] px-3 py-2 text-xs font-semibold text-black hover:bg-white cursor-pointer"
+                      disabled={!linkedinUnlocked || downloadingId === cert.id}
+                      title={
+                        !linkedinUnlocked
+                          ? 'Visit and follow TIIC MLRITM on LinkedIn above to unlock'
+                          : undefined
+                      }
+                      className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-semibold ${
+                        !linkedinUnlocked
+                          ? 'bg-[#222] text-[#777] cursor-not-allowed'
+                          : 'bg-[#ededed] text-black hover:bg-white cursor-pointer'
+                      }`}
                     >
-                      <Download className="h-3.5 w-3.5" />
-                      {downloadingId === cert.id ? 'Preparing...' : 'Download PDF'}
+                      {!linkedinUnlocked ? (
+                        <Lock className="h-3.5 w-3.5" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5" />
+                      )}
+                      {downloadingId === cert.id
+                        ? 'Preparing...'
+                        : !linkedinUnlocked
+                          ? 'Follow LinkedIn to Download'
+                          : 'Download PDF'}
                     </button>
                     <a
                       href={`/verify?id=${encodeURIComponent(cert.publicId)}`}
@@ -264,6 +389,7 @@ export function ParticipantCertificatesPanel({ hasSubmitted }: ParticipantCertif
               </div>
             );
           })}
+          </div>
         </div>
       )}
 
