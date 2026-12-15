@@ -276,7 +276,7 @@ export const attendanceApi = {
         correction_reason: (row.correction_reason as string | null) ?? null,
         corrected_at: (row.corrected_at as string | null) ?? null,
       };
-    });
+    }).filter((r) => Boolean(r.team_name));
   },
 
   async resolveTeamQr(
