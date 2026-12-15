@@ -28,7 +28,10 @@ import {
 } from '../../components/ui/primitives';
 import { useToast } from '../../components/ui/toast';
 import { attendanceApi } from './attendanceApi';
-import { downloadAttendanceSignSheetPdf } from './attendanceSignSheetPdf';
+import {
+  downloadAttendanceSignSheetPdf,
+  downloadCheckInAttendancePdf,
+} from './attendanceSignSheetPdf';
 import { exportAttendancePdf, exportAttendanceXlsx, parseTeamQrPayload } from './attendanceUtils';
 import type {
   AttendanceParticipantOption,
@@ -850,9 +853,30 @@ export function AdminAttendanceConsole() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() =>
-                      exportAttendancePdf(targetRows, `ptp-attendance-${item.slug}.pdf`)
-                    }
+                    onClick={async () => {
+                      if (item.slug === 'checkin') {
+                        try {
+                          const count = await downloadCheckInAttendancePdf(
+                            targetRows,
+                            'ptp-attendance-checkin.pdf',
+                          );
+                          toast({
+                            title: 'Check-in Attendance PDF Downloaded',
+                            description: `Exported ${count} present check-in records.`,
+                            type: 'success',
+                          });
+                        } catch (err) {
+                          toast({
+                            title: 'Check-in Export Failed',
+                            description:
+                              err instanceof Error ? err.message : 'Unable to generate PDF.',
+                            type: 'error',
+                          });
+                        }
+                        return;
+                      }
+                      exportAttendancePdf(targetRows, `ptp-attendance-${item.slug}.pdf`);
+                    }}
                   >
                     <Download className="h-3.5 w-3.5" /> PDF
                   </Button>

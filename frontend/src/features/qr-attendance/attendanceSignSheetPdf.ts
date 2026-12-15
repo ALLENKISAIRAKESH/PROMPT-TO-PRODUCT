@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { getMockDb } from '../../services/mockStore';
+import type { AttendanceRecordRow } from './types';
 
 export interface SignSheetRow {
   sno: number;
@@ -32,6 +33,18 @@ interface RawParticipant {
   roll_no: string;
   branch: string;
   section?: string | null;
+}
+
+interface PdfTableColumn {
+  header: string;
+  ratio: number;
+  align?: 'center' | 'left';
+  maxChars: number;
+}
+
+function formatDept(branch?: string | null, section?: string | null): string {
+  if (!branch) return '-';
+  return section ? `${branch} (${section})` : branch;
 }
 
 /**
@@ -106,16 +119,11 @@ export async function fetchCompleteTeamSignSheetRows(): Promise<{
       for (const tm of teamMembers) {
         const p = participantMap.get(tm.participant_id);
         if (!p) continue;
-        const dept = p.branch
-          ? p.section
-            ? `${p.branch} (${p.section})`
-            : p.branch
-          : '-';
         rows.push({
           sno: sno++,
           rollNo: (p.roll_no || '-').toUpperCase(),
           name: p.name || '-',
-          dept,
+          dept: formatDept(p.branch, p.section),
           teamName: team.name,
         });
       }
@@ -172,25 +180,16 @@ function triggerPdfDownload(bytes: Uint8Array, fileName: string): void {
   URL.revokeObjectURL(url);
 }
 
-/**
- * Generates and downloads the printable A4 Portrait Attendance Sign Sheet PDF
- * matching `Prompt to Product_Attendance Sign sheet.docx` (MLRITM banner,
- * centered title block, Date line, and 5-column bordered table:
- * S.No | Roll No | Name | Dept | Signature).
- */
-export async function downloadAttendanceSignSheetPdf(
-  fileName = 'Prompt-to-Product-Attendance-Sign-Sheet.pdf',
-): Promise<{ rowCount: number; teamCount: number }> {
-  const { rows, teamCount } = await fetchCompleteTeamSignSheetRows();
-  if (rows.length === 0) {
-    throw new Error('No complete/submitted teams found to generate the attendance sign sheet.');
-  }
-
+async function renderOfficialTablePdf(options: {
+  subtitle: string;
+  columns: PdfTableColumn[];
+  rows: string[][];
+  fileName: string;
+}): Promise<void> {
   const pdfDoc = await PDFDocument.create();
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
-  // Embed official MLRITM + IIC banner extracted from the reference .docx
   let bannerImage: Awaited<ReturnType<typeof pdfDoc.embedPng>> | null = null;
   try {
     const res = await fetch('/logos/mlritm-attendance-banner.png');
@@ -206,13 +205,11 @@ export async function downloadAttendanceSignSheetPdf(
   const pageWidth = 595.28;
   const pageHeight = 841.89;
   const marginX = 56;
-  const usableWidth = pageWidth - marginX * 2; // ~483.28 pt
+  const usableWidth = pageWidth - marginX * 2;
   const marginBottom = 48;
 
-  // Exact column proportions from .docx tblGrid: 846, 1843, 2409, 2114, 1804 (sum = 9016)
-  const colRatios = [846 / 9016, 1843 / 9016, 2409 / 9016, 2114 / 9016, 1804 / 9016];
-  const colWidths = colRatios.map((r) => r * usableWidth);
-  const headers = ['S.No', 'Roll No', 'Name', 'Dept', 'Signature'];
+  const totalRatio = options.columns.reduce((sum, c) => sum + c.ratio, 0);
+  const colWidths = options.columns.map((c) => (c.ratio / totalRatio) * usableWidth);
 
   const rowHeight = 22;
   const headerRowHeight = 24;
@@ -242,7 +239,7 @@ export async function downloadAttendanceSignSheetPdf(
     const centeredLines = [
       { text: 'Prompt to Product: Anybody Can Code', bold: true, size: 12 },
       { text: 'Hackathon', bold: true, size: 11.5 },
-      { text: 'Attendance sheet', bold: true, size: 11.5 },
+      { text: options.subtitle, bold: true, size: 11.5 },
     ];
 
     for (const line of centeredLines) {
@@ -273,7 +270,7 @@ export async function downloadAttendanceSignSheetPdf(
 
   const drawTableHeader = (page: ReturnType<typeof pdfDoc.addPage>, topY: number): number => {
     let x = marginX;
-    for (let i = 0; i < headers.length; i++) {
+    for (let i = 0; i < options.columns.length; i++) {
       const w = colWidths[i];
       page.drawRectangle({
         x,
@@ -284,7 +281,7 @@ export async function downloadAttendanceSignSheetPdf(
         borderColor,
         borderWidth: 0.75,
       });
-      const label = headers[i];
+      const label = options.columns[i].header;
       const textW = fontBold.widthOfTextAtSize(label, 10);
       page.drawText(label, {
         x: x + (w - textW) / 2,
@@ -302,23 +299,16 @@ export async function downloadAttendanceSignSheetPdf(
   let y = drawPageHeader(page);
   y = drawTableHeader(page, y);
 
-  for (const row of rows) {
+  for (const rowValues of options.rows) {
     if (y - rowHeight < marginBottom) {
       page = pdfDoc.addPage([pageWidth, pageHeight]);
       y = drawPageHeader(page);
       y = drawTableHeader(page, y);
     }
 
-    const cells = [
-      String(row.sno),
-      fitText(row.rollNo, 16),
-      fitText(row.name, 22),
-      fitText(row.dept, 18),
-      '', // Blank Signature column
-    ];
-
     let x = marginX;
-    for (let i = 0; i < cells.length; i++) {
+    for (let i = 0; i < options.columns.length; i++) {
+      const col = options.columns[i];
       const w = colWidths[i];
       page.drawRectangle({
         x,
@@ -329,12 +319,13 @@ export async function downloadAttendanceSignSheetPdf(
         borderWidth: 0.65,
       });
 
-      if (cells[i]) {
+      const raw = rowValues[i] ?? '';
+      const cellText = raw ? fitText(raw, col.maxChars) : '';
+      if (cellText) {
         const fontSize = 9.5;
-        if (i === 0) {
-          // Center S.No
-          const tw = font.widthOfTextAtSize(cells[i], fontSize);
-          page.drawText(cells[i], {
+        if (col.align === 'center') {
+          const tw = font.widthOfTextAtSize(cellText, fontSize);
+          page.drawText(cellText, {
             x: x + (w - tw) / 2,
             y: y - rowHeight + 7,
             size: fontSize,
@@ -342,7 +333,7 @@ export async function downloadAttendanceSignSheetPdf(
             color: textColor,
           });
         } else {
-          page.drawText(cells[i], {
+          page.drawText(cellText, {
             x: x + 5,
             y: y - rowHeight + 7,
             size: fontSize,
@@ -358,7 +349,123 @@ export async function downloadAttendanceSignSheetPdf(
   }
 
   const pdfBytes = await pdfDoc.save();
-  triggerPdfDownload(pdfBytes, fileName);
+  triggerPdfDownload(pdfBytes, options.fileName);
+}
+
+/**
+ * Generates and downloads the printable A4 Portrait Attendance Sign Sheet PDF
+ * matching `Prompt to Product_Attendance Sign sheet.docx` (MLRITM banner,
+ * centered title block, Date line, and 5-column bordered table:
+ * S.No | Roll No | Name | Dept | Signature).
+ */
+export async function downloadAttendanceSignSheetPdf(
+  fileName = 'Prompt-to-Product-Attendance-Sign-Sheet.pdf',
+): Promise<{ rowCount: number; teamCount: number }> {
+  const { rows, teamCount } = await fetchCompleteTeamSignSheetRows();
+  if (rows.length === 0) {
+    throw new Error('No complete/submitted teams found to generate the attendance sign sheet.');
+  }
+
+  // Exact column proportions from .docx tblGrid: 846, 1843, 2409, 2114, 1804
+  const columns: PdfTableColumn[] = [
+    { header: 'S.No', ratio: 846, align: 'center', maxChars: 6 },
+    { header: 'Roll No', ratio: 1843, align: 'left', maxChars: 16 },
+    { header: 'Name', ratio: 2409, align: 'left', maxChars: 22 },
+    { header: 'Dept', ratio: 2114, align: 'left', maxChars: 18 },
+    { header: 'Signature', ratio: 1804, align: 'left', maxChars: 15 },
+  ];
+
+  await renderOfficialTablePdf({
+    subtitle: 'Attendance sheet',
+    columns,
+    rows: rows.map((r) => [String(r.sno), r.rollNo, r.name, r.dept, '']),
+    fileName,
+  });
 
   return { rowCount: rows.length, teamCount };
+}
+
+/**
+ * Generates and downloads the Check-in Attendance PDF matching
+ * `Prompt to Product_Check-in Attendance Sign sheet.docx` (MLRITM banner,
+ * centered title block with "Check-in Attendance", Date line, and 5-column
+ * bordered table: S.No | Team Name | Name | Roll No | Dept).
+ */
+export async function downloadCheckInAttendancePdf(
+  records: AttendanceRecordRow[],
+  fileName = 'ptp-attendance-checkin.pdf',
+): Promise<number> {
+  const presentRecords = records.filter((r) => r.state === 'present');
+  if (presentRecords.length === 0) {
+    throw new Error('No present Check-in attendance records found to export.');
+  }
+
+  const participantIds = Array.from(new Set(presentRecords.map((r) => r.participant_id)));
+  const deptMap = new Map<string, string>();
+  const teamNameMap = new Map<string, string>();
+
+  if (isSupabaseConfigured && supabase && participantIds.length > 0) {
+    const [partRes, tmRes] = await Promise.all([
+      supabase.from('participants').select('id, branch, section').in('id', participantIds),
+      supabase
+        .from('team_members')
+        .select('participant_id, teams(name)')
+        .in('participant_id', participantIds),
+    ]);
+
+    if (!partRes.error && partRes.data) {
+      for (const p of partRes.data as { id: string; branch: string; section?: string | null }[]) {
+        deptMap.set(p.id, formatDept(p.branch, p.section));
+      }
+    }
+
+    if (!tmRes.error && tmRes.data) {
+      for (const tm of tmRes.data as {
+        participant_id: string;
+        teams?: { name?: string } | { name?: string }[] | null;
+      }[]) {
+        const joined = Array.isArray(tm.teams) ? tm.teams[0]?.name : tm.teams?.name;
+        if (joined) teamNameMap.set(tm.participant_id, joined);
+      }
+    }
+  } else {
+    const db = getMockDb();
+    const teamById = new Map(db.teams.map((t) => [t.id, t.name]));
+    const tmByPart = new Map(db.team_members.map((tm) => [tm.participant_id, tm.team_id]));
+    for (const p of db.participants) {
+      deptMap.set(p.id, p.branch || '-');
+      const tid = tmByPart.get(p.id);
+      if (tid && teamById.has(tid)) {
+        teamNameMap.set(p.id, teamById.get(tid)!);
+      }
+    }
+  }
+
+  const enriched = presentRecords
+    .map((r) => ({
+      teamName: r.team_name || teamNameMap.get(r.participant_id) || '-',
+      name: r.participant_name || '-',
+      rollNo: (r.roll_no || '-').toUpperCase(),
+      dept: deptMap.get(r.participant_id) || '-',
+    }))
+    .sort((a, b) => a.teamName.localeCompare(b.teamName) || a.name.localeCompare(b.name));
+
+  // Exact column proportions from Check-in .docx tblGrid:
+  // 703.16, 1531.82, 1531.82, 2002.25, 1757.06
+  const columns: PdfTableColumn[] = [
+    { header: 'S.No', ratio: 703.16, align: 'center', maxChars: 6 },
+    { header: 'Team Name', ratio: 1531.82, align: 'left', maxChars: 16 },
+    { header: 'Name', ratio: 1531.82, align: 'left', maxChars: 16 },
+    { header: 'Roll No', ratio: 2002.25, align: 'left', maxChars: 18 },
+    { header: 'Dept', ratio: 1757.06, align: 'left', maxChars: 16 },
+  ];
+
+  await renderOfficialTablePdf({
+    subtitle: 'Check-in Attendance',
+    columns,
+    rows: enriched.map((r, idx) => [String(idx + 1), r.teamName, r.name, r.rollNo, r.dept]),
+    fileName,
+  });
+
+  return enriched.length;
 }
