@@ -25,6 +25,7 @@ import { AttendanceScanPage } from './pages/admin/AttendanceScanPage';
 import { CredentialsPage } from './pages/admin/CredentialsPage';
 import { DashboardPage } from './pages/admin/DashboardPage';
 import { ProblemsPage } from './pages/admin/ProblemsPage';
+import { SeatingPage } from './pages/admin/SeatingPage';
 import { SubmissionsPage } from './pages/admin/SubmissionsPage';
 import { TeamsPage } from './pages/admin/TeamsPage';
 import { TimerPage } from './pages/admin/TimerPage';
@@ -680,6 +681,7 @@ export function App() {
                     <Route path="dashboard" element={<DashboardPage />} />
                     <Route path="teams" element={<TeamsPage />} />
                     <Route path="teams/:teamId" element={<TeamsPage />} />
+                    <Route path="seating" element={<SeatingPage />} />
                     <Route path="attendance" element={<AttendanceScanPage />} />
                     <Route
                       path="certificates"

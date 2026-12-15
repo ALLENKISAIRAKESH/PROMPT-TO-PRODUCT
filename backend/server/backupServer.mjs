@@ -47,6 +47,8 @@ const TABLES = [
   'ptp_certificate_entitlements',
   'ptp_certificates',
   'ptp_verification_settings',
+  'ptp_seating_rooms',
+  'ptp_seating_allocations',
 ];
 
 function createEmptyDb() {

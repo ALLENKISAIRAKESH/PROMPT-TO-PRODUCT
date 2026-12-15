@@ -8,6 +8,7 @@ import {
   KeyRound,
   Lock,
   LogOut,
+  MapPin,
   MessageCircle,
   PanelLeftClose,
   PanelLeftOpen,
@@ -21,6 +22,7 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { useToast } from '@/components/ui/toast';
 import { useAvatar } from '@/context/AvatarContext';
 import { getAvatarsByGender } from '@/data/avatars';
+import { seatingService } from '@/features/seating/seatingService';
 import { supabaseSync } from '@/services/supabaseSync';
 import { findMemberConflict } from '@/utils/teamAccess';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -255,6 +257,30 @@ export function UserDashboard({
   );
   const [remoteProblems, setRemoteProblems] = useState<ProblemStatement[] | undefined>(undefined);
   const [remoteTeamCounts, setRemoteTeamCounts] = useState<Record<string, number>>({});
+  const [allocatedRoom, setAllocatedRoom] = useState<{
+    roomName: string;
+    slotIndex: number;
+    domain: string;
+    teamCode: string;
+    teamName: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!existingApplication) return;
+    let active = true;
+    const myEmail = (existingApplication.email ?? '').toLowerCase();
+    const currentTeam = teams.find((t) => (t?.leadEmail ?? '').toLowerCase() === myEmail);
+    if (!currentTeam?.teamCode) {
+      setAllocatedRoom(null);
+      return;
+    }
+    void seatingService.getMyPublishedAllocation(currentTeam.teamCode).then((res) => {
+      if (active) setAllocatedRoom(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [existingApplication, teams, activeSection]);
 
   useEffect(() => {
     let active = true;
@@ -809,6 +835,28 @@ export function UserDashboard({
                   {existingApplication.submittedAt}
                 </p>
               </div>
+
+              {allocatedRoom && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-emerald-400/30 bg-emerald-500/20 text-emerald-300">
+                      <MapPin className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                        Allocated Seating Room
+                      </p>
+                      <p className="text-base font-bold text-white">
+                        {allocatedRoom.roomName} · Slot #{allocatedRoom.slotIndex}
+                      </p>
+                      <p className="text-xs text-[#bbb]">
+                        {allocatedRoom.teamName} ({allocatedRoom.teamCode}) · Domain:{' '}
+                        <span className="text-white">{allocatedRoom.domain}</span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <CountdownTimer
                 isPoppedOut={isTimerPopoutOpen}

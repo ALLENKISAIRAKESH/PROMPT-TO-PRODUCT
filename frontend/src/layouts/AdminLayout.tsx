@@ -6,6 +6,7 @@ import {
   FolderGit2,
   KeyRound,
   LayoutDashboard,
+  LayoutGrid,
   Lightbulb,
   LogOut,
   Menu,
@@ -27,6 +28,7 @@ import { supabaseSync } from '../services/supabaseSync';
 const NAV_ITEMS = [
   { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },
   { label: 'Participants & Teams', path: '/admin/teams', icon: Users },
+  { label: 'Seating Arrangement', path: '/admin/seating', icon: LayoutGrid },
   { label: 'Attendance Scan', path: '/admin/attendance', icon: QrCode },
   { label: 'Certificates', path: '/admin/certificates', icon: FileCode2 },
   { label: 'Problem Statements', path: '/admin/problems', icon: Lightbulb },
@@ -39,6 +41,7 @@ const NAV_ITEMS = [
 const ROUTE_TITLES: Record<string, string> = {
   '/admin/dashboard': 'Analytics Dashboard',
   '/admin/teams': 'Participants & Teams',
+  '/admin/seating': 'Automatic Seating Arrangement',
   '/admin/attendance': 'Attendance Scan',
   '/admin/certificates': 'Certificates & Verification',
   '/admin/problems': 'Problem Statements',
