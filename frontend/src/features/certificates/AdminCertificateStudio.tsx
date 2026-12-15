@@ -228,9 +228,28 @@ export function AdminCertificateStudio() {
       if (latestRule) {
         setIsReleased(Boolean(latestRule.is_released));
       }
-      if (tpls.length > 0 && !selectedTemplateId) {
-        const published = tpls.find((t) => t.state === 'published');
-        if (published) setSelectedTemplateId(published.id);
+      if (tpls.length > 0) {
+        const published = tpls.find((t) => t.state === 'published') ?? tpls[0];
+        if (!selectedTemplateId && published) {
+          setSelectedTemplateId(published.id);
+        }
+        const activeTpl =
+          tpls.find((t) => t.id === selectedTemplateId) ?? published;
+        if (!selectedFile && !previewUrl && activeTpl) {
+          if (Array.isArray(activeTpl.layout_json) && activeTpl.layout_json.length > 0) {
+            setFields(activeTpl.layout_json);
+          }
+          if (
+            activeTpl.storage_key &&
+            (activeTpl.mime_type === 'image/png' || activeTpl.mime_type === 'image/jpeg')
+          ) {
+            const bytes = await certificatesApi.downloadTemplateBytes(activeTpl.storage_key);
+            if (bytes) {
+              const blob = new Blob([bytes.slice().buffer], { type: activeTpl.mime_type });
+              setPreviewUrl(URL.createObjectURL(blob));
+            }
+          }
+        }
       }
       if (vSettings) {
         setSettingsVersion(vSettings.version);
@@ -471,18 +490,17 @@ export function AdminCertificateStudio() {
             <Upload className="h-3.5 w-3.5" />
             {publishingNow ? 'Publishing...' : isReleased ? 'Published' : 'Publish Certificates'}
           </Button>
-          {isReleased && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void handleQuickUnpublish()}
-              disabled={unpublishingNow || publishingNow || issuingNow || loading}
-              className="border-rose-500/40 text-rose-300 hover:bg-rose-500/10"
-            >
-              <ShieldAlert className="h-3.5 w-3.5" />
-              {unpublishingNow ? 'Unpublishing...' : 'Unpublish'}
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void handleQuickUnpublish()}
+            disabled={!isReleased || unpublishingNow || publishingNow || issuingNow || loading}
+            className="border-rose-500/40 text-rose-300 hover:bg-rose-500/10"
+            title={!isReleased ? 'Certificates are not published yet' : 'Hide published certificates from participants'}
+          >
+            <ShieldAlert className="h-3.5 w-3.5" />
+            {unpublishingNow ? 'Unpublishing...' : 'Unpublish'}
+          </Button>
           <Button variant="outline" size="sm" onClick={() => void loadAll()} disabled={loading}>
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
