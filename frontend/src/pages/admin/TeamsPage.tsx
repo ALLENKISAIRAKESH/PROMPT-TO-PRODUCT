@@ -33,6 +33,7 @@ import { useToast } from '../../components/ui/toast';
 import { cn, formatDateTime, getInitials } from '../../lib/utils';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { attendanceApi } from '../../features/qr-attendance/attendanceApi';
+import { downloadAttendanceSignSheetPdf } from '../../features/qr-attendance/attendanceSignSheetPdf';
 import type { AttendanceRecordRow, AttendanceSession } from '../../features/qr-attendance/types';
 import { participantsService } from '../../services/participantsService';
 import { problemsService } from '../../services/problemsService';
@@ -643,6 +644,28 @@ export function TeamsPage() {
           >
             <Download className="h-4 w-4" />
             Export PDF
+          </Button>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              try {
+                const { rowCount, teamCount } = await downloadAttendanceSignSheetPdf();
+                toast({
+                  title: 'Attendance Sign Sheet Downloaded',
+                  description: `Generated PDF for ${rowCount} participants across ${teamCount} complete teams.`,
+                  type: 'success',
+                });
+              } catch (err) {
+                toast({
+                  title: 'Sign Sheet Export Failed',
+                  description: err instanceof Error ? err.message : 'Unable to generate PDF.',
+                  type: 'error',
+                });
+              }
+            }}
+          >
+            <Download className="h-4 w-4" />
+            Sign Sheet (PDF)
           </Button>
         </div>
       </div>

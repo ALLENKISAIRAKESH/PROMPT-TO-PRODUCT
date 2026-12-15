@@ -28,6 +28,7 @@ import {
 } from '../../components/ui/primitives';
 import { useToast } from '../../components/ui/toast';
 import { attendanceApi } from './attendanceApi';
+import { downloadAttendanceSignSheetPdf } from './attendanceSignSheetPdf';
 import { exportAttendancePdf, exportAttendanceXlsx, parseTeamQrPayload } from './attendanceUtils';
 import type {
   AttendanceParticipantOption,
@@ -48,6 +49,7 @@ export function AdminAttendanceConsole() {
   const [selectedSessionId, setSelectedSessionId] = useState<string>('');
   const [records, setRecords] = useState<AttendanceRecordRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [downloadingSignSheet, setDownloadingSignSheet] = useState(false);
 
   // Camera & Scan state
   const [cameraActive, setCameraActive] = useState(false);
@@ -782,6 +784,33 @@ export function AdminAttendanceConsole() {
               value={historySearch}
               onChange={(e) => setHistorySearch(e.target.value)}
             />
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={downloadingSignSheet}
+              onClick={async () => {
+                setDownloadingSignSheet(true);
+                try {
+                  const { rowCount, teamCount } = await downloadAttendanceSignSheetPdf();
+                  toast({
+                    title: 'Attendance Sign Sheet Downloaded',
+                    description: `Generated PDF for ${rowCount} participants across ${teamCount} complete teams.`,
+                    type: 'success',
+                  });
+                } catch (err) {
+                  toast({
+                    title: 'Sign Sheet Export Failed',
+                    description: err instanceof Error ? err.message : 'Unable to generate PDF.',
+                    type: 'error',
+                  });
+                } finally {
+                  setDownloadingSignSheet(false);
+                }
+              }}
+            >
+              <Download className="h-3.5 w-3.5" />
+              {downloadingSignSheet ? 'Generating...' : 'Sign Sheet (PDF)'}
+            </Button>
             {[
               {
                 label: 'Check-in',
