@@ -276,8 +276,9 @@ export function TeamsPage() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const [tab, setTab] = useState<'participants' | 'teams'>('participants');
+  const [tab, setTab] = useState<'participants' | 'leaders' | 'teams'>('participants');
   const [participants, setParticipants] = useState<ParticipantView[]>([]);
+  const [leaders, setLeaders] = useState<ParticipantView[]>([]);
   const [teams, setTeams] = useState<TeamView[]>([]);
   const [problems, setProblems] = useState<ProblemStatement[]>([]);
   const [limits, setLimits] = useState(() => {
@@ -299,13 +300,15 @@ export function TeamsPage() {
   const [attRecords, setAttRecords] = useState<AttendanceRecordRow[]>([]);
 
   const refresh = async () => {
-    const [pList, tList, sessionsList, recordsList] = await Promise.all([
+    const [pList, lList, tList, sessionsList, recordsList] = await Promise.all([
       participantsService.listParticipants(),
+      participantsService.listTeamLeaders(),
       participantsService.listTeams(),
       isSupabaseConfigured ? attendanceApi.listSessions() : Promise.resolve([]),
       isSupabaseConfigured ? attendanceApi.listRecords() : Promise.resolve([]),
     ]);
     setParticipants(pList);
+    setLeaders(lList);
     setTeams(tList);
     setAttSessions(sessionsList);
     setAttRecords(recordsList);
@@ -428,11 +431,34 @@ export function TeamsPage() {
     });
   }, [teams, search, teamFlagFilter]);
 
-  const activeListLength = tab === 'participants' ? filteredParticipants.length : filteredTeams.length;
+  const filteredLeaders = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return leaders.filter((l) => {
+      if (!q) return true;
+      return (
+        l.name.toLowerCase().includes(q) ||
+        l.email.toLowerCase().includes(q) ||
+        (l.branch ?? '').toLowerCase().includes(q) ||
+        (l.roll_no ?? '').toLowerCase().includes(q) ||
+        (l.team_name ?? '').toLowerCase().includes(q)
+      );
+    });
+  }, [leaders, search]);
+
+  const activeListLength =
+    tab === 'participants'
+      ? filteredParticipants.length
+      : tab === 'leaders'
+        ? filteredLeaders.length
+        : filteredTeams.length;
   const totalPages = Math.max(1, Math.ceil(activeListLength / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
 
   const paginatedParticipants = filteredParticipants.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
+  const paginatedLeaders = filteredLeaders.slice(
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE,
   );
@@ -528,6 +554,18 @@ export function TeamsPage() {
           </button>
           <button
             type="button"
+            onClick={() => setTab('leaders')}
+            className={cn(
+              'rounded-lg px-4 py-1.5 text-sm font-medium transition cursor-pointer',
+              tab === 'leaders'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
+            )}
+          >
+            Team Leaders ({leaders.length})
+          </button>
+          <button
+            type="button"
             onClick={() => setTab('teams')}
             className={cn(
               'flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm font-medium transition cursor-pointer',
@@ -556,6 +594,13 @@ export function TeamsPage() {
                   description: `Downloaded ${filteredParticipants.length} rows as Excel.`,
                   type: 'success',
                 });
+              } else if (tab === 'leaders') {
+                participantsService.exportLeadersExcel(filteredLeaders, 'excel');
+                toast({
+                  title: 'Exported Team Leaders (Excel)',
+                  description: `Downloaded ${filteredLeaders.length} rows as Excel.`,
+                  type: 'success',
+                });
               } else {
                 participantsService.exportTeamsExcel(filteredTeams, 'excel');
                 toast({
@@ -577,6 +622,13 @@ export function TeamsPage() {
                 toast({
                   title: 'Exported Participants (PDF)',
                   description: `Downloaded ${filteredParticipants.length} rows as PDF.`,
+                  type: 'success',
+                });
+              } else if (tab === 'leaders') {
+                participantsService.exportLeadersExcel(filteredLeaders, 'pdf');
+                toast({
+                  title: 'Exported Team Leaders (PDF)',
+                  description: `Downloaded ${filteredLeaders.length} rows as PDF.`,
                   type: 'success',
                 });
               } else {
@@ -606,7 +658,9 @@ export function TeamsPage() {
               placeholder={
                 tab === 'participants'
                   ? 'Search by name, email, branch, roll no, or team...'
-                  : 'Search by team name, code, leader, or problem...'
+                  : tab === 'leaders'
+                    ? 'Search team leaders by name, email, roll no, branch, or team...'
+                    : 'Search by team name, code, leader, or problem...'
               }
               className="pl-9"
             />
@@ -633,7 +687,7 @@ export function TeamsPage() {
                 <option value="pending">Pending</option>
               </Select>
             </div>
-          ) : (
+          ) : tab === 'teams' ? (
             <Select
               value={teamFlagFilter}
               onChange={(e) => setTeamFlagFilter(e.target.value as typeof teamFlagFilter)}
@@ -643,18 +697,26 @@ export function TeamsPage() {
               <option value="flagged">Flagged (&lt; {limits.min} or &gt; {limits.max})</option>
               <option value="valid">Valid ({limits.min}–{limits.max} members)</option>
             </Select>
-          )}
+          ) : null}
         </CardContent>
       </Card>
 
       {/* Tables */}
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle>{tab === 'participants' ? 'Registered Participants' : 'Hackathon Teams'}</CardTitle>
+          <CardTitle>
+            {tab === 'participants'
+              ? 'Registered Participants'
+              : tab === 'leaders'
+                ? 'Registered Team Leaders'
+                : 'Hackathon Teams'}
+          </CardTitle>
           <CardDescription>
             {tab === 'participants'
               ? 'Click QR icon to preview ID pass or manage team membership.'
-              : `Teams outside ${limits.min}–${limits.max} members are highlighted for organizer review.`}
+              : tab === 'leaders'
+                ? 'All registered team leaders (including leaders who have not submitted a team yet). Use Remove to delete a leader account.'
+                : `Teams outside ${limits.min}–${limits.max} members are highlighted for organizer review.`}
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
@@ -748,6 +810,80 @@ export function TeamsPage() {
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          ) : tab === 'leaders' ? (
+            paginatedLeaders.length === 0 ? (
+              <div className="p-6">
+                <EmptyState
+                  icon={<Users className="h-5 w-5" />}
+                  title="No team leaders found"
+                  description="Registered team leaders will appear here."
+                />
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-y border-slate-200 bg-slate-50/70 text-xs uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+                    <tr>
+                      <th className="px-4 py-3">Team Leader</th>
+                      <th className="px-4 py-3">Roll No</th>
+                      <th className="px-4 py-3">Branch</th>
+                      <th className="px-4 py-3">Phone</th>
+                      <th className="px-4 py-3">Team</th>
+                      <th className="px-4 py-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {paginatedLeaders.map((leader) => (
+                      <tr key={leader.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2.5">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/15 text-xs font-bold text-indigo-400">
+                              {getInitials(leader.name)}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate font-semibold text-slate-900 dark:text-white">
+                                {leader.name}
+                              </p>
+                              <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                                {leader.email}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs text-slate-600 dark:text-slate-300">
+                          {leader.roll_no || '—'}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                          {leader.branch || '—'}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs text-slate-600 dark:text-slate-300">
+                          {leader.phone || '—'}
+                        </td>
+                        <td className="px-4 py-3">
+                          {leader.team_name ? (
+                            <Badge variant="success">
+                              {leader.team_name} ({leader.team_code})
+                            </Badge>
+                          ) : (
+                            <Badge variant="warning">No Team Yet</Badge>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            onClick={() => setDeleteParticipantTarget(leader)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Remove
+                          </Button>
                         </td>
                       </tr>
                     ))}

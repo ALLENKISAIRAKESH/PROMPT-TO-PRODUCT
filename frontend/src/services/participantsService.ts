@@ -81,6 +81,68 @@ export const participantsService = {
     return buildTeamViews();
   },
 
+  async listTeamLeaders(): Promise<ParticipantView[]> {
+    if (isSupabaseConfigured && supabase) {
+      const [partRes, tmRes, teamsRes] = await Promise.all([
+        supabase
+          .from('participants')
+          .select('*')
+          .eq('role', 'participant')
+          .order('created_at', { ascending: false }),
+        supabase.from('team_members').select('team_id, participant_id, role'),
+        supabase.from('teams').select('id, name, code, leader_id'),
+      ]);
+
+      if (!partRes.error && partRes.data) {
+        const tmByParticipant = new Map<string, { team_id: string; role: string }>();
+        for (const tm of (tmRes.data ?? []) as {
+          team_id: string;
+          participant_id: string;
+          role: string;
+        }[]) {
+          tmByParticipant.set(tm.participant_id, tm);
+        }
+        const teamById = new Map<string, { id: string; name: string; code: string; leader_id: string }>();
+        const teamByLeaderId = new Map<string, { id: string; name: string; code: string }>();
+        for (const t of (teamsRes.data ?? []) as {
+          id: string;
+          name: string;
+          code: string;
+          leader_id: string;
+        }[]) {
+          teamById.set(t.id, t);
+          if (t.leader_id) teamByLeaderId.set(t.leader_id, t);
+        }
+
+        return (partRes.data as ParticipantView[])
+          .filter((p) => {
+            const tm = tmByParticipant.get(p.id);
+            const leadsTeam = teamByLeaderId.has(p.id);
+            // Include team leaders and registered leaders who haven't formed a team yet
+            return leadsTeam || !tm || tm.role === 'leader';
+          })
+          .map((p) => {
+            const tm = tmByParticipant.get(p.id);
+            const team =
+              teamByLeaderId.get(p.id) ?? (tm ? teamById.get(tm.team_id) : undefined);
+            return {
+              ...p,
+              team_id: team?.id ?? null,
+              team_name: team?.name ?? null,
+              team_code: team?.code ?? null,
+              team_role: 'leader',
+              attendance_status: 'absent',
+              checked_in_at: null,
+            };
+          });
+      }
+    }
+
+    return buildParticipantViews().filter(
+      (p) => p.team_role === 'leader' || p.team_id === null,
+    );
+  },
+
   async updateTeam(
     teamId: string,
     patch: Partial<Pick<Team, 'name' | 'code' | 'problem_statement_id'>>,
@@ -257,6 +319,23 @@ export const participantsService = {
       void exportRowsToPdf(rows, 'Hackathon Teams', 'ptp-teams.pdf');
     } else {
       exportRowsToExcel(rows, 'Teams', 'ptp-teams.xlsx');
+    }
+  },
+
+  exportLeadersExcel(leaders: ParticipantView[], format: 'excel' | 'pdf' = 'excel'): void {
+    const rows = leaders.map((l) => ({
+      Name: l.name,
+      Email: l.email,
+      'Roll No': l.roll_no,
+      Branch: l.branch || '—',
+      Phone: l.phone || '—',
+      Team: l.team_name ?? 'No Team Yet',
+      'Team Code': l.team_code ?? '—',
+    }));
+    if (format === 'pdf') {
+      void exportRowsToPdf(rows, 'Registered Team Leaders', 'ptp-team-leaders.pdf');
+    } else {
+      exportRowsToExcel(rows, 'Team Leaders', 'ptp-team-leaders.xlsx');
     }
   },
 
