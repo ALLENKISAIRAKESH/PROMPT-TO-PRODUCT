@@ -24,7 +24,7 @@ const SYNC_TABLES: { table: string; conflictKey: string }[] = [
   { table: 'ptp_certificates', conflictKey: 'id' },
   { table: 'ptp_verification_settings', conflictKey: 'event_id' },
   { table: 'ptp_seating_rooms', conflictKey: 'id' },
-  { table: 'ptp_seating_allocations', conflictKey: 'id' },
+  { table: 'ptp_seating_allocations', conflictKey: 'team_id' },
 ];
 
 export interface FailoverSyncResult {

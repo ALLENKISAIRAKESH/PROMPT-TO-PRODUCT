@@ -274,6 +274,11 @@ async function syncBetweenSupabases(source, target, direction) {
         ...row,
         updated_by: mapAuthId(row.updated_by),
       }));
+    } else if (table === 'ptp_seating_allocations') {
+      const eventIds = Array.from(new Set(rows.map((r) => r.event_id).filter(Boolean)));
+      if (eventIds.length > 0) {
+        await target.from('ptp_seating_allocations').delete().in('event_id', eventIds);
+      }
     }
     let failed = false;
     for (let i = 0; i < rows.length; i += 200) {
