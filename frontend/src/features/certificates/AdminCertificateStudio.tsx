@@ -438,7 +438,7 @@ export function AdminCertificateStudio() {
               {previewUrl && (
                 <div className="space-y-2">
                   <p className="text-xs font-semibold text-[#aaa]">
-                    Interactive Placement Preview (drag boxes to reposition)
+                    Interactive Placement Preview (drag boxes to move, drag edges/corners to resize)
                   </p>
                   <div
                     ref={canvasRef}
@@ -453,6 +453,96 @@ export function AdminCertificateStudio() {
                       .filter((f) => f.enabled !== false)
                       .map((f) => {
                       const isSelected = activeFieldId === f.id;
+                      const startResize = (
+                        e: React.PointerEvent<HTMLDivElement>,
+                        dir: 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw',
+                      ) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setActiveFieldId(f.id);
+                        const container = canvasRef.current;
+                        if (!container) return;
+                        const rect = container.getBoundingClientRect();
+                        const startX = e.clientX;
+                        const startY = e.clientY;
+                        const origX = f.x;
+                        const origY = f.y;
+                        const origW = f.width;
+                        const origH = f.height;
+                        const origFont = f.fontSize || 24;
+                        const minW = 0.04;
+                        const minH = 0.03;
+
+                        const onMove = (ev: PointerEvent) => {
+                          const dx = (ev.clientX - startX) / rect.width;
+                          const dy = (ev.clientY - startY) / rect.height;
+
+                          let nextX = origX;
+                          let nextY = origY;
+                          let nextW = origW;
+                          let nextH = origH;
+
+                          if (dir.includes('e')) {
+                            nextW = Math.max(minW, Math.min(1 - origX, origW + dx));
+                          }
+                          if (dir.includes('s')) {
+                            nextH = Math.max(minH, Math.min(1 - origY, origH + dy));
+                          }
+                          if (dir.includes('w')) {
+                            const maxDx = origW - minW;
+                            const clampedDx = Math.max(-origX, Math.min(maxDx, dx));
+                            nextX = origX + clampedDx;
+                            nextW = origW - clampedDx;
+                          }
+                          if (dir.includes('n')) {
+                            const maxDy = origH - minH;
+                            const clampedDy = Math.max(-origY, Math.min(maxDy, dy));
+                            nextY = origY + clampedDy;
+                            nextH = origH - clampedDy;
+                          }
+
+                          const patch: Partial<typeof f> = {
+                            x: Number(nextX.toFixed(3)),
+                            y: Number(nextY.toFixed(3)),
+                            width: Number(nextW.toFixed(3)),
+                            height: Number(nextH.toFixed(3)),
+                          };
+
+                          if (
+                            (dir.includes('n') || dir.includes('s')) &&
+                            f.id !== 'qr' &&
+                            origH > 0
+                          ) {
+                            const scaledFont = Math.round(
+                              Math.max(8, Math.min(72, origFont * (nextH / origH))),
+                            );
+                            patch.fontSize = scaledFont;
+                          }
+
+                          handleFieldChange(f.id, patch);
+                        };
+                        const onUp = () => {
+                          window.removeEventListener('pointermove', onMove);
+                          window.removeEventListener('pointerup', onUp);
+                        };
+                        window.addEventListener('pointermove', onMove);
+                        window.addEventListener('pointerup', onUp);
+                      };
+
+                      const handles: {
+                        dir: 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
+                        cls: string;
+                      }[] = [
+                        { dir: 'nw', cls: '-top-1 -left-1 h-2.5 w-2.5 cursor-nwse-resize' },
+                        { dir: 'n', cls: '-top-1 left-1/2 -translate-x-1/2 h-2 w-4 cursor-ns-resize' },
+                        { dir: 'ne', cls: '-top-1 -right-1 h-2.5 w-2.5 cursor-nesw-resize' },
+                        { dir: 'e', cls: 'top-1/2 -right-1 -translate-y-1/2 h-4 w-2 cursor-ew-resize' },
+                        { dir: 'se', cls: '-bottom-1 -right-1 h-2.5 w-2.5 cursor-nwse-resize' },
+                        { dir: 's', cls: '-bottom-1 left-1/2 -translate-x-1/2 h-2 w-4 cursor-ns-resize' },
+                        { dir: 'sw', cls: '-bottom-1 -left-1 h-2.5 w-2.5 cursor-nesw-resize' },
+                        { dir: 'w', cls: 'top-1/2 -left-1 -translate-y-1/2 h-4 w-2 cursor-ew-resize' },
+                      ];
+
                       return (
                         <div
                           key={f.id}
@@ -487,13 +577,25 @@ export function AdminCertificateStudio() {
                             width: `${f.width * 100}%`,
                             height: `${f.height * 100}%`,
                           }}
-                          className={`absolute flex cursor-move items-center justify-center rounded border text-[10px] font-semibold transition-colors ${
+                          className={`group absolute flex cursor-move items-center justify-center rounded border text-[10px] font-semibold transition-colors ${
                             isSelected
-                              ? 'border-emerald-400 bg-emerald-500/25 text-white'
+                              ? 'border-emerald-400 bg-emerald-500/25 text-white ring-1 ring-emerald-400/50'
                               : 'border-blue-400/70 bg-blue-500/15 text-blue-100 hover:bg-blue-500/25'
                           }`}
                         >
-                          {f.label}
+                          <span className="truncate px-1 pointer-events-none">
+                            {f.label}
+                            {f.id !== 'qr' ? ` (${f.fontSize}pt)` : ''}
+                          </span>
+                          {handles.map((h) => (
+                            <div
+                              key={h.dir}
+                              onPointerDown={(e) => startResize(e, h.dir)}
+                              className={`absolute rounded-xs border border-white bg-emerald-400 shadow-sm ${
+                                isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-90'
+                              } ${h.cls}`}
+                            />
+                          ))}
                         </div>
                       );
                     })}
