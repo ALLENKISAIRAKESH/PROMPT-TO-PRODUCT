@@ -63,6 +63,8 @@ export function UserTeamSection({
 }: UserTeamSectionProps) {
   const { setUserAvatar } = useAvatar();
   const { toast } = useToast();
+  const { timerState } = useHackathonTimer();
+  const [isEditingLockedTeam, setIsEditingLockedTeam] = useState(false);
   const [newTeamName, setNewTeamName] = useState('');
   const [createTeamError, setCreateTeamError] = useState('');
   const [editTeamName, setEditTeamName] = useState(myTeam?.teamName ?? '');
@@ -205,9 +207,7 @@ export function UserTeamSection({
   /* CASE 2: TEAM EXISTS (LEAD MANAGES FORMATION & ROSTER)          */
   /* ─────────────────────────────────────────────────────────────── */
   const isTeamLead = myTeam.leadEmail.toLowerCase() === currentUser.email.toLowerCase();
-  const { timerState } = useHackathonTimer();
   const teamEditLocked = Boolean(timerState.team_edit_locked);
-  const [isEditingLockedTeam, setIsEditingLockedTeam] = useState(false);
   const showManagementView = isTeamLead && (!myTeam.isFormed || (isEditingLockedTeam && !teamEditLocked));
   const hasMinMembers = myTeam.members.length >= MIN_TEAM_SIZE;
 
