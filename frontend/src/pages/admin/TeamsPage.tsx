@@ -1041,18 +1041,35 @@ export function TeamsPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
-                        {team.problem_statement ? (
-                          <span>
-                            <strong className="text-indigo-600 dark:text-indigo-400">
-                              {team.problem_statement.code}
-                            </strong>{' '}
-                            {team.problem_statement.title}
-                          </span>
-                        ) : team.problem_statement_id ? (
-                          <span className="text-emerald-400">Selected</span>
-                        ) : (
-                          <span className="text-slate-400">Not selected</span>
-                        )}
+                        <Select
+                          aria-label={`Change problem statement for ${team.name}`}
+                          className="h-8 min-w-[200px] max-w-[260px] text-xs"
+                          value={team.problem_statement_id ?? ''}
+                          onChange={async (e) => {
+                            const nextPsId = e.target.value || null;
+                            try {
+                              await handleSaveTeam(team.id, {
+                                name: team.name,
+                                code: team.code,
+                                problem_statement_id: nextPsId,
+                              });
+                            } catch (err) {
+                              toast({
+                                title: 'Failed to update Problem Statement',
+                                description:
+                                  err instanceof Error ? err.message : 'Unable to change PS.',
+                                type: 'error',
+                              });
+                            }
+                          }}
+                        >
+                          <option value="">Not selected</option>
+                          {problems.map((ps) => (
+                            <option key={ps.id} value={ps.id}>
+                              {ps.code}: {ps.title}
+                            </option>
+                          ))}
+                        </Select>
                       </td>
                       <td className="px-4 py-3">
                         {team.problem_statement_id ? (

@@ -169,6 +169,27 @@ export const participantsService = {
       if (error) {
         throw new Error(error.message);
       }
+      if (patch.problem_statement_id !== undefined) {
+        if (patch.problem_statement_id) {
+          const { error: selErr } = await supabase
+            .from('problem_statement_selections')
+            .upsert(
+              { team_id: teamId, problem_statement_id: patch.problem_statement_id },
+              { onConflict: 'team_id' },
+            );
+          if (selErr) {
+            throw new Error(selErr.message);
+          }
+        } else {
+          const { error: delErr } = await supabase
+            .from('problem_statement_selections')
+            .delete()
+            .eq('team_id', teamId);
+          if (delErr) {
+            throw new Error(delErr.message);
+          }
+        }
+      }
     }
     updateMockDb((draft) => {
       const idx = draft.teams.findIndex((t) => t.id === teamId);
