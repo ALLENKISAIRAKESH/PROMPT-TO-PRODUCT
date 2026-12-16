@@ -74,8 +74,6 @@ export function AdminAttendanceConsole() {
   // Session creation state
   const [showCreateSession, setShowCreateSession] = useState(false);
   const [newSessionName, setNewSessionName] = useState('');
-  const [newOpensAt, setNewOpensAt] = useState('');
-  const [newClosesAt, setNewClosesAt] = useState('');
 
   // Manual lookup fallback state
   const [manualSearch, setManualSearch] = useState('');
@@ -360,15 +358,16 @@ export function AdminAttendanceConsole() {
   };
 
   const handleCreateSession = async () => {
-    if (!newSessionName.trim() || !newOpensAt || !newClosesAt) {
-      toast({ title: 'Missing fields', description: 'Provide name, open time, and close time.', type: 'warning' });
+    if (!newSessionName.trim()) {
+      toast({ title: 'Missing session name', description: 'Provide a session name.', type: 'warning' });
       return;
     }
+    const now = Date.now();
     const res = await attendanceApi.manageSession({
       action: 'create',
       name: newSessionName.trim(),
-      opensAt: new Date(newOpensAt).toISOString(),
-      closesAt: new Date(newClosesAt).toISOString(),
+      opensAt: new Date(now - 24 * 3600_000).toISOString(),
+      closesAt: new Date(now + 365 * 24 * 3600_000).toISOString(),
     });
     if (!res.ok) {
       toast({ title: 'Create session failed', description: res.error, type: 'error' });
@@ -446,7 +445,7 @@ export function AdminAttendanceConsole() {
           <div>
             <CardTitle>Attendance Sessions (PTP-2026)</CardTitle>
             <CardDescription>
-              Select an open session to scan participant QR passes or manage session windows.
+              Select a session to scan participant QR passes.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -466,21 +465,12 @@ export function AdminAttendanceConsole() {
         </CardHeader>
         <CardContent className="space-y-4">
           {showCreateSession && (
-            <div className="grid gap-3 rounded-lg border border-slate-200 p-3 dark:border-[#222] sm:grid-cols-4">
+            <div className="flex flex-col gap-3 rounded-lg border border-slate-200 p-3 dark:border-[#222] sm:flex-row">
               <Input
+                className="flex-1"
                 placeholder="Session name (e.g. Evening Check-in)"
                 value={newSessionName}
                 onChange={(e) => setNewSessionName(e.target.value)}
-              />
-              <Input
-                type="datetime-local"
-                value={newOpensAt}
-                onChange={(e) => setNewOpensAt(e.target.value)}
-              />
-              <Input
-                type="datetime-local"
-                value={newClosesAt}
-                onChange={(e) => setNewClosesAt(e.target.value)}
               />
               <Button onClick={() => void handleCreateSession()}>Create Session</Button>
             </div>
@@ -509,15 +499,8 @@ export function AdminAttendanceConsole() {
                       {s.state}
                     </Badge>
                   </div>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-[#888]">
-                    {new Date(s.opens_at).toLocaleString()} –{' '}
-                    {new Date(s.closes_at).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </p>
-                  <div className="mt-3 flex gap-2" onClick={(e) => e.stopPropagation()}>
-                    {s.state !== 'open' && (
+                  {s.state !== 'open' && (
+                    <div className="mt-3 flex gap-2" onClick={(e) => e.stopPropagation()}>
                       <Button
                         size="sm"
                         variant="outline"
@@ -525,8 +508,8 @@ export function AdminAttendanceConsole() {
                       >
                         <Play className="h-3 w-3" /> Activate Session
                       </Button>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               );
             })}

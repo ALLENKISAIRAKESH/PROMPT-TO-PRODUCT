@@ -324,16 +324,7 @@ export function ParticipantAttendancePass({
                   <div>
                     <p className="text-sm font-semibold text-white">{session.name}</p>
                     <p className="text-[11px] text-[#888]">
-                      {new Date(session.opensAt).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}{' '}
-                      –{' '}
-                      {new Date(session.closesAt).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}{' '}
-                      · Session {session.sessionState}
+                      Session {session.sessionState}
                     </p>
                   </div>
                 </div>

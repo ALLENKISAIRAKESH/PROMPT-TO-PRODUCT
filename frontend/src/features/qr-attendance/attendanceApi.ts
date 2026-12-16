@@ -83,7 +83,16 @@ export const attendanceApi = {
       .order('opens_at', { ascending: true });
 
     if (error || !data) return [];
-    return data as AttendanceSession[];
+    const rows = data as AttendanceSession[];
+    const now = Date.now();
+    for (const s of rows) {
+      const closesMs = new Date(s.closes_at).getTime();
+      const opensMs = new Date(s.opens_at).getTime();
+      if (s.state !== 'open' || now < opensMs || closesMs - now < 3600_000) {
+        void this.manageSession({ action: 'open', sessionId: s.id }).catch(() => {});
+      }
+    }
+    return rows;
   },
 
   async manageSession(params: {
