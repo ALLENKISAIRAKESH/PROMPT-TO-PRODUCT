@@ -93,15 +93,24 @@ export function AdminAttendanceConsole() {
     [sessions, selectedSessionId],
   );
 
+  const lastScannedRef = useRef<{ text: string; at: number }>({ text: '', at: 0 });
+
   const stopCamera = useCallback(async () => {
-    if (scannerRef.current) {
+    const instance = scannerRef.current;
+    scannerRef.current = null;
+    if (instance) {
       try {
-        await scannerRef.current.stop();
-        scannerRef.current.clear();
+        if (instance.isScanning) {
+          await instance.stop();
+        }
       } catch {
         // Ignore stop errors if already stopped
       }
-      scannerRef.current = null;
+      try {
+        instance.clear();
+      } catch {
+        // Ignore DOM clear errors
+      }
     }
     setCameraActive(false);
   }, []);
@@ -120,10 +129,16 @@ export function AdminAttendanceConsole() {
         const openSession = sessionList.find((s) => s.state === 'open');
         return openSession?.id ?? sessionList[0]?.id ?? '';
       });
+    } catch (err) {
+      toast({
+        title: 'Network hiccup loading attendance',
+        description: err instanceof Error ? err.message : 'Tap Refresh to retry.',
+        type: 'warning',
+      });
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     void loadData();
@@ -220,73 +235,87 @@ export function AdminAttendanceConsole() {
 
   const handleDecodedPayload = useCallback(
     async (raw: string) => {
-      if (!selectedSessionId || scanLockRef.current) return;
+      const trimmed = raw.trim();
+      if (!trimmed || !selectedSessionId || scanLockRef.current) return;
+
+      // Debounce identical QR scans within 2.5 seconds while camera stays live
+      const now = Date.now();
+      if (
+        lastScannedRef.current.text === trimmed &&
+        now - lastScannedRef.current.at < 2500
+      ) {
+        return;
+      }
+      lastScannedRef.current = { text: trimmed, at: now };
+
       scanLockRef.current = true;
       setScanError(null);
       setResolvedPreview(null);
       setResolvedTeamPreview(null);
 
-      // Pause camera while resolving/confirming
-      if (cameraActive) {
-        await stopCamera();
-      }
+      try {
+        const teamParsed = parseTeamQrPayload(trimmed);
+        if (teamParsed.valid) {
+          const teamRes = await attendanceApi.resolveTeamQr(selectedSessionId, trimmed);
+          if (!teamRes.ok) {
+            setScanError(`${teamRes.code}: ${teamRes.error}`);
+            toast({ title: 'Team scan rejected', description: teamRes.error, type: 'error' });
+            scanLockRef.current = false;
+            return;
+          }
+          setPendingPayload(trimmed);
+          setResolvedTeamPreview(teamRes);
+          if (teamRes.allEntered) {
+            toast({
+              title: 'Team already entered',
+              description: `${teamRes.teamName} (${teamRes.teamCode}) already completed check-in.`,
+              type: 'warning',
+            });
+            scanLockRef.current = false;
+            return;
+          }
+          if (autoMark) {
+            await handleMarkTeamEntry(trimmed);
+          } else {
+            scanLockRef.current = false;
+          }
+          return;
+        }
 
-      const teamParsed = parseTeamQrPayload(raw);
-      if (teamParsed.valid) {
-        const teamRes = await attendanceApi.resolveTeamQr(selectedSessionId, raw);
-        if (!teamRes.ok) {
-          setScanError(`${teamRes.code}: ${teamRes.error}`);
-          toast({ title: 'Team scan rejected', description: teamRes.error, type: 'error' });
+        const res = await attendanceApi.resolveAttendanceQr(selectedSessionId, trimmed);
+        if (!res.ok) {
+          setScanError(`${res.code}: ${res.error}`);
+          toast({ title: 'Scan rejected', description: res.error, type: 'error' });
           scanLockRef.current = false;
           return;
         }
-        setPendingPayload(raw.trim());
-        setResolvedTeamPreview(teamRes);
-        if (teamRes.allEntered) {
+
+        setPendingPayload(trimmed);
+        setResolvedPreview(res);
+
+        if (res.alreadyMarked) {
           toast({
-            title: 'Team already entered',
-            description: `${teamRes.teamName} (${teamRes.teamCode}) already completed check-in.`,
+            title: 'Already marked',
+            description: `${res.displayName} is already checked in for this session.`,
             type: 'warning',
           });
           scanLockRef.current = false;
           return;
         }
+
         if (autoMark) {
-          await handleMarkTeamEntry(raw.trim());
+          await handleMarkQr(trimmed);
         } else {
           scanLockRef.current = false;
         }
-        return;
-      }
-
-      const res = await attendanceApi.resolveAttendanceQr(selectedSessionId, raw);
-      if (!res.ok) {
-        setScanError(`${res.code}: ${res.error}`);
-        toast({ title: 'Scan rejected', description: res.error, type: 'error' });
-        scanLockRef.current = false;
-        return;
-      }
-
-      setPendingPayload(raw.trim());
-      setResolvedPreview(res);
-
-      if (res.alreadyMarked) {
-        toast({
-          title: 'Already marked',
-          description: `${res.displayName} is already checked in for this session.`,
-          type: 'warning',
-        });
-        scanLockRef.current = false;
-        return;
-      }
-
-      if (autoMark) {
-        await handleMarkQr(raw.trim());
-      } else {
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Network error while verifying QR.';
+        setScanError(msg);
+        toast({ title: 'Verification error', description: msg, type: 'error' });
         scanLockRef.current = false;
       }
     },
-    [selectedSessionId, cameraActive, stopCamera, toast, autoMark, handleMarkQr, handleMarkTeamEntry],
+    [selectedSessionId, toast, autoMark, handleMarkQr, handleMarkTeamEntry],
   );
 
   const startCamera = async () => {
@@ -296,6 +325,7 @@ export function AdminAttendanceConsole() {
     }
     setCameraError(null);
     setScanError(null);
+    await stopCamera();
     try {
       const scanner = new Html5Qrcode(SCANNER_REGION_ID);
       scannerRef.current = scanner;
@@ -303,7 +333,10 @@ export function AdminAttendanceConsole() {
         { facingMode: 'environment' },
         { fps: 10, qrbox: { width: 230, height: 230 } },
         (decodedText) => {
-          void handleDecodedPayload(decodedText);
+          // Defer outside Html5Qrcode's internal frame callback to prevent DOM/state exceptions
+          window.setTimeout(() => {
+            void handleDecodedPayload(decodedText);
+          }, 0);
         },
         () => {
           // Ignore per-frame decode misses

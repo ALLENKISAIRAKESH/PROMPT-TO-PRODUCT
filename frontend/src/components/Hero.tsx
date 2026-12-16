@@ -11,16 +11,18 @@ interface HeroProps {
   onOpenRegister: () => void;
   onOpenDashboard: () => void;
   displayOnly?: boolean;
+  registrationClosed?: boolean;
 }
 
 export function Hero({
   session: _session,
-  onOpenLogin: _onOpenLogin,
+  onOpenLogin,
   onAdminLogin: _onAdminLogin,
   onLogout: _onLogout,
   onOpenRegister,
   onOpenDashboard: _onOpenDashboard,
   displayOnly = false,
+  registrationClosed = false,
 }: HeroProps) {
   return (
     <Provably
@@ -36,10 +38,12 @@ export function Hero({
       links={{
         explore: displayOnly
           ? { label: '', href: '#top' }
-          : { label: 'Register as Team Leader', href: '#register' },
+          : registrationClosed
+            ? { label: 'Registrations Closed · Sign In', href: '#login' }
+            : { label: 'Register as Team Leader', href: '#register' },
         howItWorks: { label: 'Explore Tracks', href: '#tracks' },
       }}
-      onExploreClick={displayOnly ? undefined : onOpenRegister}
+      onExploreClick={displayOnly ? undefined : registrationClosed ? onOpenLogin : onOpenRegister}
       onHowItWorksClick={() => {
         document.getElementById('tracks')?.scrollIntoView({ behavior: 'smooth' });
       }}

@@ -20,7 +20,7 @@ export function ParticipantAttendancePass({
   const [selectedMemberRoll, setSelectedMemberRoll] = useState<string>(
     () => application.rollNo || team?.members[0]?.rollNo || '',
   );
-  const [memberQrCache, setMemberQrCache] = useState<Record<string, string>>({});
+  const memberQrCacheRef = useRef<Record<string, string>>({});
   const [payload, setPayload] = useState<string | null>(null);
   const [minting, setMinting] = useState(false);
   const [mintError, setMintError] = useState<string | null>(null);
@@ -56,12 +56,16 @@ export function ParticipantAttendancePass({
         ? '16 Dec 2026 · 11:00 AM – 12:25 PM'
         : '16 Dec 2026 · 1:00 PM – 3:30 PM';
 
+  const selectedMemberRollKey = selectedMember?.rollNo ?? '';
+  const selectedMemberEmailKey = selectedMember?.email ?? '';
+  const teamCodeKey = team?.teamCode ?? '';
+
   const refreshPass = useCallback(async (forceRefresh = false) => {
     if (!configured || mintInFlightRef.current) return;
 
-    const targetRoll = selectedMember?.rollNo || application.rollNo || 'self';
-    if (!forceRefresh && memberQrCache[targetRoll]) {
-      setPayload(memberQrCache[targetRoll]);
+    const targetRoll = selectedMemberRollKey || application.rollNo || 'self';
+    if (!forceRefresh && memberQrCacheRef.current[targetRoll]) {
+      setPayload(memberQrCacheRef.current[targetRoll]);
       setMintError(null);
       return;
     }
@@ -72,15 +76,15 @@ export function ParticipantAttendancePass({
 
     try {
       const isSelf =
-        !selectedMember ||
-        (selectedMember.email &&
-          selectedMember.email.toLowerCase() === application.email.toLowerCase()) ||
+        !selectedMemberRollKey ||
+        (selectedMemberEmailKey &&
+          selectedMemberEmailKey.toLowerCase() === (application.email ?? '').toLowerCase()) ||
         (Boolean(application.rollNo) &&
-          selectedMember.rollNo.toLowerCase() === (application.rollNo ?? '').toLowerCase());
+          selectedMemberRollKey.toLowerCase() === (application.rollNo ?? '').toLowerCase());
 
       const res =
-        team && !isSelf
-          ? await attendanceApi.mintTeamMemberQr(team.teamCode, selectedMember.rollNo)
+        teamCodeKey && !isSelf
+          ? await attendanceApi.mintTeamMemberQr(teamCodeKey, selectedMemberRollKey)
           : await attendanceApi.mintAttendanceToken();
 
       if (!res.ok) {
@@ -91,22 +95,35 @@ export function ParticipantAttendancePass({
         setMintError(friendly);
         return;
       }
+      memberQrCacheRef.current[targetRoll] = res.payload;
       setPayload(res.payload);
-      setMemberQrCache((prev) => ({ ...prev, [targetRoll]: res.payload }));
+    } catch (err) {
+      setMintError(
+        err instanceof Error ? err.message : 'Network slow or interrupted. Tap Refresh to retry.',
+      );
     } finally {
       setMinting(false);
       mintInFlightRef.current = false;
     }
-  }, [configured, selectedMember, application.rollNo, application.email, team, memberQrCache]);
+  }, [
+    configured,
+    selectedMemberRollKey,
+    selectedMemberEmailKey,
+    application.rollNo,
+    application.email,
+    teamCodeKey,
+  ]);
 
   const loadSessionStatus = useCallback(async () => {
     if (!configured) return;
     setLoadingSessions(true);
     try {
       const res = await attendanceApi.getMyAttendanceStatus();
-      if (res.ok) {
+      if (res.ok && Array.isArray(res.sessions)) {
         setSessions(res.sessions);
       }
+    } catch {
+      // Non-fatal on slow mobile connections
     } finally {
       setLoadingSessions(false);
     }
@@ -115,8 +132,12 @@ export function ParticipantAttendancePass({
   useEffect(() => {
     if (!configured) return;
     void refreshPass();
+  }, [configured, refreshPass]);
+
+  useEffect(() => {
+    if (!configured) return;
     void loadSessionStatus();
-  }, [configured, refreshPass, loadSessionStatus]);
+  }, [configured, loadSessionStatus]);
 
   if (!configured) {
     return (

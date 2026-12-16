@@ -529,8 +529,11 @@ function PublicApp() {
               onOpenLogin={() => setAuthModalMode('login')}
               onAdminLogin={handleDirectAdminPanel}
               onLogout={handleLogout}
-              onOpenRegister={() => setAuthModalMode('register')}
+              onOpenRegister={() =>
+                setAuthModalMode(timerState.registration_closed ? 'login' : 'register')
+              }
               onOpenDashboard={() => navigateTo('dashboard')}
+              registrationClosed={Boolean(timerState.registration_closed)}
             />
             <section
               id="timeline-flow"
@@ -566,9 +569,16 @@ function PublicApp() {
       )}
 
       <AuthModal
-        mode={authModalMode}
+        mode={
+          authModalMode === 'register' && timerState.registration_closed ? 'login' : authModalMode
+        }
         teams={teams}
-        onChangeMode={(nextMode) => setAuthModalMode(nextMode)}
+        registrationClosed={Boolean(timerState.registration_closed)}
+        onChangeMode={(nextMode) =>
+          setAuthModalMode(
+            timerState.registration_closed && nextMode === 'register' ? 'login' : nextMode,
+          )
+        }
         onClose={() => setAuthModalMode(null)}
         onLogin={(nextSession, profile) => {
           if (nextSession.role === 'admin') {

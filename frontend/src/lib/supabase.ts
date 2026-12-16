@@ -87,6 +87,7 @@ let manualOverride = (() => {
   }
 })();
 let primaryHealthy = Boolean(primarySupabase);
+let primaryFailureStreak = 0;
 let backupHealthy = Boolean(backupSupabase);
 let backupServerHealthy = false;
 let lastHealthCheckAt: string | null = null;
@@ -149,7 +150,7 @@ async function pingClient(client: SupabaseClient | null): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
   try {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 4500);
+    const timer = window.setTimeout(() => controller.abort(), 12_000);
     const { error } = await client
       .from('hackathon_timer')
       .select('id')
@@ -187,13 +188,19 @@ export async function checkSupabaseHealth(): Promise<{
     pingClient(backupSupabase),
     pingBackupServer(),
   ]);
+  if (pOk) {
+    primaryFailureStreak = 0;
+  } else {
+    primaryFailureStreak += 1;
+  }
   primaryHealthy = pOk;
   backupHealthy = bOk;
   backupServerHealthy = sOk;
   lastHealthCheckAt = new Date().toISOString();
 
-  // Tiered automatic failover & auto-recovery: Primary -> Backup Supabase -> Local Backup Server
-  if (!primaryHealthy) {
+  // Tiered automatic failover & auto-recovery: require 3 consecutive primary failures
+  // before switching away from Primary so congested venue Wi-Fi never flaps auth sessions.
+  if (!primaryHealthy && primaryFailureStreak >= 3) {
     if (backupHealthy) {
       if (activeMode !== 'backup') setActiveSupabaseMode('backup', false);
       else notifyStatusListeners();
@@ -203,7 +210,7 @@ export async function checkSupabaseHealth(): Promise<{
     } else {
       notifyStatusListeners();
     }
-  } else if (!manualOverride && activeMode !== 'primary') {
+  } else if (primaryHealthy && !manualOverride && activeMode !== 'primary') {
     // Primary Supabase recovered -> automatically restore Primary
     setActiveSupabaseMode('primary', false);
   } else {

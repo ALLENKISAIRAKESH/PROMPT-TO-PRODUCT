@@ -76,6 +76,7 @@ export function DashboardPage() {
   const submissionsFrozen = Boolean(timerState.submissions_frozen);
   const committeeVisible = timerState.committee_visible ?? true;
   const teamEditLocked = Boolean(timerState.team_edit_locked);
+  const registrationClosed = Boolean(timerState.registration_closed);
 
   useEffect(() => {
     const unsub = subscribeSupabaseStatus(() => setDbStatus(getSupabaseStatus()));
@@ -196,7 +197,44 @@ export function DashboardPage() {
       </div>
 
       {/* Window Freeze & Section Visibility Controls */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <Card>
+          <CardContent className="flex items-center justify-between gap-3 p-5">
+            <div>
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Registrations
+                </p>
+                <Badge variant={registrationClosed ? 'danger' : 'success'}>
+                  {registrationClosed ? 'Closed' : 'Open'}
+                </Badge>
+              </div>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {registrationClosed
+                  ? 'New registrations blocked; existing leaders can sign in.'
+                  : 'New Team Leaders can register on the landing page.'}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              className="shrink-0"
+              variant={registrationClosed ? 'outline' : 'danger'}
+              onClick={() =>
+                timerService.setWindowFreeze({ registration_closed: !registrationClosed })
+              }
+            >
+              {registrationClosed ? (
+                <>
+                  <Unlock className="h-3.5 w-3.5" /> Open
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3.5 w-3.5" /> Close
+                </>
+              )}
+            </Button>
+          </CardContent>
+        </Card>
         <Card>
           <CardContent className="flex items-center justify-between gap-4 p-5">
             <div>

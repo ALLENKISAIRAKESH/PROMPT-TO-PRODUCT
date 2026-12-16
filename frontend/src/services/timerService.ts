@@ -35,17 +35,26 @@ async function syncTimerToSupabase(nextState: HackathonTimerState): Promise<void
     announcement_updated_at: nextState.announcement_updated_at,
     updated_at: nextState.updated_at,
   };
+  const extendedPayload = {
+    ...basePayload,
+    attendance_frozen: Boolean(nextState.attendance_frozen),
+    submissions_frozen: Boolean(nextState.submissions_frozen),
+    committee_visible: nextState.committee_visible ?? true,
+    admin_submissions_locked: Boolean(nextState.admin_submissions_locked),
+    team_edit_locked: Boolean(nextState.team_edit_locked),
+  };
   try {
     const { error } = await supabase.from('hackathon_timer').upsert({
-      ...basePayload,
-      attendance_frozen: Boolean(nextState.attendance_frozen),
-      submissions_frozen: Boolean(nextState.submissions_frozen),
-      committee_visible: nextState.committee_visible ?? true,
-      admin_submissions_locked: Boolean(nextState.admin_submissions_locked),
-      team_edit_locked: Boolean(nextState.team_edit_locked),
+      ...extendedPayload,
+      registration_closed: Boolean(nextState.registration_closed),
     });
     if (error && error.message?.toLowerCase().includes('column')) {
-      await supabase.from('hackathon_timer').upsert(basePayload);
+      const { error: retryErr } = await supabase
+        .from('hackathon_timer')
+        .upsert(extendedPayload);
+      if (retryErr && retryErr.message?.toLowerCase().includes('column')) {
+        await supabase.from('hackathon_timer').upsert(basePayload);
+      }
     }
   } catch {
     // Non-blocking when schema isn't provisioned yet
@@ -264,6 +273,7 @@ export const timerService = {
     committee_visible?: boolean;
     admin_submissions_locked?: boolean;
     team_edit_locked?: boolean;
+    registration_closed?: boolean;
   }): HackathonTimerState {
     let result!: HackathonTimerState;
     updateMockDb((draft) => {

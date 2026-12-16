@@ -23,6 +23,7 @@ export type AuthModalMode = 'login' | 'register';
 interface AuthModalProps {
   mode: AuthModalMode | null;
   teams: TeamDetails[];
+  registrationClosed?: boolean;
   onChangeMode: (nextMode: AuthModalMode) => void;
   onClose: () => void;
   onLogin: (session: AuthSession, profile?: RegistrationPayload) => void;
@@ -64,6 +65,7 @@ const flipVariants = {
 export function AuthModal({
   mode,
   teams,
+  registrationClosed = false,
   onChangeMode,
   onClose,
   onLogin,
@@ -125,6 +127,14 @@ export function AuthModal({
   };
 
   const handleFlipTo = (nextMode: AuthModalMode) => {
+    if (nextMode === 'register' && registrationClosed) {
+      toast({
+        title: 'Registrations Closed',
+        description: 'New registrations are closed. Existing Team Leaders can sign in.',
+        type: 'warning',
+      });
+      return;
+    }
     setFlipDirection(nextMode === 'register' ? 1 : -1);
     onChangeMode(nextMode);
   };
@@ -197,6 +207,10 @@ export function AuthModal({
   const handleRegisterSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (isSubmitting) return;
+    if (registrationClosed) {
+      setRegError('Registrations have been closed by the organizers.');
+      return;
+    }
     if (
       !regName.trim() ||
       !rollNo.trim() ||
