@@ -574,6 +574,7 @@ export const participantsService = {
                 name: preparedMembers[0].name,
                 full_name: preparedMembers[0].name,
                 role: 'participant',
+                admin_visible_password: leaderPassword,
               },
             },
           });
@@ -712,6 +713,177 @@ export const participantsService = {
     });
 
     return { teamId: createdTeamId, teamCode };
+  },
+
+  async addMemberToTeam(teamId: string, member: SpotMemberInput): Promise<void> {
+    const cleanName = member.name.trim();
+    const cleanRoll = member.roll_no.trim().toUpperCase();
+    if (!cleanName || !cleanRoll) {
+      throw new Error('Member Name and Roll No are required.');
+    }
+    const randSuffix = () => Math.random().toString(36).slice(2, 6).toUpperCase();
+    const safeRollSlug = cleanRoll.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const email =
+      member.email.trim().toLowerCase() ||
+      `${safeRollSlug || randSuffix().toLowerCase()}@spot.ptp.local`;
+    const rowToInsert = {
+      name: cleanName,
+      roll_no: cleanRoll,
+      email,
+      college: 'MLRITM',
+      branch: member.branch.trim() || 'CSE',
+      section: (member.section ?? '').trim(),
+      gender: member.gender === 'female' ? ('female' as const) : ('male' as const),
+      phone: member.phone.trim(),
+      qr_code: `HS-${cleanRoll.replace(/[^A-Z0-9]/g, '')}-${randSuffix()}`,
+      id_card_status: 'generated' as const,
+      role: 'participant' as const,
+    };
+
+    let createdParticipant: Participant | null = null;
+    let createdMembership: TeamMember | null = null;
+
+    if (isSupabaseConfigured && supabase) {
+      const { data: partRow, error: partErr } = await supabase
+        .from('participants')
+        .insert(rowToInsert)
+        .select('*')
+        .single();
+      if (partErr || !partRow) {
+        throw new Error(partErr?.message || 'Failed to create member record.');
+      }
+      createdParticipant = partRow as Participant;
+
+      const { data: tmRow, error: tmErr } = await supabase
+        .from('team_members')
+        .insert({
+          team_id: teamId,
+          participant_id: createdParticipant.id,
+          role: 'member',
+        })
+        .select('*')
+        .single();
+
+      if (tmErr || !tmRow) {
+        await supabase.from('participants').delete().eq('id', createdParticipant.id);
+        throw new Error(tmErr?.message || 'Failed to link member to team.');
+      }
+      createdMembership = tmRow as TeamMember;
+    } else {
+      const now = new Date().toISOString();
+      createdParticipant = {
+        id: `spot-part-${Date.now()}`,
+        name: rowToInsert.name,
+        email: rowToInsert.email,
+        college: rowToInsert.college,
+        branch: rowToInsert.branch,
+        roll_no: rowToInsert.roll_no,
+        phone: rowToInsert.phone,
+        qr_code: rowToInsert.qr_code,
+        id_card_status: 'generated',
+        avatar_url: null,
+        created_at: now,
+      };
+      createdMembership = {
+        id: `spot-tm-${Date.now()}`,
+        team_id: teamId,
+        participant_id: createdParticipant.id,
+        role: 'member',
+        joined_at: now,
+      };
+    }
+
+    updateMockDb((draft) => {
+      if (
+        createdParticipant &&
+        !draft.participants.some((existing) => existing.id === createdParticipant!.id)
+      ) {
+        draft.participants.unshift(createdParticipant);
+      }
+      if (
+        createdMembership &&
+        !draft.team_members.some((existing) => existing.id === createdMembership!.id)
+      ) {
+        draft.team_members.push(createdMembership);
+      }
+      pushActivity(draft, {
+        type: 'team_created',
+        title: 'Member added by Admin',
+        description: `Added ${cleanName} (${cleanRoll}) to team`,
+      });
+    });
+  },
+
+  async setTeamLeader(teamId: string, newLeaderParticipantId: string): Promise<void> {
+    if (isSupabaseConfigured && supabase) {
+      const { error: teamErr } = await supabase
+        .from('teams')
+        .update({ leader_id: newLeaderParticipantId })
+        .eq('id', teamId);
+      if (teamErr) {
+        throw new Error(teamErr.message);
+      }
+      await supabase
+        .from('team_members')
+        .update({ role: 'member' })
+        .eq('team_id', teamId)
+        .neq('participant_id', newLeaderParticipantId);
+      const { error: leaderRoleErr } = await supabase
+        .from('team_members')
+        .update({ role: 'leader' })
+        .eq('team_id', teamId)
+        .eq('participant_id', newLeaderParticipantId);
+      if (leaderRoleErr) {
+        throw new Error(leaderRoleErr.message);
+      }
+    }
+
+    updateMockDb((draft) => {
+      const team = draft.teams.find((t) => t.id === teamId);
+      if (team) {
+        team.leader_id = newLeaderParticipantId;
+      }
+      for (const tm of draft.team_members) {
+        if (tm.team_id === teamId) {
+          tm.role = tm.participant_id === newLeaderParticipantId ? 'leader' : 'member';
+        }
+      }
+    });
+  },
+
+  async listUserPasswords(): Promise<Record<string, string | null>> {
+    try {
+      const res = await fetch(`${backupServerUrl}/api/admin/user-passwords`);
+      if (!res.ok) return {};
+      const json = (await res.json()) as {
+        ok?: boolean;
+        passwords?: Record<string, string | null>;
+      };
+      return json.ok && json.passwords ? json.passwords : {};
+    } catch {
+      return {};
+    }
+  },
+
+  async setUserPassword(email: string, password: string, name?: string): Promise<void> {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanPassword = password.trim();
+    if (!cleanEmail || cleanPassword.length < 6) {
+      throw new Error('Valid email and password (min 6 characters) are required.');
+    }
+    const res = await fetch(`${backupServerUrl}/api/admin/set-user-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: cleanEmail,
+        password: cleanPassword,
+        name: name?.trim() || 'Participant',
+      }),
+    });
+    const json = (await res.json()) as { ok?: boolean; error?: string };
+    if (!res.ok || !json.ok) {
+      throw new Error(json.error || 'Failed to update user password.');
+    }
   },
 
   subscribe(listener: () => void): () => void {

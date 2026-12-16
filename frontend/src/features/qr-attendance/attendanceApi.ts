@@ -127,11 +127,20 @@ export const attendanceApi = {
 
     if (!isSupabaseConfigured || !supabase) return notConfigured();
 
-    const { data, error } = await supabase.rpc('ptp_resolve_attendance_qr', {
+    let { data, error } = await supabase.rpc('ptp_resolve_attendance_qr', {
       p_session_id: sessionId,
       p_payload: payload.trim(),
       p_event_id: eventId,
     });
+
+    if (!error && (data as AttendanceApiError | null)?.code === 'SESSION_CLOSED') {
+      await this.manageSession({ action: 'open', sessionId, eventId });
+      ({ data, error } = await supabase.rpc('ptp_resolve_attendance_qr', {
+        p_session_id: sessionId,
+        p_payload: payload.trim(),
+        p_event_id: eventId,
+      }));
+    }
 
     if (error) {
       return { ok: false, code: 'TEMPORARY_FAILURE', error: error.message };
@@ -160,14 +169,35 @@ export const attendanceApi = {
       }
     }
 
-    const { data, error } = await supabase.rpc('ptp_mark_attendance', {
+    const resolvedReason =
+      params.source === 'manual'
+        ? params.reason?.trim() || 'Manual check-in by Admin'
+        : params.reason?.trim() ?? null;
+
+    let { data, error } = await supabase.rpc('ptp_mark_attendance', {
       p_session_id: params.sessionId,
       p_payload: params.payload?.trim() ?? null,
       p_participant_id: params.participantId ?? null,
       p_source: params.source,
-      p_reason: params.reason?.trim() ?? null,
+      p_reason: resolvedReason,
       p_event_id: params.eventId ?? DEFAULT_EVENT_ID,
     });
+
+    if (!error && (data as AttendanceApiError | null)?.code === 'SESSION_CLOSED') {
+      await this.manageSession({
+        action: 'open',
+        sessionId: params.sessionId,
+        eventId: params.eventId ?? DEFAULT_EVENT_ID,
+      });
+      ({ data, error } = await supabase.rpc('ptp_mark_attendance', {
+        p_session_id: params.sessionId,
+        p_payload: params.payload?.trim() ?? null,
+        p_participant_id: params.participantId ?? null,
+        p_source: params.source,
+        p_reason: resolvedReason,
+        p_event_id: params.eventId ?? DEFAULT_EVENT_ID,
+      }));
+    }
 
     if (error) {
       return { ok: false, code: 'TEMPORARY_FAILURE', error: error.message };
@@ -300,11 +330,19 @@ export const attendanceApi = {
       return { ok: false, code: 'INVALID_QR', error: 'Invalid team QR payload.' };
     }
     if (!isSupabaseConfigured || !supabase) return notConfigured();
-    const { data, error } = await supabase.rpc('ptp_resolve_team_qr', {
+    let { data, error } = await supabase.rpc('ptp_resolve_team_qr', {
       p_session_id: sessionId,
       p_team_code: parsed.teamCode,
       p_event_id: eventId,
     });
+    if (!error && (data as AttendanceApiError | null)?.code === 'SESSION_CLOSED') {
+      await this.manageSession({ action: 'open', sessionId, eventId });
+      ({ data, error } = await supabase.rpc('ptp_resolve_team_qr', {
+        p_session_id: sessionId,
+        p_team_code: parsed.teamCode,
+        p_event_id: eventId,
+      }));
+    }
     if (error) return { ok: false, code: 'TEMPORARY_FAILURE', error: error.message };
     return data as
       | {
@@ -339,11 +377,19 @@ export const attendanceApi = {
       return { ok: false, code: 'INVALID_QR', error: 'Invalid team QR payload.' };
     }
     if (!isSupabaseConfigured || !supabase) return notConfigured();
-    const { data, error } = await supabase.rpc('ptp_mark_team_entry_by_qr', {
+    let { data, error } = await supabase.rpc('ptp_mark_team_entry_by_qr', {
       p_session_id: sessionId,
       p_team_code: parsed.teamCode,
       p_event_id: eventId,
     });
+    if (!error && (data as AttendanceApiError | null)?.code === 'SESSION_CLOSED') {
+      await this.manageSession({ action: 'open', sessionId, eventId });
+      ({ data, error } = await supabase.rpc('ptp_mark_team_entry_by_qr', {
+        p_session_id: sessionId,
+        p_team_code: parsed.teamCode,
+        p_event_id: eventId,
+      }));
+    }
     if (error) return { ok: false, code: 'TEMPORARY_FAILURE', error: error.message };
     return data as
       | {

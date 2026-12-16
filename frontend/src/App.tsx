@@ -45,6 +45,7 @@ import {
   EVENT_INFO,
   MAX_TEAM_SIZE,
 } from './data/hackathonData';
+import { settingsService } from './services/settingsService';
 import type {
   ApplicationStatus,
   AuthSession,
@@ -423,8 +424,9 @@ function PublicApp() {
   const handleAddTeamMember = (teamCode: string, member: ManualMemberPayload): string | null => {
     const targetTeam = teams.find((t) => t.teamCode === teamCode);
     if (!targetTeam) return 'Team not found.';
-    if (targetTeam.members.length >= MAX_TEAM_SIZE) {
-      return `Team has already reached ${MAX_TEAM_SIZE}/${MAX_TEAM_SIZE} members.`;
+    const liveMaxTeamSize = settingsService.getSettings().max_team_size || MAX_TEAM_SIZE;
+    if (targetTeam.members.length >= liveMaxTeamSize) {
+      return `Team has already reached ${liveMaxTeamSize}/${liveMaxTeamSize} members.`;
     }
 
     const conflictTeam = findTeamForParticipant(teams, member.email, member.rollNo);

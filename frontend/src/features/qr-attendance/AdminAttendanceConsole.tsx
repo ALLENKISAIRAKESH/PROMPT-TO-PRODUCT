@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Download,
   History,
-  Lock,
   Play,
   Plus,
   QrCode,
@@ -81,12 +80,9 @@ export function AdminAttendanceConsole() {
   // Manual lookup fallback state
   const [manualSearch, setManualSearch] = useState('');
   const [manualCandidates, setManualCandidates] = useState<AttendanceParticipantOption[]>([]);
-  const [manualReason, setManualReason] = useState('');
 
   // History & Correction state
   const [historySearch, setHistorySearch] = useState('');
-  const [correctingRow, setCorrectingRow] = useState<AttendanceRecordRow | null>(null);
-  const [correctionReason, setCorrectionReason] = useState('');
 
   const selectedSession = useMemo(
     () => sessions.find((s) => s.id === selectedSessionId) ?? null,
@@ -386,19 +382,11 @@ export function AdminAttendanceConsole() {
 
   const handleManualMark = async (participant: AttendanceParticipantOption) => {
     if (!selectedSessionId) return;
-    if (manualReason.trim().length < 3) {
-      toast({
-        title: 'Reason required',
-        description: 'Enter a brief reason (min 3 characters) for manual attendance.',
-        type: 'warning',
-      });
-      return;
-    }
     const res = await attendanceApi.markAttendance({
       sessionId: selectedSessionId,
       source: 'manual',
       participantId: participant.id,
-      reason: manualReason.trim(),
+      reason: 'Manual check-in by Admin',
     });
     if (!res.ok) {
       toast({ title: 'Manual mark failed', description: res.error, type: 'error' });
@@ -409,33 +397,25 @@ export function AdminAttendanceConsole() {
       description: `${participant.name} (${participant.roll_no})`,
       type: res.status === 'already_marked' ? 'warning' : 'success',
     });
-    setManualReason('');
     await loadData();
   };
 
-  const handleSubmitCorrection = async () => {
-    if (!correctingRow) return;
-    if (correctionReason.trim().length < 3) {
-      toast({ title: 'Reason required', description: 'Correction reason is mandatory.', type: 'warning' });
-      return;
-    }
-    const nextState = correctingRow.state === 'present' ? 'revoked' : 'present';
+  const handleQuickToggleRecord = async (row: AttendanceRecordRow) => {
+    const nextState = row.state === 'present' ? 'revoked' : 'present';
     const res = await attendanceApi.correctAttendance({
-      recordId: correctingRow.id,
+      recordId: row.id,
       newState: nextState,
-      reason: correctionReason.trim(),
+      reason: 'Admin manual update',
     });
     if (!res.ok) {
-      toast({ title: 'Correction failed', description: res.error, type: 'error' });
+      toast({ title: 'Update failed', description: res.error, type: 'error' });
       return;
     }
     toast({
-      title: 'Attendance corrected',
-      description: `${correctingRow.participant_name} marked ${nextState}.`,
+      title: 'Attendance updated',
+      description: `${row.participant_name} marked ${nextState}.`,
       type: 'success',
     });
-    setCorrectingRow(null);
-    setCorrectionReason('');
     await loadData();
   };
 
@@ -543,16 +523,7 @@ export function AdminAttendanceConsole() {
                         variant="outline"
                         onClick={() => void handleSessionStateChange(s.id, 'open')}
                       >
-                        <Play className="h-3 w-3" /> Open
-                      </Button>
-                    )}
-                    {s.state === 'open' && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void handleSessionStateChange(s.id, 'close')}
-                      >
-                        <Lock className="h-3 w-3" /> Close
+                        <Play className="h-3 w-3" /> Activate Session
                       </Button>
                     )}
                   </div>
@@ -752,18 +723,13 @@ export function AdminAttendanceConsole() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <UserCheck className="h-4 w-4" />
-                Manual Attendance Fallback (Audited)
+                Manual Attendance Mark
               </CardTitle>
               <CardDescription>
-                Use only when camera or participant device is unavailable. Reason is mandatory.
+                Search by name, roll no, or email and click Mark Present in 1 click.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              <Input
-                placeholder="Reason (e.g. Phone battery dead, verified college ID)"
-                value={manualReason}
-                onChange={(e) => setManualReason(e.target.value)}
-              />
               <div className="relative">
                 <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                 <Input
@@ -810,7 +776,7 @@ export function AdminAttendanceConsole() {
               Attendance History ({presentCount} present)
             </CardTitle>
             <CardDescription>
-              Audited session check-ins. Corrections require a reason and never delete records.
+              Audited session check-ins. Toggle Revoke or Restore anytime in one click.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -929,37 +895,6 @@ export function AdminAttendanceConsole() {
           </div>
         </CardHeader>
         <CardContent>
-          {correctingRow && (
-            <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3">
-              <p className="text-xs font-semibold text-amber-200">
-                Audited Correction for {correctingRow.participant_name} ({correctingRow.roll_no}) —
-                Current: {correctingRow.state.toUpperCase()} → New:{' '}
-                {correctingRow.state === 'present' ? 'REVOKED' : 'PRESENT'}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Input
-                  className="flex-1 min-w-[240px]"
-                  placeholder="Mandatory correction reason..."
-                  value={correctionReason}
-                  onChange={(e) => setCorrectionReason(e.target.value)}
-                />
-                <Button size="sm" onClick={() => void handleSubmitCorrection()}>
-                  Save Correction
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setCorrectingRow(null);
-                    setCorrectionReason('');
-                  }}
-                >
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          )}
-
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
@@ -994,10 +929,7 @@ export function AdminAttendanceConsole() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => {
-                          setCorrectingRow(row);
-                          setCorrectionReason('');
-                        }}
+                        onClick={() => void handleQuickToggleRecord(row)}
                       >
                         {row.state === 'present' ? 'Revoke' : 'Restore'}
                       </Button>

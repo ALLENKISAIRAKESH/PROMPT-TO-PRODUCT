@@ -28,6 +28,7 @@ import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { useToast } from '../ui/toast';
 import { launchConfetti } from '@/utils/confetti';
 import { MAX_TEAM_SIZE, MIN_TEAM_SIZE } from '../../data/hackathonData';
+import { settingsService } from '../../services/settingsService';
 import type { HackerApplication, TeamDetails, TeamMember, UserGender } from '../../types/auth';
 
 export interface ManualMemberPayload {
@@ -64,6 +65,32 @@ export function UserTeamSection({
   const { setUserAvatar } = useAvatar();
   const { toast } = useToast();
   const { timerState } = useHackathonTimer();
+  const [teamLimits, setTeamLimits] = useState(() => {
+    const s = settingsService.getSettings();
+    return {
+      min: s.min_team_size || MIN_TEAM_SIZE,
+      max: s.max_team_size || MAX_TEAM_SIZE,
+    };
+  });
+
+  useEffect(() => {
+    void settingsService.fetchRemoteSettings().then((s) => {
+      setTeamLimits({
+        min: s.min_team_size || MIN_TEAM_SIZE,
+        max: s.max_team_size || MAX_TEAM_SIZE,
+      });
+    });
+    return settingsService.subscribe(() => {
+      const s = settingsService.getSettings();
+      setTeamLimits({
+        min: s.min_team_size || MIN_TEAM_SIZE,
+        max: s.max_team_size || MAX_TEAM_SIZE,
+      });
+    });
+  }, []);
+
+  const minTeamSize = teamLimits.min;
+  const maxTeamSize = teamLimits.max;
   const [isEditingLockedTeam, setIsEditingLockedTeam] = useState(false);
   const [newTeamName, setNewTeamName] = useState('');
   const [createTeamError, setCreateTeamError] = useState('');
@@ -182,7 +209,7 @@ export function UserTeamSection({
 
           <p className="text-xs text-[#888]">
             You will be set as the <strong className="text-white">Team Lead</strong>. Once
-            created, add {MIN_TEAM_SIZE - 1} to {MAX_TEAM_SIZE - 1} teammates directly—members do
+            created, add {Math.max(0, minTeamSize - 1)} to {Math.max(0, maxTeamSize - 1)} teammates directly—members do
             not need dashboard access.
           </p>
 
@@ -209,7 +236,7 @@ export function UserTeamSection({
   const isTeamLead = myTeam.leadEmail.toLowerCase() === currentUser.email.toLowerCase();
   const teamEditLocked = Boolean(timerState.team_edit_locked);
   const showManagementView = isTeamLead && (!myTeam.isFormed || (isEditingLockedTeam && !teamEditLocked));
-  const hasMinMembers = myTeam.members.length >= MIN_TEAM_SIZE;
+  const hasMinMembers = myTeam.members.length >= minTeamSize;
 
   const handleSaveTeamChanges = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -308,7 +335,7 @@ export function UserTeamSection({
     const nextMembers = myTeam.members.filter((m) => m.id !== member.id);
     onUpdateTeam({
       ...myTeam,
-      isFormed: myTeam.isFormed && nextMembers.length >= MIN_TEAM_SIZE,
+      isFormed: myTeam.isFormed && nextMembers.length >= minTeamSize,
       members: nextMembers,
     });
   };
@@ -391,8 +418,8 @@ export function UserTeamSection({
                   </button>
                 </div>
                 <p className="mt-1 text-xs text-[#888]">
-                  {myTeam.members.length}/{MAX_TEAM_SIZE} members (Min {MIN_TEAM_SIZE}, Max{' '}
-                  {MAX_TEAM_SIZE}) · Managed by Team Lead
+                  {myTeam.members.length}/{maxTeamSize} members (Min {minTeamSize}, Max{' '}
+                  {maxTeamSize}) · Managed by Team Lead
                 </p>
               </div>
 
@@ -430,7 +457,7 @@ export function UserTeamSection({
             <div className="overflow-hidden rounded-lg border border-[#222] bg-[#121212]">
               <div className="flex items-center justify-between border-b border-[#222] px-4 py-2.5">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#888]">
-                  Team Roster ({myTeam.members.length}/{MAX_TEAM_SIZE})
+                  Team Roster ({myTeam.members.length}/{maxTeamSize})
                 </span>
                 <span className="text-[11px] text-[#777]">Click a member to view profile</span>
               </div>
@@ -505,8 +532,8 @@ export function UserTeamSection({
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-[#888]">
-                  Add {MIN_TEAM_SIZE} to {MAX_TEAM_SIZE} members ({myTeam.members.length}/
-                  {MAX_TEAM_SIZE} added), then click <strong className="text-white">Submit</strong> to review and lock your team.
+                  Add {minTeamSize} to {maxTeamSize} members ({myTeam.members.length}/
+                  {maxTeamSize} added), then click <strong className="text-white">Submit</strong> to review and lock your team.
                 </p>
               </div>
 
@@ -531,8 +558,8 @@ export function UserTeamSection({
               <div className="flex items-center gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
                 <Clock className="h-4 w-4 shrink-0 text-amber-400" />
                 <span>
-                  Add at least {MIN_TEAM_SIZE - myTeam.members.length} more member
-                  {MIN_TEAM_SIZE - myTeam.members.length === 1 ? '' : 's'} (minimum {MIN_TEAM_SIZE}{' '}
+                  Add at least {minTeamSize - myTeam.members.length} more member
+                  {minTeamSize - myTeam.members.length === 1 ? '' : 's'} (minimum {minTeamSize}{' '}
                   members required) to complete team formation.
                 </span>
               </div>
@@ -614,11 +641,11 @@ export function UserTeamSection({
             </div>
 
             {/* Add Team Member Panel */}
-            {myTeam.members.length < MAX_TEAM_SIZE ? (
+            {myTeam.members.length < maxTeamSize ? (
               <div className="space-y-4 rounded-lg border border-[#222] bg-[#121212] p-4">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-[#aaa]">
-                    Add Team Member ({myTeam.members.length}/{MAX_TEAM_SIZE})
+                    Add Team Member ({myTeam.members.length}/{maxTeamSize})
                   </p>
                   <p className="mt-0.5 text-xs text-[#777]">
                     Add teammates directly—team members do not access the dashboard.
@@ -793,7 +820,7 @@ export function UserTeamSection({
               <div className="flex items-center gap-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
                 <span>
-                  Maximum team size reached ({MAX_TEAM_SIZE}/{MAX_TEAM_SIZE} members). Remove a
+                  Maximum team size reached ({maxTeamSize}/{maxTeamSize} members). Remove a
                   member below to swap someone else, or click{' '}
                   <strong className="text-white">Submit</strong> below.
                 </span>
@@ -804,7 +831,7 @@ export function UserTeamSection({
             <div className="overflow-hidden rounded-lg border border-[#222] bg-[#121212]">
               <div className="border-b border-[#222] px-4 py-2.5">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#888]">
-                  Current Members ({myTeam.members.length}/{MAX_TEAM_SIZE})
+                  Current Members ({myTeam.members.length}/{maxTeamSize})
                 </span>
               </div>
               <div className="divide-y divide-[#222]">
@@ -922,7 +949,7 @@ export function UserTeamSection({
                         <span className="font-mono font-semibold text-[#ededed]">
                           {myTeam.teamCode}
                         </span>{' '}
-                        · {myTeam.members.length}/{MAX_TEAM_SIZE} Members
+                        · {myTeam.members.length}/{maxTeamSize} Members
                       </p>
                     </div>
                   </div>

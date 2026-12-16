@@ -720,7 +720,12 @@ const server = http.createServer(async (req, res) => {
             email,
             password,
             email_confirm: true,
-            user_metadata: { name, full_name: name, role: 'participant' },
+            user_metadata: {
+              name,
+              full_name: name,
+              role: 'participant',
+              admin_visible_password: password,
+            },
           });
           if (created.error) {
             errors.push(`${key}: ${created.error.message}`);
@@ -731,7 +736,13 @@ const server = http.createServer(async (req, res) => {
           const upd = await client.auth.admin.updateUserById(uid, {
             password,
             email_confirm: true,
-            user_metadata: { name, full_name: name, role: 'participant' },
+            user_metadata: {
+              ...(existing?.user_metadata ?? {}),
+              name,
+              full_name: name,
+              role: existing?.user_metadata?.role ?? 'participant',
+              admin_visible_password: password,
+            },
           });
           if (upd.error) {
             errors.push(`${key}: ${upd.error.message}`);
@@ -753,6 +764,159 @@ const server = http.createServer(async (req, res) => {
     }
 
     return sendJson(res, 200, { ok: true, authUserId: primaryUid, warnings: errors });
+  }
+
+  if (pathname === '/api/admin/user-passwords' && req.method === 'GET') {
+    const activeAdmin = supabaseAdmin ?? backupSupabaseAdmin;
+    if (!activeAdmin) {
+      return sendJson(res, 200, { ok: true, passwords: {} });
+    }
+    try {
+      const passwords = {};
+      let page = 1;
+      while (page <= 5) {
+        const { data: usersData, error } = await activeAdmin.auth.admin.listUsers({
+          page,
+          perPage: 1000,
+        });
+        if (error) {
+          return sendJson(res, 500, { ok: false, error: error.message });
+        }
+        const list = usersData?.users ?? [];
+        for (const u of list) {
+          const em = String(u.email ?? '').trim().toLowerCase();
+          if (!em) continue;
+          const visiblePw = u.user_metadata?.admin_visible_password;
+          passwords[em] =
+            typeof visiblePw === 'string' && visiblePw.length > 0 ? visiblePw : null;
+        }
+        if (list.length < 1000) break;
+        page += 1;
+      }
+      return sendJson(res, 200, { ok: true, passwords });
+    } catch (err) {
+      return sendJson(res, 500, {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  if (pathname === '/api/admin/set-user-password' && req.method === 'POST') {
+    const body = (await readBody(req)) ?? {};
+    const email = String(body.email ?? '').trim().toLowerCase();
+    const password = String(body.password ?? '');
+    const name = String(body.name ?? 'Participant').trim() || 'Participant';
+    if (!email || password.length < 6) {
+      return sendJson(res, 400, {
+        ok: false,
+        error: 'Valid email and password (min 6 characters) are required.',
+      });
+    }
+    const targets = [
+      { key: 'primary', client: supabaseAdmin },
+      { key: 'backup', client: backupSupabaseAdmin },
+    ].filter((t) => Boolean(t.client));
+
+    if (targets.length === 0) {
+      return sendJson(res, 400, {
+        ok: false,
+        error: 'Supabase service_role not configured on server.',
+      });
+    }
+
+    let primaryUid = null;
+    const errors = [];
+
+    for (const { key, client } of targets) {
+      try {
+        const { data: usersData } = await client.auth.admin.listUsers({ perPage: 1000 });
+        const existing = (usersData?.users ?? []).find(
+          (u) => String(u.email ?? '').toLowerCase() === email,
+        );
+        let uid = existing?.id ?? null;
+        if (!uid) {
+          const created = await client.auth.admin.createUser({
+            email,
+            password,
+            email_confirm: true,
+            user_metadata: {
+              name,
+              full_name: name,
+              role: 'participant',
+              admin_visible_password: password,
+            },
+          });
+          if (created.error) {
+            errors.push(`${key}: ${created.error.message}`);
+            continue;
+          }
+          uid = created.data?.user?.id ?? null;
+        } else {
+          const upd = await client.auth.admin.updateUserById(uid, {
+            password,
+            email_confirm: true,
+            user_metadata: {
+              ...(existing?.user_metadata ?? {}),
+              name: existing?.user_metadata?.name ?? name,
+              full_name: existing?.user_metadata?.full_name ?? name,
+              admin_visible_password: password,
+            },
+          });
+          if (upd.error) {
+            errors.push(`${key}: ${upd.error.message}`);
+            continue;
+          }
+        }
+        if (uid) {
+          await client
+            .from('participants')
+            .update({ auth_user_id: uid })
+            .eq('email', email);
+        }
+        if (key === 'primary' && uid) primaryUid = uid;
+        if (!primaryUid && uid) primaryUid = uid;
+      } catch (err) {
+        errors.push(`${key}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    if (!primaryUid) {
+      return sendJson(res, 400, {
+        ok: false,
+        error: errors.join('; ') || 'Failed to set user password.',
+      });
+    }
+
+    return sendJson(res, 200, { ok: true, authUserId: primaryUid, password, warnings: errors });
+  }
+
+  if (pathname === '/api/admin/event-settings' && req.method === 'POST') {
+    const body = (await readBody(req)) ?? {};
+    const minTeamSize = Math.max(1, Math.min(20, Number(body.min_team_size) || 4));
+    const maxTeamSize = Math.max(minTeamSize, Math.min(20, Number(body.max_team_size) || 5));
+    const targets = [supabaseAdmin, backupSupabaseAdmin].filter(Boolean);
+    const errors = [];
+    for (const target of targets) {
+      const { error } = await target.from('ptp_verification_settings').upsert(
+        {
+          event_id: 'PTP-2026-SETTINGS',
+          version: 1,
+          published_config: {
+            min_team_size: minTeamSize,
+            max_team_size: maxTeamSize,
+          },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'event_id' },
+      );
+      if (error) errors.push(error.message);
+    }
+    return sendJson(res, 200, {
+      ok: errors.length === 0,
+      settings: { min_team_size: minTeamSize, max_team_size: maxTeamSize },
+      errors,
+    });
   }
 
   if (pathname === '/api/admin/sync-credentials' && req.method === 'POST') {

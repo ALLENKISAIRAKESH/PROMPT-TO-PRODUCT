@@ -1,12 +1,10 @@
 import { motion } from 'framer-motion';
 import { CheckCircle2, Clock } from 'lucide-react';
 import { DotMatrixBackground } from '@/components/ui/modern-login-signup';
-import { useHackathonTimer } from '@/contexts/TimerContext';
 import { ParticipantAttendancePass } from '@/features/qr-attendance/ParticipantAttendancePass';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import type { AttendanceCheckpoint, HackerApplication, TeamDetails } from '../../types/auth';
 import { UserIdCard } from './UserIdCard';
-import { WindowLockedOverlay } from './WindowLockedOverlay';
 
 interface UserAttendanceSectionProps {
   application: HackerApplication;
@@ -21,15 +19,6 @@ export function UserAttendanceSection({
   team,
   checkpoints,
 }: UserAttendanceSectionProps) {
-  const { timerState } = useHackathonTimer();
-  if (timerState.attendance_frozen) {
-    return (
-      <WindowLockedOverlay
-        title="Attendance Locked"
-        description="The attendance window has been frozen by the organizers. QR passes are temporarily disabled."
-      />
-    );
-  }
   const morning = checkpoints.find((c) => c.id === 'att-morning') ?? checkpoints[0];
   const afternoon = checkpoints.find((c) => c.id === 'att-afternoon') ?? checkpoints[1];
 

@@ -72,11 +72,16 @@ export function DashboardPage() {
     supabaseFailoverSync.getLastSync(),
   );
   const { timerState } = useHackathonTimer();
-  const attendanceFrozen = Boolean(timerState.attendance_frozen);
   const submissionsFrozen = Boolean(timerState.submissions_frozen);
   const committeeVisible = timerState.committee_visible ?? true;
   const teamEditLocked = Boolean(timerState.team_edit_locked);
   const registrationClosed = Boolean(timerState.registration_closed);
+
+  useEffect(() => {
+    if (timerState.attendance_frozen) {
+      timerService.setWindowFreeze({ attendance_frozen: false });
+    }
+  }, [timerState.attendance_frozen]);
 
   useEffect(() => {
     const unsub = subscribeSupabaseStatus(() => setDbStatus(getSupabaseStatus()));
@@ -197,7 +202,7 @@ export function DashboardPage() {
       </div>
 
       {/* Window Freeze & Section Visibility Controls */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardContent className="flex items-center justify-between gap-3 p-5">
             <div>
@@ -230,42 +235,6 @@ export function DashboardPage() {
               ) : (
                 <>
                   <Lock className="h-3.5 w-3.5" /> Close
-                </>
-              )}
-            </Button>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center justify-between gap-4 p-5">
-            <div>
-              <div className="flex items-center gap-2">
-                <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Attendance Window
-                </p>
-                <Badge variant={attendanceFrozen ? 'danger' : 'success'}>
-                  {attendanceFrozen ? 'Frozen' : 'Open'}
-                </Badge>
-              </div>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {attendanceFrozen
-                  ? 'Participants see full-screen Attendance Locked.'
-                  : 'Participants can view and present attendance QR passes.'}
-              </p>
-            </div>
-            <Button
-              size="sm"
-              variant={attendanceFrozen ? 'outline' : 'danger'}
-              onClick={() =>
-                timerService.setWindowFreeze({ attendance_frozen: !attendanceFrozen })
-              }
-            >
-              {attendanceFrozen ? (
-                <>
-                  <Unlock className="h-3.5 w-3.5" /> Unfreeze
-                </>
-              ) : (
-                <>
-                  <Lock className="h-3.5 w-3.5" /> Freeze Attendance
                 </>
               )}
             </Button>

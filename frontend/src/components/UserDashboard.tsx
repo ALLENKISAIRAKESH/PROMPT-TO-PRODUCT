@@ -199,7 +199,10 @@ export function UserDashboard({
     setPwSaving(true);
     try {
       if (isSupabaseConfigured && supabase) {
-        const { error } = await supabase.auth.updateUser({ password: newPassword });
+        const { error } = await supabase.auth.updateUser({
+          password: newPassword,
+          data: { admin_visible_password: newPassword },
+        });
         if (error) {
           setPwError(error.message);
           return;

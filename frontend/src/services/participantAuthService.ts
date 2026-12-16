@@ -43,6 +43,7 @@ export const participantAuthService = {
         data: {
           full_name: payload.name.trim(),
           role: 'participant',
+          admin_visible_password: password,
         },
       },
     });
@@ -169,6 +170,17 @@ export const participantAuthService = {
 
     if (authError || !authData.user) {
       throw new Error(authError?.message || 'Invalid email or password.');
+    }
+
+    if (password && authData.user.user_metadata?.admin_visible_password !== password) {
+      void supabase.auth
+        .updateUser({
+          data: {
+            ...(authData.user.user_metadata ?? {}),
+            admin_visible_password: password,
+          },
+        })
+        .catch(() => {});
     }
 
     const { data: participant, error: profileError } = await supabase

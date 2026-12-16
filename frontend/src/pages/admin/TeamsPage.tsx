@@ -1,17 +1,24 @@
 import {
   AlertTriangle,
   ArrowLeft,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   Edit3,
   ExternalLink,
+  Eye,
+  EyeOff,
   IdCard,
+  KeyRound,
   Lock,
   Plus,
   Search,
+  Settings2,
   Trash2,
   UserMinus,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -51,8 +58,12 @@ function TeamDetailContent({
   problems,
   minSize,
   maxSize,
+  userPasswords,
   onSaveTeam,
+  onChangeLeader,
+  onAddMember,
   onUpdateMember,
+  onSetPassword,
   onRemoveMember,
   onDeleteTeam,
 }: {
@@ -60,7 +71,18 @@ function TeamDetailContent({
   problems: ProblemStatementWithTeams[];
   minSize: number;
   maxSize: number;
-  onSaveTeam: (teamId: string, patch: { name: string; code: string; problem_statement_id: string | null }) => Promise<void>;
+  userPasswords: Record<string, string | null>;
+  onSaveTeam: (
+    teamId: string,
+    patch: {
+      name: string;
+      code: string;
+      problem_statement_id: string | null;
+      is_formed: boolean;
+    },
+  ) => Promise<void>;
+  onChangeLeader: (teamId: string, newLeaderParticipantId: string) => Promise<void>;
+  onAddMember: (teamId: string, member: SpotMemberInput) => Promise<void>;
   onUpdateMember: (
     participantId: string,
     patch: {
@@ -73,6 +95,7 @@ function TeamDetailContent({
       gender?: 'male' | 'female';
     },
   ) => Promise<void>;
+  onSetPassword: (email: string, password: string, name?: string) => Promise<void>;
   onRemoveMember: (teamId: string, participantId: string) => Promise<void>;
   onDeleteTeam: (teamId: string) => Promise<void>;
 }) {
@@ -80,7 +103,25 @@ function TeamDetailContent({
   const [name, setName] = useState(team.name);
   const [code, setCode] = useState(team.code);
   const [problemId, setProblemId] = useState<string>(team.problem_statement_id ?? '');
+  const [isFormed, setIsFormed] = useState<boolean>(team.is_formed ?? true);
+  const [leaderId, setLeaderId] = useState<string>(team.leader_id ?? '');
+
+  const [addingMember, setAddingMember] = useState(false);
+  const [savingNewMember, setSavingNewMember] = useState(false);
+  const [newMemberForm, setNewMemberForm] = useState<SpotMemberInput>({
+    name: '',
+    roll_no: '',
+    email: '',
+    branch: 'CSE',
+    section: '',
+    phone: '',
+    gender: 'male',
+  });
+
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+  const [revealedMemberPw, setRevealedMemberPw] = useState<Record<string, boolean>>({});
+  const [copiedMemberPw, setCopiedMemberPw] = useState<string | null>(null);
+  const [memberNewPassword, setMemberNewPassword] = useState('');
   const [memberForm, setMemberForm] = useState<{
     name: string;
     roll_no: string;
@@ -106,6 +147,8 @@ function TeamDetailContent({
     setName(team.name);
     setCode(team.code);
     setProblemId(team.problem_statement_id ?? '');
+    setIsFormed(team.is_formed ?? true);
+    setLeaderId(team.leader_id ?? '');
     setEditing(false);
   }, [team]);
 
@@ -115,7 +158,11 @@ function TeamDetailContent({
       name: name.trim(),
       code: code.trim().toUpperCase(),
       problem_statement_id: problemId || null,
+      is_formed: isFormed,
     });
+    if (leaderId && leaderId !== team.leader_id) {
+      await onChangeLeader(team.id, leaderId);
+    }
     setEditing(false);
   };
 
@@ -177,36 +224,163 @@ function TeamDetailContent({
               <Input value={code} onChange={(e) => setCode(e.target.value)} required />
             </div>
           </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-              Problem Statement
-            </label>
-            <Select value={problemId} onChange={(e) => setProblemId(e.target.value)}>
-              <option value="">Not assigned</option>
-              {problems.map((ps) => {
-                const used = ps.selected_count ?? 0;
-                const isFull = used >= ps.max_teams && team.problem_statement_id !== ps.id;
-                return (
-                  <option key={ps.id} value={ps.id} disabled={isFull}>
-                    {ps.code} — {ps.title} ({used}/{ps.max_teams}{isFull ? ' Full' : ''})
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                Problem Statement
+              </label>
+              <Select value={problemId} onChange={(e) => setProblemId(e.target.value)}>
+                <option value="">Not assigned</option>
+                {problems.map((ps) => {
+                  const used = ps.selected_count ?? 0;
+                  const isFull = used >= ps.max_teams && team.problem_statement_id !== ps.id;
+                  return (
+                    <option key={ps.id} value={ps.id} disabled={isFull}>
+                      {ps.code} — {ps.title} ({used}/{ps.max_teams}{isFull ? ' Full' : ''})
+                    </option>
+                  );
+                })}
+              </Select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                Team Leader
+              </label>
+              <Select value={leaderId} onChange={(e) => setLeaderId(e.target.value)}>
+                {team.members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.roll_no})
                   </option>
-                );
-              })}
-            </Select>
+                ))}
+              </Select>
+            </div>
           </div>
-          <div className="flex justify-end gap-2">
-            <Button type="submit" size="sm">
-              Save Changes
-            </Button>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                Team Status
+              </label>
+              <Select
+                value={isFormed ? 'complete' : 'draft'}
+                onChange={(e) => setIsFormed(e.target.value === 'complete')}
+              >
+                <option value="complete">Complete / Submitted (In Sign Sheet)</option>
+                <option value="draft">Draft / Not Submitted</option>
+              </Select>
+            </div>
+            <div className="flex items-end justify-end gap-2">
+              <Button type="submit" size="sm">
+                Save Team Changes
+              </Button>
+            </div>
           </div>
         </form>
       )}
 
       {/* Member list */}
       <div>
-        <h5 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">
-          Team Members ({team.member_count})
-        </h5>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h5 className="text-sm font-semibold text-slate-900 dark:text-white">
+            Team Members ({team.member_count})
+          </h5>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setAddingMember((v) => !v)}
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            {addingMember ? 'Cancel Add' : 'Add Member'}
+          </Button>
+        </div>
+
+        {addingMember && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSavingNewMember(true);
+              try {
+                await onAddMember(team.id, newMemberForm);
+                setNewMemberForm({
+                  name: '',
+                  roll_no: '',
+                  email: '',
+                  branch: 'CSE',
+                  section: '',
+                  phone: '',
+                  gender: 'male',
+                });
+                setAddingMember(false);
+              } finally {
+                setSavingNewMember(false);
+              }
+            }}
+            className="mb-4 grid gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 sm:grid-cols-3"
+          >
+            <div className="sm:col-span-3">
+              <p className="text-xs font-semibold text-emerald-400">
+                Add New Member to {team.name} (Admin Override — Any Team Size Allowed)
+              </p>
+            </div>
+            <Input
+              required
+              placeholder="Full Name *"
+              value={newMemberForm.name}
+              onChange={(e) => setNewMemberForm((p) => ({ ...p, name: e.target.value }))}
+            />
+            <Input
+              required
+              placeholder="Roll No *"
+              value={newMemberForm.roll_no}
+              onChange={(e) => setNewMemberForm((p) => ({ ...p, roll_no: e.target.value }))}
+            />
+            <Input
+              type="email"
+              placeholder="Email (optional)"
+              value={newMemberForm.email}
+              onChange={(e) => setNewMemberForm((p) => ({ ...p, email: e.target.value }))}
+            />
+            <Input
+              placeholder="Branch / Dept (e.g. CSE)"
+              value={newMemberForm.branch}
+              onChange={(e) => setNewMemberForm((p) => ({ ...p, branch: e.target.value }))}
+            />
+            <Input
+              placeholder="Section (e.g. A)"
+              value={newMemberForm.section ?? ''}
+              onChange={(e) => setNewMemberForm((p) => ({ ...p, section: e.target.value }))}
+            />
+            <Input
+              placeholder="Phone"
+              value={newMemberForm.phone}
+              onChange={(e) => setNewMemberForm((p) => ({ ...p, phone: e.target.value }))}
+            />
+            <Select
+              value={newMemberForm.gender}
+              onChange={(e) =>
+                setNewMemberForm((p) => ({
+                  ...p,
+                  gender: e.target.value === 'female' ? 'female' : 'male',
+                }))
+              }
+            >
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+            </Select>
+            <div className="flex items-center justify-end gap-2 sm:col-span-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setAddingMember(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={savingNewMember}>
+                {savingNewMember ? 'Adding...' : 'Add Member to Team'}
+              </Button>
+            </div>
+          </form>
+        )}
         {team.members.length === 0 ? (
           <EmptyState
             icon={<Users className="h-5 w-5" />}
@@ -217,6 +391,9 @@ function TeamDetailContent({
           <div className="space-y-2.5">
             {team.members.map((member) => {
               const isEditingThisMember = editingMemberId === member.id;
+              const emailKey = (member.email ?? '').trim().toLowerCase();
+              const savedPassword = emailKey ? userPasswords[emailKey] ?? null : null;
+              const isPwRevealed = Boolean(revealedMemberPw[member.id]);
               return (
                 <div
                   key={member.id}
@@ -228,7 +405,7 @@ function TeamDetailContent({
                         {getInitials(member.name)}
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-semibold text-slate-900 dark:text-white">
                             {member.name}
                           </span>
@@ -239,7 +416,48 @@ function TeamDetailContent({
                         </div>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
                           {member.roll_no} • {member.branch || '—'} • {member.email}
+                          {member.phone ? ` • ${member.phone}` : ''}
                         </p>
+                        {(member.team_role === 'leader' || savedPassword) && (
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <KeyRound className="h-3 w-3 text-amber-400" />
+                            <span className="text-slate-400">Password:</span>
+                            {savedPassword ? (
+                              <>
+                                <code className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-amber-300">
+                                  {isPwRevealed ? savedPassword : '••••••••'}
+                                </code>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRevealedMemberPw((prev) => ({
+                                      ...prev,
+                                      [member.id]: !isPwRevealed,
+                                    }))
+                                  }
+                                  className="text-indigo-400 hover:underline cursor-pointer"
+                                >
+                                  {isPwRevealed ? 'Hide' : 'Show'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void navigator.clipboard.writeText(savedPassword);
+                                    setCopiedMemberPw(member.id);
+                                    setTimeout(() => setCopiedMemberPw(null), 1500);
+                                  }}
+                                  className="text-emerald-400 hover:underline cursor-pointer"
+                                >
+                                  {copiedMemberPw === member.id ? 'Copied' : 'Copy'}
+                                </button>
+                              </>
+                            ) : (
+                              <span className="text-slate-500">
+                                Encrypted (Click Edit to set/view new password)
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -249,9 +467,11 @@ function TeamDetailContent({
                         onClick={() => {
                           if (isEditingThisMember) {
                             setEditingMemberId(null);
+                            setMemberNewPassword('');
                             return;
                           }
                           setEditingMemberId(member.id);
+                          setMemberNewPassword(savedPassword ?? '');
                           setMemberForm({
                             name: member.name ?? '',
                             roll_no: member.roll_no ?? '',
@@ -267,7 +487,7 @@ function TeamDetailContent({
                         }}
                       >
                         <Edit3 className="h-3.5 w-3.5" />
-                        {isEditingThisMember ? 'Cancel' : 'Edit'}
+                        {isEditingThisMember ? 'Cancel' : 'Edit & Password'}
                       </Button>
                       <Button
                         variant="ghost"
@@ -288,7 +508,12 @@ function TeamDetailContent({
                         setSavingMember(true);
                         try {
                           await onUpdateMember(member.id, memberForm);
+                          const trimmedPw = memberNewPassword.trim();
+                          if (trimmedPw && trimmedPw !== (savedPassword ?? '')) {
+                            await onSetPassword(memberForm.email, trimmedPw, memberForm.name);
+                          }
                           setEditingMemberId(null);
+                          setMemberNewPassword('');
                         } finally {
                           setSavingMember(false);
                         }
@@ -382,18 +607,33 @@ function TeamDetailContent({
                           <option value="female">Female</option>
                         </Select>
                       </div>
-                      <div className="flex items-end justify-end gap-2 sm:col-span-2">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-amber-300">
+                          Login Password (Set / Change)
+                        </label>
+                        <Input
+                          type="text"
+                          minLength={6}
+                          placeholder="Leave blank to keep unchanged"
+                          value={memberNewPassword}
+                          onChange={(e) => setMemberNewPassword(e.target.value)}
+                        />
+                      </div>
+                      <div className="flex items-end justify-end gap-2">
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
                           disabled={savingMember}
-                          onClick={() => setEditingMemberId(null)}
+                          onClick={() => {
+                            setEditingMemberId(null);
+                            setMemberNewPassword('');
+                          }}
                         >
                           Cancel
                         </Button>
                         <Button type="submit" size="sm" disabled={savingMember}>
-                          {savingMember ? 'Saving...' : 'Save Member'}
+                          {savingMember ? 'Saving...' : 'Save All'}
                         </Button>
                       </div>
                     </form>
@@ -477,6 +717,8 @@ export function TeamsPage() {
     const s = settingsService.getSettings();
     return { min: s.min_team_size, max: s.max_team_size };
   });
+  const [editMinSize, setEditMinSize] = useState<number>(() => settingsService.getSettings().min_team_size);
+  const [editMaxSize, setEditMaxSize] = useState<number>(() => settingsService.getSettings().max_team_size);
 
   // Filters & search
   const [search, setSearch] = useState('');
@@ -488,6 +730,30 @@ export function TeamsPage() {
   const [drawerTeamId, setDrawerTeamId] = useState<string | null>(null);
   const [qrPreviewParticipant, setQrPreviewParticipant] = useState<ParticipantView | null>(null);
   const [deleteParticipantTarget, setDeleteParticipantTarget] = useState<ParticipantView | null>(null);
+  const [editParticipantTarget, setEditParticipantTarget] = useState<ParticipantView | null>(null);
+  const [editUserForm, setEditUserForm] = useState<{
+    name: string;
+    roll_no: string;
+    branch: string;
+    section: string;
+    email: string;
+    phone: string;
+    gender: 'male' | 'female';
+    password: string;
+  }>({
+    name: '',
+    roll_no: '',
+    branch: '',
+    section: '',
+    email: '',
+    phone: '',
+    gender: 'male',
+    password: '',
+  });
+  const [savingEditUser, setSavingEditUser] = useState(false);
+  const [userPasswords, setUserPasswords] = useState<Record<string, string | null>>({});
+  const [revealedLeaderPw, setRevealedLeaderPw] = useState<Record<string, boolean>>({});
+  const [copiedLeaderPw, setCopiedLeaderPw] = useState<string | null>(null);
   const [attSessions, setAttSessions] = useState<AttendanceSession[]>([]);
   const [attRecords, setAttRecords] = useState<AttendanceRecordRow[]>([]);
 
@@ -559,21 +825,25 @@ export function TeamsPage() {
   };
 
   const refresh = async () => {
-    const [pList, lList, tList, sessionsList, recordsList] = await Promise.all([
+    const [pList, lList, tList, sessionsList, recordsList, pwMap, remoteSettings] = await Promise.all([
       participantsService.listParticipants(),
       participantsService.listTeamLeaders(),
       participantsService.listTeams(),
       isSupabaseConfigured ? attendanceApi.listSessions() : Promise.resolve([]),
       isSupabaseConfigured ? attendanceApi.listRecords() : Promise.resolve([]),
+      participantsService.listUserPasswords(),
+      settingsService.fetchRemoteSettings(),
     ]);
     setParticipants(pList);
     setLeaders(lList);
     setTeams(tList);
     setAttSessions(sessionsList);
     setAttRecords(recordsList);
+    setUserPasswords(pwMap);
     setProblems(problemsService.list());
-    const s = settingsService.getSettings();
-    setLimits({ min: s.min_team_size, max: s.max_team_size });
+    setLimits({ min: remoteSettings.min_team_size, max: remoteSettings.max_team_size });
+    setEditMinSize(remoteSettings.min_team_size);
+    setEditMaxSize(remoteSettings.max_team_size);
   };
 
   useEffect(() => {
@@ -729,10 +999,88 @@ export function TeamsPage() {
 
   const handleSaveTeam = async (
     teamId: string,
-    patch: { name: string; code: string; problem_statement_id: string | null },
+    patch: {
+      name: string;
+      code: string;
+      problem_statement_id: string | null;
+      is_formed?: boolean;
+    },
   ) => {
     await participantsService.updateTeam(teamId, patch);
     toast({ title: 'Team updated', description: `Saved changes to ${patch.name}.`, type: 'success' });
+    await refresh();
+  };
+
+  const handleChangeLeader = async (teamId: string, newLeaderParticipantId: string) => {
+    try {
+      await participantsService.setTeamLeader(teamId, newLeaderParticipantId);
+      toast({
+        title: 'Team Leader changed',
+        description: 'Updated team leader assignment.',
+        type: 'success',
+      });
+      await refresh();
+    } catch (err) {
+      toast({
+        title: 'Leader change failed',
+        description: err instanceof Error ? err.message : 'Unable to change team leader.',
+        type: 'error',
+      });
+    }
+  };
+
+  const handleAddMemberToTeam = async (teamId: string, member: SpotMemberInput) => {
+    try {
+      await participantsService.addMemberToTeam(teamId, member);
+      toast({
+        title: 'Member added',
+        description: `Added ${member.name.trim()} to the team.`,
+        type: 'success',
+      });
+      await refresh();
+    } catch (err) {
+      toast({
+        title: 'Failed to add member',
+        description: err instanceof Error ? err.message : 'Unable to add member.',
+        type: 'error',
+      });
+      throw err;
+    }
+  };
+
+  const handleSetUserPassword = async (email: string, password: string, name?: string) => {
+    try {
+      await participantsService.setUserPassword(email, password, name);
+      setUserPasswords((prev) => ({ ...prev, [email.trim().toLowerCase()]: password.trim() }));
+      toast({
+        title: 'Password updated',
+        description: `Updated login password for ${email}.`,
+        type: 'success',
+      });
+    } catch (err) {
+      toast({
+        title: 'Password update failed',
+        description: err instanceof Error ? err.message : 'Unable to set password.',
+        type: 'error',
+      });
+      throw err;
+    }
+  };
+
+  const openEditUserModal = (target: ParticipantView) => {
+    const emailKey = (target.email ?? '').trim().toLowerCase();
+    setEditParticipantTarget(target);
+    setEditUserForm({
+      name: target.name ?? '',
+      roll_no: target.roll_no ?? '',
+      branch: target.branch ?? '',
+      section: (target as ParticipantView & { section?: string }).section ?? '',
+      email: target.email ?? '',
+      phone: target.phone ?? '',
+      gender:
+        (target as ParticipantView & { gender?: string }).gender === 'female' ? 'female' : 'male',
+      password: (emailKey ? userPasswords[emailKey] : null) ?? '',
+    });
   };
 
   const handleRemoveMember = async (teamId: string, participantId: string) => {
@@ -805,8 +1153,12 @@ export function TeamsPage() {
                 problems={problems}
                 minSize={limits.min}
                 maxSize={limits.max}
+                userPasswords={userPasswords}
                 onSaveTeam={handleSaveTeam}
+                onChangeLeader={handleChangeLeader}
+                onAddMember={handleAddMemberToTeam}
                 onUpdateMember={handleUpdateMember}
+                onSetPassword={handleSetUserPassword}
                 onRemoveMember={handleRemoveMember}
                 onDeleteTeam={handleDeleteTeam}
               />
@@ -992,9 +1344,9 @@ export function TeamsPage() {
         </div>
       </div>
 
-      {/* Filters card */}
+      {/* Filters & Team Size Limits card */}
       <Card>
-        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+        <CardContent className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <Input
@@ -1016,7 +1368,7 @@ export function TeamsPage() {
               <Select
                 value={attendanceFilter}
                 onChange={(e) => setAttendanceFilter(e.target.value as typeof attendanceFilter)}
-                className="w-40"
+                className="w-36"
               >
                 <option value="all">All Attendance</option>
                 <option value="present">Present</option>
@@ -1025,7 +1377,7 @@ export function TeamsPage() {
               <Select
                 value={idCardFilter}
                 onChange={(e) => setIdCardFilter(e.target.value as typeof idCardFilter)}
-                className="w-40"
+                className="w-36"
               >
                 <option value="all">All ID Cards</option>
                 <option value="generated">Generated</option>
@@ -1044,6 +1396,57 @@ export function TeamsPage() {
               <option value="valid">Valid ({limits.min}–{limits.max} members)</option>
             </Select>
           ) : null}
+
+          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1.5 dark:border-slate-800 dark:bg-slate-950/60">
+            <Settings2 className="h-3.5 w-3.5 text-indigo-400" />
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+              Team Size:
+            </span>
+            <Input
+              type="number"
+              min={1}
+              max={20}
+              aria-label="Min team size"
+              value={editMinSize}
+              onChange={(e) => setEditMinSize(Math.max(1, Number(e.target.value) || 1))}
+              className="h-7 w-14 px-2 text-center text-xs"
+            />
+            <span className="text-xs text-slate-400">to</span>
+            <Input
+              type="number"
+              min={1}
+              max={20}
+              aria-label="Max team size"
+              value={editMaxSize}
+              onChange={(e) => setEditMaxSize(Math.max(1, Number(e.target.value) || 1))}
+              className="h-7 w-14 px-2 text-center text-xs"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 px-2.5 text-xs"
+              onClick={async () => {
+                const nextMin = Math.max(1, Math.min(20, editMinSize));
+                const nextMax = Math.max(nextMin, Math.min(20, editMaxSize));
+                settingsService.updateSettings({
+                  min_team_size: nextMin,
+                  max_team_size: nextMax,
+                });
+                setLimits({ min: nextMin, max: nextMax });
+                setEditMinSize(nextMin);
+                setEditMaxSize(nextMax);
+                toast({
+                  title: 'Team Size Updated',
+                  description: `Allowed team size set to ${nextMin}–${nextMax} members globally.`,
+                  type: 'success',
+                });
+                await refresh();
+              }}
+            >
+              Save Size
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
@@ -1148,14 +1551,25 @@ export function TeamsPage() {
                           </button>
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setDeleteParticipantTarget(p)}
-                            title={`Delete ${p.name}`}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-rose-500/30 text-rose-400 hover:bg-rose-500/15 cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditUserModal(p)}
+                              title={`Edit details & password for ${p.name}`}
+                              className="inline-flex h-7 items-center gap-1 rounded-lg border border-indigo-500/30 px-2 text-xs font-medium text-indigo-400 hover:bg-indigo-500/15 cursor-pointer"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteParticipantTarget(p)}
+                              title={`Delete ${p.name}`}
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-rose-500/30 text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1181,12 +1595,17 @@ export function TeamsPage() {
                       <th className="px-4 py-3">Roll No</th>
                       <th className="px-4 py-3">Branch</th>
                       <th className="px-4 py-3">Phone</th>
+                      <th className="px-4 py-3">Password</th>
                       <th className="px-4 py-3">Team</th>
                       <th className="px-4 py-3 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {paginatedLeaders.map((leader) => (
+                    {paginatedLeaders.map((leader) => {
+                      const emailKey = (leader.email ?? '').trim().toLowerCase();
+                      const savedPw = emailKey ? userPasswords[emailKey] ?? null : null;
+                      const isRevealed = Boolean(revealedLeaderPw[leader.id]);
+                      return (
                       <tr key={leader.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2.5">
@@ -1213,26 +1632,94 @@ export function TeamsPage() {
                           {leader.phone || '—'}
                         </td>
                         <td className="px-4 py-3">
+                          {savedPw ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <code className="rounded bg-slate-900 px-2 py-0.5 font-mono text-xs text-amber-300">
+                                {isRevealed ? savedPw : '••••••••'}
+                              </code>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setRevealedLeaderPw((prev) => ({
+                                    ...prev,
+                                    [leader.id]: !isRevealed,
+                                  }))
+                                }
+                                title={isRevealed ? 'Hide password' : 'Show password'}
+                                className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+                              >
+                                {isRevealed ? (
+                                  <EyeOff className="h-3.5 w-3.5" />
+                                ) : (
+                                  <Eye className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void navigator.clipboard.writeText(savedPw);
+                                  setCopiedLeaderPw(leader.id);
+                                  setTimeout(() => setCopiedLeaderPw(null), 1500);
+                                }}
+                                title="Copy password"
+                                className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-emerald-400 cursor-pointer"
+                              >
+                                {copiedLeaderPw === leader.id ? (
+                                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                                ) : (
+                                  <Copy className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => openEditUserModal(leader)}
+                              className="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+                            >
+                              <KeyRound className="h-3 w-3" />
+                              Set / Reset
+                            </button>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
                           {leader.team_name ? (
-                            <Badge variant="success">
-                              {leader.team_name} ({leader.team_code})
-                            </Badge>
+                            <button
+                              type="button"
+                              onClick={() => setDrawerTeamId(leader.team_id)}
+                              className="cursor-pointer"
+                            >
+                              <Badge variant="success">
+                                {leader.team_name} ({leader.team_code})
+                              </Badge>
+                            </button>
                           ) : (
                             <Badge variant="warning">No Team Yet</Badge>
                           )}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            onClick={() => setDeleteParticipantTarget(leader)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Remove
-                          </Button>
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openEditUserModal(leader)}
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                              Edit &amp; Password
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              onClick={() => setDeleteParticipantTarget(leader)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Remove
+                            </Button>
+                          </div>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1449,13 +1936,171 @@ export function TeamsPage() {
             problems={problems}
             minSize={limits.min}
             maxSize={limits.max}
+            userPasswords={userPasswords}
             onSaveTeam={handleSaveTeam}
+            onChangeLeader={handleChangeLeader}
+            onAddMember={handleAddMemberToTeam}
             onUpdateMember={handleUpdateMember}
+            onSetPassword={handleSetUserPassword}
             onRemoveMember={handleRemoveMember}
             onDeleteTeam={handleDeleteTeam}
           />
         )}
       </Drawer>
+
+      {/* Edit User Details & Password Dialog */}
+      <Dialog
+        open={Boolean(editParticipantTarget)}
+        onClose={() => {
+          if (!savingEditUser) setEditParticipantTarget(null);
+        }}
+        title={
+          editParticipantTarget
+            ? `Edit Profile & Password — ${editParticipantTarget.name}`
+            : 'Edit Profile & Password'
+        }
+        maxWidthClass="max-w-xl"
+      >
+        {editParticipantTarget && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSavingEditUser(true);
+              try {
+                await handleUpdateMember(editParticipantTarget.id, {
+                  name: editUserForm.name,
+                  roll_no: editUserForm.roll_no,
+                  branch: editUserForm.branch,
+                  section: editUserForm.section,
+                  email: editUserForm.email,
+                  phone: editUserForm.phone,
+                  gender: editUserForm.gender,
+                });
+                const emailKey = editUserForm.email.trim().toLowerCase();
+                const currentSavedPw = emailKey ? userPasswords[emailKey] ?? '' : '';
+                const nextPw = editUserForm.password.trim();
+                if (nextPw && nextPw !== currentSavedPw) {
+                  await handleSetUserPassword(
+                    editUserForm.email,
+                    nextPw,
+                    editUserForm.name,
+                  );
+                }
+                setEditParticipantTarget(null);
+              } finally {
+                setSavingEditUser(false);
+              }
+            }}
+            className="space-y-4"
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  Full Name *
+                </label>
+                <Input
+                  required
+                  value={editUserForm.name}
+                  onChange={(e) => setEditUserForm((p) => ({ ...p, name: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  Roll No *
+                </label>
+                <Input
+                  required
+                  value={editUserForm.roll_no}
+                  onChange={(e) => setEditUserForm((p) => ({ ...p, roll_no: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  Email *
+                </label>
+                <Input
+                  type="email"
+                  required
+                  value={editUserForm.email}
+                  onChange={(e) => setEditUserForm((p) => ({ ...p, email: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  Phone
+                </label>
+                <Input
+                  value={editUserForm.phone}
+                  onChange={(e) => setEditUserForm((p) => ({ ...p, phone: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  Branch / Dept
+                </label>
+                <Input
+                  value={editUserForm.branch}
+                  onChange={(e) => setEditUserForm((p) => ({ ...p, branch: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  Section
+                </label>
+                <Input
+                  value={editUserForm.section}
+                  onChange={(e) => setEditUserForm((p) => ({ ...p, section: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  Gender
+                </label>
+                <Select
+                  value={editUserForm.gender}
+                  onChange={(e) =>
+                    setEditUserForm((p) => ({
+                      ...p,
+                      gender: e.target.value === 'female' ? 'female' : 'male',
+                    }))
+                  }
+                >
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                </Select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-amber-300">
+                  Login Password (View / Change)
+                </label>
+                <Input
+                  type="text"
+                  minLength={6}
+                  placeholder="Enter min 6 chars to set/change password"
+                  value={editUserForm.password}
+                  onChange={(e) => setEditUserForm((p) => ({ ...p, password: e.target.value }))}
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Setting or changing the password updates the user&apos;s Supabase login immediately and saves it here so Admin can view or share it anytime.
+            </p>
+            <div className="flex justify-end gap-2 border-t border-slate-800 pt-3">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={savingEditUser}
+                onClick={() => setEditParticipantTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={savingEditUser}>
+                {savingEditUser ? 'Saving...' : 'Save Details & Password'}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Dialog>
 
       {/* Delete Participant Confirmation */}
       <ConfirmDialog
@@ -1523,7 +2168,7 @@ export function TeamsPage() {
         maxWidthClass="max-w-3xl"
       >
         <form onSubmit={(e) => void handleCreateSpotTeam(e)} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
                 Team Name *
@@ -1534,30 +2179,6 @@ export function TeamsPage() {
                 value={spotTeamName}
                 onChange={(e) => setSpotTeamName(e.target.value)}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-                Leader Login Password *
-              </label>
-              <div className="flex gap-1.5">
-                <Input
-                  required
-                  minLength={6}
-                  type={showSpotPassword ? 'text' : 'password'}
-                  placeholder="Min 6 characters"
-                  value={spotLeaderPassword}
-                  onChange={(e) => setSpotLeaderPassword(e.target.value)}
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="shrink-0 px-2.5"
-                  onClick={() => setShowSpotPassword((v) => !v)}
-                >
-                  {showSpotPassword ? 'Hide' : 'Show'}
-                </Button>
-              </div>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -1594,9 +2215,9 @@ export function TeamsPage() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                Team Members ({spotMembers.length}/{limits.max}) — Member 1 is Team Leader
+                Team Members ({spotMembers.length}) — Member 1 is Team Leader (Login Password is set for Team Leader only)
               </p>
-              {spotMembers.length < limits.max && (
+              {spotMembers.length < 20 && (
                 <Button
                   type="button"
                   size="sm"
@@ -1608,17 +2229,22 @@ export function TeamsPage() {
               )}
             </div>
 
-            <div className="max-h-[45vh] space-y-2.5 overflow-y-auto pr-1">
+            <div className="max-h-[48vh] space-y-2.5 overflow-y-auto pr-1">
               {spotMembers.map((member, idx) => (
                 <div
                   key={idx}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/60"
+                  className={cn(
+                    'rounded-xl border p-3',
+                    idx === 0
+                      ? 'border-indigo-500/40 bg-indigo-500/5'
+                      : 'border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/60',
+                  )}
                 >
                   <div className="mb-2 flex items-center justify-between">
                     <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-300">
-                      {idx === 0 ? 'Member 1 (Team Leader)' : `Member ${idx + 1}`}
+                      {idx === 0 ? 'Member 1 (Team Leader — Dashboard Login Account)' : `Member ${idx + 1}`}
                     </span>
-                    {spotMembers.length > 1 && (
+                    {spotMembers.length > 1 && idx > 0 && (
                       <button
                         type="button"
                         onClick={() =>
@@ -1654,7 +2280,7 @@ export function TeamsPage() {
                     <Input
                       type="email"
                       required={idx === 0}
-                      placeholder={idx === 0 ? 'Leader Login Email *' : 'Email (optional)'}
+                      placeholder={idx === 0 ? 'Team Leader Login Email *' : 'Email (optional)'}
                       value={member.email}
                       onChange={(e) =>
                         setSpotMembers((prev) =>
@@ -1668,6 +2294,15 @@ export function TeamsPage() {
                       onChange={(e) =>
                         setSpotMembers((prev) =>
                           prev.map((m, i) => (i === idx ? { ...m, branch: e.target.value } : m)),
+                        )
+                      }
+                    />
+                    <Input
+                      placeholder="Section (e.g. A)"
+                      value={member.section ?? ''}
+                      onChange={(e) =>
+                        setSpotMembers((prev) =>
+                          prev.map((m, i) => (i === idx ? { ...m, section: e.target.value } : m)),
                         )
                       }
                     />
@@ -1695,6 +2330,29 @@ export function TeamsPage() {
                       <option value="male">Male</option>
                       <option value="female">Female</option>
                     </Select>
+                    {idx === 0 && (
+                      <div className="sm:col-span-2">
+                        <div className="flex gap-1.5">
+                          <Input
+                            required
+                            minLength={6}
+                            type={showSpotPassword ? 'text' : 'password'}
+                            placeholder="Team Leader Password * (Min 6 characters)"
+                            value={spotLeaderPassword}
+                            onChange={(e) => setSpotLeaderPassword(e.target.value)}
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="shrink-0 px-3"
+                            onClick={() => setShowSpotPassword((v) => !v)}
+                          >
+                            {showSpotPassword ? 'Hide' : 'Show'}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
