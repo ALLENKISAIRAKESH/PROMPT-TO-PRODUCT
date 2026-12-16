@@ -28,6 +28,7 @@ export interface Team {
   code: string;
   leader_id: string;
   problem_statement_id: string | null;
+  is_formed?: boolean;
   created_at: string;
 }
 

@@ -296,7 +296,7 @@ export function TeamsPage() {
   const [search, setSearch] = useState('');
   const [attendanceFilter, setAttendanceFilter] = useState<'all' | 'present' | 'absent'>('all');
   const [idCardFilter, setIdCardFilter] = useState<'all' | 'generated' | 'pending'>('all');
-  const [teamFlagFilter, setTeamFlagFilter] = useState<'all' | 'flagged' | 'valid'>('all');
+  const [teamFlagFilter, setTeamFlagFilter] = useState<'all' | 'flagged' | 'valid' | 'unsubmitted'>('all');
   const [page, setPage] = useState(1);
 
   const [drawerTeamId, setDrawerTeamId] = useState<string | null>(null);
@@ -489,6 +489,7 @@ export function TeamsPage() {
     return teams.filter((t) => {
       if (teamFlagFilter === 'flagged' && t.is_size_valid) return false;
       if (teamFlagFilter === 'valid' && !t.is_size_valid) return false;
+      if (teamFlagFilter === 'unsubmitted' && t.is_formed) return false;
       if (!q) return true;
       return (
         t.name.toLowerCase().includes(q) ||
@@ -602,6 +603,7 @@ export function TeamsPage() {
 
   const drawerTeam = drawerTeamId ? teams.find((t) => t.id === drawerTeamId) ?? null : null;
   const flaggedCount = teams.filter((t) => !t.is_size_valid).length;
+  const unsubmittedCount = teams.filter((t) => !t.is_formed).length;
 
   return (
     <div className="space-y-6">
@@ -792,7 +794,8 @@ export function TeamsPage() {
               onChange={(e) => setTeamFlagFilter(e.target.value as typeof teamFlagFilter)}
               className="w-48"
             >
-              <option value="all">All Team Sizes</option>
+              <option value="all">All Teams</option>
+              <option value="unsubmitted">Not Submitted ({unsubmittedCount})</option>
               <option value="flagged">Flagged (&lt; {limits.min} or &gt; {limits.max})</option>
               <option value="valid">Valid ({limits.min}–{limits.max} members)</option>
             </Select>
@@ -1023,7 +1026,37 @@ export function TeamsPage() {
                       )}
                     >
                       <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
-                        {team.name}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span>{team.name}</span>
+                          {!team.is_formed && (
+                            <>
+                              <Badge variant="warning">Not Submitted</Badge>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await participantsService.updateTeam(team.id, { is_formed: true });
+                                    toast({
+                                      title: 'Team marked complete',
+                                      description: `${team.name} is now included in the Attendance Sign Sheet.`,
+                                      type: 'success',
+                                    });
+                                    await refresh();
+                                  } catch (err) {
+                                    toast({
+                                      title: 'Update failed',
+                                      description: err instanceof Error ? err.message : 'Unable to mark complete.',
+                                      type: 'error',
+                                    });
+                                  }
+                                }}
+                                className="rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400 hover:bg-emerald-500/20 cursor-pointer"
+                              >
+                                Mark Complete
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3 font-mono text-xs text-slate-600 dark:text-slate-300">
                         {team.code}

@@ -162,7 +162,7 @@ export const participantsService = {
 
   async updateTeam(
     teamId: string,
-    patch: Partial<Pick<Team, 'name' | 'code' | 'problem_statement_id'>>,
+    patch: Partial<Pick<Team, 'name' | 'code' | 'problem_statement_id' | 'is_formed'>>,
   ): Promise<TeamView | null> {
     if (isSupabaseConfigured && supabase) {
       if (patch.problem_statement_id) {
