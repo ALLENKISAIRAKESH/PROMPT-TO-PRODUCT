@@ -465,12 +465,14 @@ export function UserDashboard({
     }
 
     const trimmedEmail = email.trim();
-    const conflict = findMemberConflict(teams, trimmedEmail, rollNo.trim());
-    if (conflict) {
-      setFormError(
-        `Access denied: ${conflict.memberName} is registered as a Team Member in ${conflict.team.teamName}. Only Team Leaders can access the dashboard.`,
-      );
-      return;
+    if (!isSupabaseConfigured) {
+      const conflict = findMemberConflict(teams, trimmedEmail, rollNo.trim());
+      if (conflict) {
+        setFormError(
+          `Access denied: ${conflict.memberName} is registered as a Team Member in ${conflict.team.teamName}. Only Team Leaders can access the dashboard.`,
+        );
+        return;
+      }
     }
     setFormError('');
 
@@ -489,7 +491,9 @@ export function UserDashboard({
     navigateSection('overview');
   };
 
-  const memberConflict = findMemberConflict(teams, session.email, existingApplication?.rollNo);
+  const memberConflict = isSupabaseConfigured
+    ? null
+    : findMemberConflict(teams, session.email, existingApplication?.rollNo);
   if (memberConflict) {
     return (
       <section

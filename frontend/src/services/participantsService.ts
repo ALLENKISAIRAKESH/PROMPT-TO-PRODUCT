@@ -19,6 +19,7 @@ export interface CreateSpotTeamInput {
   leaderPassword: string;
   problemStatementId?: string | null;
   isFormed?: boolean;
+  moveExisting?: boolean;
   members: SpotMemberInput[];
 }
 
@@ -29,21 +30,18 @@ export function buildParticipantViews(): ParticipantView[] {
   const attendanceMap = new Map(db.attendance.map((a) => [a.participant_id, a]));
 
   return db.participants
-    .filter((p) => {
-      const membership = membershipMap.get(p.id);
-      return Boolean(membership && teamMap.has(membership.team_id));
-    })
+    .filter((p) => (p as Participant & { role?: string }).role !== 'admin')
     .map((p) => {
-      const membership = membershipMap.get(p.id)!;
-      const team = teamMap.get(membership.team_id)!;
+      const membership = membershipMap.get(p.id);
+      const team = membership ? teamMap.get(membership.team_id) : undefined;
       const att = attendanceMap.get(p.id);
 
       return {
         ...p,
-        team_id: team.id,
-        team_name: team.name,
-        team_code: team.code,
-        team_role: membership.role ?? null,
+        team_id: team?.id ?? null,
+        team_name: team?.name ?? null,
+        team_code: team?.code ?? null,
+        team_role: team && membership ? (membership.role ?? null) : null,
         attendance_status: att ? 'present' : 'absent',
         checked_in_at: att?.marked_at ?? null,
       };
@@ -291,6 +289,7 @@ export const participantsService = {
   },
 
   async removeTeamMember(teamId: string, participantId: string): Promise<void> {
+    let deletedParticipantRecord = false;
     if (isSupabaseConfigured && supabase) {
       const { error } = await supabase
         .from('team_members')
@@ -300,6 +299,35 @@ export const participantsService = {
       if (error) {
         throw new Error(error.message);
       }
+
+      // Free roll_no/email if this removed member does not belong to or lead any other team
+      const [{ data: otherTm }, { data: leadTeams }] = await Promise.all([
+        supabase
+          .from('team_members')
+          .select('id')
+          .eq('participant_id', participantId)
+          .limit(1),
+        supabase
+          .from('teams')
+          .select('id')
+          .eq('leader_id', participantId)
+          .limit(1),
+      ]);
+      if ((otherTm ?? []).length === 0 && (leadTeams ?? []).length === 0) {
+        const { error: rpcErr } = await supabase.rpc('ptp_admin_delete_participant', {
+          p_participant_id: participantId,
+        });
+        if (rpcErr) {
+          await supabase
+            .from('participants')
+            .delete()
+            .eq('id', participantId)
+            .eq('role', 'participant');
+        }
+        deletedParticipantRecord = true;
+      }
+    } else {
+      deletedParticipantRecord = true;
     }
     updateMockDb((draft) => {
       draft.team_members = draft.team_members.filter(
@@ -312,6 +340,14 @@ export const participantsService = {
           team.leader_id = nextMember.participant_id;
           nextMember.role = 'leader';
         }
+      }
+      if (
+        deletedParticipantRecord &&
+        !draft.team_members.some((tm) => tm.participant_id === participantId) &&
+        !draft.teams.some((t) => t.leader_id === participantId)
+      ) {
+        draft.participants = draft.participants.filter((p) => p.id !== participantId);
+        draft.attendance = draft.attendance.filter((a) => a.participant_id !== participantId);
       }
     });
   },
@@ -513,6 +549,213 @@ export const participantsService = {
     let createdParticipants: Participant[] = [];
     let createdMemberships: TeamMember[] = [];
     let createdTeamRow: Team | null = null;
+    let movedOldTeamIds: { participantId: string; oldTeamId: string }[] = [];
+
+    const resolveOrUpsertMembersInSupabase = async (
+      membersPayload: {
+        name: string;
+        roll_no: string;
+        email: string;
+        college: string;
+        branch: string;
+        section: string;
+        gender: 'male' | 'female';
+        phone: string;
+        qr_code: string;
+        id_card_status: 'generated';
+        role: 'participant';
+        auth_user_id?: string;
+      }[],
+      moveExisting: boolean,
+      targetTeamId?: string,
+      dryRun = false,
+    ): Promise<{
+      participants: Participant[];
+      newlyInsertedIds: string[];
+      detachedLinks: { participantId: string; oldTeamId: string }[];
+    }> => {
+      if (!supabase) throw new Error('Supabase client not initialized.');
+      const [{ data: allParts }, { data: allTms }, { data: allTeams }] = await Promise.all([
+        supabase.from('participants').select('id, name, roll_no, email, role, qr_code'),
+        supabase.from('team_members').select('id, team_id, participant_id, role'),
+        supabase.from('teams').select('id, name, code, leader_id'),
+      ]);
+
+      const partList = (allParts ?? []) as {
+        id: string;
+        name: string;
+        roll_no: string;
+        email: string;
+        role?: string;
+        qr_code?: string;
+      }[];
+      const tmList = (allTms ?? []) as {
+        id: string;
+        team_id: string;
+        participant_id: string;
+        role: string;
+      }[];
+      const teamList = (allTeams ?? []) as {
+        id: string;
+        name: string;
+        code: string;
+        leader_id: string;
+      }[];
+      const teamById = new Map(teamList.map((t) => [t.id, t]));
+
+      const findTeamForParticipantId = (pid: string) => {
+        const tm = tmList.find((row) => row.participant_id === pid);
+        if (tm && teamById.has(tm.team_id)) return teamById.get(tm.team_id)!;
+        return teamList.find((t) => t.leader_id === pid) ?? null;
+      };
+
+      const plans: {
+        payload: (typeof membersPayload)[number];
+        reuseId: string | null;
+        extraDuplicateIds: string[];
+        oldTeam: { id: string; name: string; code: string; leader_id: string } | null;
+      }[] = [];
+
+      const conflicts: string[] = [];
+
+      for (const m of membersPayload) {
+        const byRoll = partList.find(
+          (p) => (p.roll_no ?? '').trim().toUpperCase() === m.roll_no,
+        );
+        const byEmail = partList.find(
+          (p) => (p.email ?? '').trim().toLowerCase() === m.email,
+        );
+        const matched = [byRoll, byEmail].filter(
+          (p, i, arr): p is NonNullable<typeof p> =>
+            Boolean(p) && arr.findIndex((x) => x?.id === p?.id) === i,
+        );
+
+        for (const p of matched) {
+          if (p.role === 'admin') {
+            throw new Error(`Cannot assign admin account ${p.email} as a participant.`);
+          }
+        }
+
+        const primaryExisting = byRoll ?? byEmail ?? null;
+        const extraDuplicateIds = matched
+          .filter((p) => p.id !== primaryExisting?.id)
+          .map((p) => p.id);
+
+        let blockingTeam: { id: string; name: string; code: string; leader_id: string } | null = null;
+        for (const p of matched) {
+          const t = findTeamForParticipantId(p.id);
+          if (t) {
+            if (targetTeamId && t.id === targetTeamId) {
+              throw new Error(`${p.name} (${m.roll_no}) is already in this team.`);
+            }
+            blockingTeam = t;
+            break;
+          }
+        }
+
+        if (blockingTeam && !moveExisting) {
+          conflicts.push(
+            `${primaryExisting?.name || m.name} (${m.roll_no}) is already in team "${blockingTeam.name}" (${blockingTeam.code})`,
+          );
+        }
+
+        plans.push({
+          payload: m,
+          reuseId: primaryExisting?.id ?? null,
+          extraDuplicateIds,
+          oldTeam: blockingTeam,
+        });
+      }
+
+      if (conflicts.length > 0) {
+        throw new Error(
+          `${conflicts.join('; ')}. Remove/delete them from their existing team first, or check "Move existing users from old team".`,
+        );
+      }
+
+      if (dryRun) {
+        return { participants: [], newlyInsertedIds: [], detachedLinks: [] };
+      }
+
+      const detachParticipantFromTeam = async (
+        pid: string,
+        oldTeam: { id: string; name: string; code: string; leader_id: string },
+      ) => {
+        await supabase!
+          .from('team_members')
+          .delete()
+          .eq('team_id', oldTeam.id)
+          .eq('participant_id', pid);
+        if (oldTeam.leader_id === pid) {
+          const remaining = tmList.filter(
+            (tm) => tm.team_id === oldTeam.id && tm.participant_id !== pid,
+          );
+          if (remaining.length > 0) {
+            const nextLeaderId = remaining[0].participant_id;
+            await supabase!
+              .from('teams')
+              .update({ leader_id: nextLeaderId })
+              .eq('id', oldTeam.id);
+            await supabase!
+              .from('team_members')
+              .update({ role: 'leader' })
+              .eq('team_id', oldTeam.id)
+              .eq('participant_id', nextLeaderId);
+            oldTeam.leader_id = nextLeaderId;
+          } else {
+            await supabase!.from('submissions').delete().eq('team_id', oldTeam.id);
+            await supabase!.from('teams').delete().eq('id', oldTeam.id);
+          }
+        }
+      };
+
+      const savedParticipants: Participant[] = [];
+      const newlyInsertedIds: string[] = [];
+      const detachedLinks: { participantId: string; oldTeamId: string }[] = [];
+
+      for (const plan of plans) {
+        for (const dupId of plan.extraDuplicateIds) {
+          const dupTeam = findTeamForParticipantId(dupId);
+          if (dupTeam) {
+            await detachParticipantFromTeam(dupId, dupTeam);
+            detachedLinks.push({ participantId: dupId, oldTeamId: dupTeam.id });
+          }
+          await supabase.rpc('ptp_admin_delete_participant', { p_participant_id: dupId });
+        }
+
+        if (plan.reuseId) {
+          if (plan.oldTeam) {
+            await detachParticipantFromTeam(plan.reuseId, plan.oldTeam);
+            detachedLinks.push({ participantId: plan.reuseId, oldTeamId: plan.oldTeam.id });
+          }
+          const { qr_code: _newQr, ...updateFields } = plan.payload;
+          const { data: updRow, error: updErr } = await supabase
+            .from('participants')
+            .update(updateFields)
+            .eq('id', plan.reuseId)
+            .select('*')
+            .single();
+          if (updErr || !updRow) {
+            throw new Error(updErr?.message || `Failed to reuse participant ${plan.payload.roll_no}.`);
+          }
+          savedParticipants.push(updRow as Participant);
+        } else {
+          const { data: insRow, error: insErr } = await supabase
+            .from('participants')
+            .insert(plan.payload)
+            .select('*')
+            .single();
+          if (insErr || !insRow) {
+            throw new Error(insErr?.message || `Failed to create participant ${plan.payload.roll_no}.`);
+          }
+          const created = insRow as Participant;
+          savedParticipants.push(created);
+          newlyInsertedIds.push(created.id);
+        }
+      }
+
+      return { participants: savedParticipants, newlyInsertedIds, detachedLinks };
+    };
 
     if (isSupabaseConfigured && supabase) {
       if (problemStatementId) {
@@ -533,6 +776,15 @@ export const participantsService = {
           throw new Error(`Slot limit reached (${usedCount}/${maxTeams}) for ${psCode}.`);
         }
       }
+
+      // Validate conflicts read-only BEFORE creating auth login or mutating any DB rows
+      await resolveOrUpsertMembersInSupabase(
+        preparedMembers,
+        Boolean(input.moveExisting),
+        undefined,
+        true,
+      );
+
       const insertedParticipantIds: string[] = [];
       let leaderAuthUserId: string | null = null;
 
@@ -592,17 +844,13 @@ export const participantsService = {
       );
 
       try {
-        const { data: partRows, error: partErr } = await supabase
-          .from('participants')
-          .insert(rowsToInsert)
-          .select('*');
-
-        if (partErr || !partRows || partRows.length === 0) {
-          throw new Error(partErr?.message || 'Failed to create spot registration participants.');
-        }
-
-        createdParticipants = partRows as Participant[];
-        for (const p of createdParticipants) insertedParticipantIds.push(p.id);
+        const resolved = await resolveOrUpsertMembersInSupabase(
+          rowsToInsert,
+          Boolean(input.moveExisting),
+        );
+        createdParticipants = resolved.participants;
+        movedOldTeamIds = resolved.detachedLinks;
+        for (const pid of resolved.newlyInsertedIds) insertedParticipantIds.push(pid);
 
         const leaderId = createdParticipants[0].id;
         const { data: teamData, error: teamErr } = await supabase
@@ -650,7 +898,7 @@ export const participantsService = {
             );
         }
       } catch (err) {
-        // Rollback created rows on partial failure
+        // Rollback newly created rows on partial failure
         if (createdTeamRow) {
           await supabase.from('teams').delete().eq('id', createdTeamRow.id);
         }
@@ -692,8 +940,16 @@ export const participantsService = {
     }
 
     updateMockDb((draft) => {
+      for (const link of movedOldTeamIds) {
+        draft.team_members = draft.team_members.filter(
+          (tm) => !(tm.team_id === link.oldTeamId && tm.participant_id === link.participantId),
+        );
+      }
       for (const p of createdParticipants) {
-        if (!draft.participants.some((existing) => existing.id === p.id)) {
+        const idx = draft.participants.findIndex((existing) => existing.id === p.id);
+        if (idx >= 0) {
+          draft.participants[idx] = p;
+        } else {
           draft.participants.unshift(p);
         }
       }
@@ -715,7 +971,10 @@ export const participantsService = {
     return { teamId: createdTeamId, teamCode };
   },
 
-  async addMemberToTeam(teamId: string, member: SpotMemberInput): Promise<void> {
+  async addMemberToTeam(
+    teamId: string,
+    member: SpotMemberInput & { moveExisting?: boolean },
+  ): Promise<void> {
     const cleanName = member.name.trim();
     const cleanRoll = member.roll_no.trim().toUpperCase();
     if (!cleanName || !cleanRoll) {
@@ -742,17 +1001,112 @@ export const participantsService = {
 
     let createdParticipant: Participant | null = null;
     let createdMembership: TeamMember | null = null;
+    let detachedLinks: { participantId: string; oldTeamId: string }[] = [];
 
     if (isSupabaseConfigured && supabase) {
-      const { data: partRow, error: partErr } = await supabase
-        .from('participants')
-        .insert(rowToInsert)
-        .select('*')
-        .single();
-      if (partErr || !partRow) {
-        throw new Error(partErr?.message || 'Failed to create member record.');
+      const [{ data: allParts }, { data: allTms }, { data: allTeams }] = await Promise.all([
+        supabase.from('participants').select('id, name, roll_no, email, role'),
+        supabase.from('team_members').select('id, team_id, participant_id, role'),
+        supabase.from('teams').select('id, name, code, leader_id'),
+      ]);
+
+      const partList = (allParts ?? []) as {
+        id: string;
+        name: string;
+        roll_no: string;
+        email: string;
+        role?: string;
+      }[];
+      const tmList = (allTms ?? []) as {
+        id: string;
+        team_id: string;
+        participant_id: string;
+        role: string;
+      }[];
+      const teamList = (allTeams ?? []) as {
+        id: string;
+        name: string;
+        code: string;
+        leader_id: string;
+      }[];
+      const teamById = new Map(teamList.map((t) => [t.id, t]));
+
+      const byRoll = partList.find(
+        (p) => (p.roll_no ?? '').trim().toUpperCase() === rowToInsert.roll_no,
+      );
+      const byEmail = partList.find(
+        (p) => (p.email ?? '').trim().toLowerCase() === rowToInsert.email,
+      );
+      const existing = byRoll ?? byEmail ?? null;
+
+      if (existing) {
+        if (existing.role === 'admin') {
+          throw new Error('Cannot add an admin account as a participant.');
+        }
+        const existingTm = tmList.find((tm) => tm.participant_id === existing.id);
+        const existingTeam = existingTm
+          ? teamById.get(existingTm.team_id)
+          : teamList.find((t) => t.leader_id === existing.id);
+
+        if (existingTeam) {
+          if (existingTeam.id === teamId) {
+            throw new Error(`${existing.name} (${cleanRoll}) is already in this team.`);
+          }
+          if (!member.moveExisting) {
+            throw new Error(
+              `${existing.name} (${cleanRoll}) is already in team "${existingTeam.name}" (${existingTeam.code}). Remove them first, or tick "Move from existing team".`,
+            );
+          }
+          await supabase
+            .from('team_members')
+            .delete()
+            .eq('team_id', existingTeam.id)
+            .eq('participant_id', existing.id);
+          detachedLinks.push({ participantId: existing.id, oldTeamId: existingTeam.id });
+          if (existingTeam.leader_id === existing.id) {
+            const remaining = tmList.filter(
+              (tm) => tm.team_id === existingTeam.id && tm.participant_id !== existing.id,
+            );
+            if (remaining.length > 0) {
+              const nextLeaderId = remaining[0].participant_id;
+              await supabase
+                .from('teams')
+                .update({ leader_id: nextLeaderId })
+                .eq('id', existingTeam.id);
+              await supabase
+                .from('team_members')
+                .update({ role: 'leader' })
+                .eq('team_id', existingTeam.id)
+                .eq('participant_id', nextLeaderId);
+            } else {
+              await supabase.from('submissions').delete().eq('team_id', existingTeam.id);
+              await supabase.from('teams').delete().eq('id', existingTeam.id);
+            }
+          }
+        }
+
+        const { qr_code: _newQr, ...updateFields } = rowToInsert;
+        const { data: updRow, error: updErr } = await supabase
+          .from('participants')
+          .update(updateFields)
+          .eq('id', existing.id)
+          .select('*')
+          .single();
+        if (updErr || !updRow) {
+          throw new Error(updErr?.message || 'Failed to update existing participant record.');
+        }
+        createdParticipant = updRow as Participant;
+      } else {
+        const { data: partRow, error: partErr } = await supabase
+          .from('participants')
+          .insert(rowToInsert)
+          .select('*')
+          .single();
+        if (partErr || !partRow) {
+          throw new Error(partErr?.message || 'Failed to create member record.');
+        }
+        createdParticipant = partRow as Participant;
       }
-      createdParticipant = partRow as Participant;
 
       const { data: tmRow, error: tmErr } = await supabase
         .from('team_members')
@@ -765,7 +1119,9 @@ export const participantsService = {
         .single();
 
       if (tmErr || !tmRow) {
-        await supabase.from('participants').delete().eq('id', createdParticipant.id);
+        if (!existing) {
+          await supabase.from('participants').delete().eq('id', createdParticipant.id);
+        }
         throw new Error(tmErr?.message || 'Failed to link member to team.');
       }
       createdMembership = tmRow as TeamMember;
@@ -794,11 +1150,20 @@ export const participantsService = {
     }
 
     updateMockDb((draft) => {
-      if (
-        createdParticipant &&
-        !draft.participants.some((existing) => existing.id === createdParticipant!.id)
-      ) {
-        draft.participants.unshift(createdParticipant);
+      for (const link of detachedLinks) {
+        draft.team_members = draft.team_members.filter(
+          (tm) => !(tm.team_id === link.oldTeamId && tm.participant_id === link.participantId),
+        );
+      }
+      if (createdParticipant) {
+        const idx = draft.participants.findIndex(
+          (existing) => existing.id === createdParticipant!.id,
+        );
+        if (idx >= 0) {
+          draft.participants[idx] = createdParticipant;
+        } else {
+          draft.participants.unshift(createdParticipant);
+        }
       }
       if (
         createdMembership &&

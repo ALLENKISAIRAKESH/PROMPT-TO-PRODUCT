@@ -188,7 +188,12 @@ function PublicApp() {
   );
   const [session, setSession] = useState<AuthSession | null>(() => {
     const saved = loadSavedSession();
-    if (saved && saved.role === 'user' && findMemberConflict(loadJsonArray<TeamDetails>(TEAMS_STORAGE_KEY, []), saved.email)) {
+    if (
+      !isSupabaseConfigured &&
+      saved &&
+      saved.role === 'user' &&
+      findMemberConflict(loadJsonArray<TeamDetails>(TEAMS_STORAGE_KEY, []), saved.email)
+    ) {
       return null;
     }
     return saved;
@@ -230,7 +235,11 @@ function PublicApp() {
   }, [teams]);
 
   useEffect(() => {
-    if (session?.role === 'user' && findMemberConflict(teams, session.email)) {
+    if (
+      !isSupabaseConfigured &&
+      session?.role === 'user' &&
+      findMemberConflict(teams, session.email)
+    ) {
       sessionRef.current = null;
       setSession(null);
       setPage('home');
@@ -336,7 +345,7 @@ function PublicApp() {
     });
 
     if (redirectToUserDashboard) {
-      if (findMemberConflict(teams, data.email, data.rollNo)) {
+      if (!isSupabaseConfigured && findMemberConflict(teams, data.email, data.rollNo)) {
         return;
       }
       const nextSession: AuthSession = {
@@ -360,8 +369,19 @@ function PublicApp() {
       setPage('home');
     });
     const pullRemoteTeam = () => {
+      const activeEmail = session.email.toLowerCase();
       void userTeamService.fetchMyTeam().then((remoteTeam) => {
-        if (!active || !remoteTeam) return;
+        if (!active) return;
+        if (!remoteTeam) {
+          // Prune stale local teams from other leaders or already-deleted teams on shared browsers
+          setTeams((prev) =>
+            prev.filter(
+              (t) =>
+                (t.leadEmail ?? '').toLowerCase() === activeEmail && !t.isFormed,
+            ),
+          );
+          return;
+        }
         setTeams((prev) => {
           const existing = prev.find(
             (t) =>
@@ -380,12 +400,7 @@ function PublicApp() {
           ) {
             return prev;
           }
-          const filtered = prev.filter(
-            (t) =>
-              t.teamCode !== remoteTeam.teamCode &&
-              (t.leadEmail ?? '').toLowerCase() !== (remoteTeam.leadEmail ?? '').toLowerCase(),
-          );
-          return [remoteTeam, ...filtered];
+          return [remoteTeam];
         });
       });
     };
@@ -429,7 +444,10 @@ function PublicApp() {
       return `Team has already reached ${liveMaxTeamSize}/${liveMaxTeamSize} members.`;
     }
 
-    const conflictTeam = findTeamForParticipant(teams, member.email, member.rollNo);
+    // In Supabase mode, cross-team conflicts are validated live by ptp_check_duplicate_participant;
+    // avoid checking stale localStorage teams left over by other users on shared browsers.
+    const teamsToCheckLocally = isSupabaseConfigured ? [targetTeam] : teams;
+    const conflictTeam = findTeamForParticipant(teamsToCheckLocally, member.email, member.rollNo);
     if (conflictTeam) {
       return conflictTeam.teamCode === teamCode
         ? `${member.name} (or this email/roll no) is already in your team.`
@@ -632,7 +650,7 @@ function PublicApp() {
             }
             return;
           }
-          if (findMemberConflict(teams, nextSession.email)) {
+          if (!isSupabaseConfigured && findMemberConflict(teams, nextSession.email)) {
             return;
           }
           if (profile) {

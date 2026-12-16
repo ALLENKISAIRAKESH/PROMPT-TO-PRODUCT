@@ -179,12 +179,14 @@ export function AuthModal({
     try {
       const result = await participantAuthService.signInTeamLeader(trimmedEmail, loginPassword);
       if (result.session.role !== 'admin') {
-        const conflict = findMemberConflict(teams, result.session.email);
-        if (conflict) {
-          setLoginError(
-            `Access denied: Only Team Leaders can access the dashboard. ${conflict.memberName} is registered as a Team Member in ${conflict.team.teamName}.`,
-          );
-          return;
+        if (!isSupabaseConfigured) {
+          const conflict = findMemberConflict(teams, result.session.email);
+          if (conflict) {
+            setLoginError(
+              `Access denied: Only Team Leaders can access the dashboard. ${conflict.memberName} is registered as a Team Member in ${conflict.team.teamName}.`,
+            );
+            return;
+          }
         }
       }
       onLogin(result.session, result.application);
@@ -229,12 +231,14 @@ export function AuthModal({
     }
 
     const trimmedEmail = regEmail.trim();
-    const conflict = findMemberConflict(teams, trimmedEmail, rollNo.trim());
-    if (conflict) {
-      setRegError(
-        `Access denied: ${conflict.memberName} is already a Team Member in ${conflict.team.teamName}. Only Team Leaders can register and access the dashboard.`,
-      );
-      return;
+    if (!isSupabaseConfigured) {
+      const conflict = findMemberConflict(teams, trimmedEmail, rollNo.trim());
+      if (conflict) {
+        setRegError(
+          `Access denied: ${conflict.memberName} is already a Team Member in ${conflict.team.teamName}. Only Team Leaders can register and access the dashboard.`,
+        );
+        return;
+      }
     }
 
     setRegError('');

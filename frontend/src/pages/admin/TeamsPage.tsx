@@ -82,7 +82,7 @@ function TeamDetailContent({
     },
   ) => Promise<void>;
   onChangeLeader: (teamId: string, newLeaderParticipantId: string) => Promise<void>;
-  onAddMember: (teamId: string, member: SpotMemberInput) => Promise<void>;
+  onAddMember: (teamId: string, member: SpotMemberInput & { moveExisting?: boolean }) => Promise<void>;
   onUpdateMember: (
     participantId: string,
     patch: {
@@ -108,6 +108,7 @@ function TeamDetailContent({
 
   const [addingMember, setAddingMember] = useState(false);
   const [savingNewMember, setSavingNewMember] = useState(false);
+  const [newMemberMoveExisting, setNewMemberMoveExisting] = useState(false);
   const [newMemberForm, setNewMemberForm] = useState<SpotMemberInput>({
     name: '',
     roll_no: '',
@@ -299,7 +300,10 @@ function TeamDetailContent({
               e.preventDefault();
               setSavingNewMember(true);
               try {
-                await onAddMember(team.id, newMemberForm);
+                await onAddMember(team.id, {
+                  ...newMemberForm,
+                  moveExisting: newMemberMoveExisting,
+                });
                 setNewMemberForm({
                   name: '',
                   roll_no: '',
@@ -309,6 +313,7 @@ function TeamDetailContent({
                   phone: '',
                   gender: 'male',
                 });
+                setNewMemberMoveExisting(false);
                 setAddingMember(false);
               } finally {
                 setSavingNewMember(false);
@@ -366,7 +371,16 @@ function TeamDetailContent({
               <option value="male">Male</option>
               <option value="female">Female</option>
             </Select>
-            <div className="flex items-center justify-end gap-2 sm:col-span-2">
+            <label className="flex items-center gap-2 text-xs text-slate-300 sm:col-span-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={newMemberMoveExisting}
+                onChange={(e) => setNewMemberMoveExisting(e.target.checked)}
+                className="h-3.5 w-3.5 accent-emerald-500"
+              />
+              <span>Move member from their existing team if Roll No / Email is already registered</span>
+            </label>
+            <div className="flex items-center justify-end gap-2 sm:col-span-3">
               <Button
                 type="button"
                 variant="outline"
@@ -724,6 +738,7 @@ export function TeamsPage() {
   const [search, setSearch] = useState('');
   const [attendanceFilter, setAttendanceFilter] = useState<'all' | 'present' | 'absent'>('all');
   const [idCardFilter, setIdCardFilter] = useState<'all' | 'generated' | 'pending'>('all');
+  const [participantTeamScope, setParticipantTeamScope] = useState<'in_team' | 'unassigned' | 'all'>('in_team');
   const [teamFlagFilter, setTeamFlagFilter] = useState<'all' | 'flagged' | 'valid' | 'unsubmitted'>('all');
   const [page, setPage] = useState(1);
 
@@ -772,6 +787,7 @@ export function TeamsPage() {
   const [showSpotPassword, setShowSpotPassword] = useState(false);
   const [spotProblemId, setSpotProblemId] = useState('');
   const [spotIsFormed, setSpotIsFormed] = useState(true);
+  const [spotMoveExisting, setSpotMoveExisting] = useState(false);
   const [spotMembers, setSpotMembers] = useState<SpotMemberInput[]>(() => [
     makeBlankSpotMember(),
     makeBlankSpotMember(),
@@ -786,6 +802,7 @@ export function TeamsPage() {
     setShowSpotPassword(false);
     setSpotProblemId('');
     setSpotIsFormed(true);
+    setSpotMoveExisting(false);
     setSpotMembers([
       makeBlankSpotMember(),
       makeBlankSpotMember(),
@@ -803,6 +820,7 @@ export function TeamsPage() {
         leaderPassword: spotLeaderPassword,
         problemStatementId: spotProblemId || null,
         isFormed: spotIsFormed,
+        moveExisting: spotMoveExisting,
         members: spotMembers,
       });
       toast({
@@ -922,16 +940,27 @@ export function TeamsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [tab, search, attendanceFilter, idCardFilter, teamFlagFilter]);
+  }, [tab, search, attendanceFilter, idCardFilter, participantTeamScope, teamFlagFilter]);
 
   const teamParticipants = useMemo(
     () => participants.filter((p) => p.team_id !== null),
     [participants],
   );
+  const unassignedCount = useMemo(
+    () => participants.filter((p) => p.team_id === null).length,
+    [participants],
+  );
 
   const filteredParticipants = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return teamParticipants.filter((p) => {
+    const basePool = q
+      ? participants
+      : participantTeamScope === 'in_team'
+        ? teamParticipants
+        : participantTeamScope === 'unassigned'
+          ? participants.filter((p) => p.team_id === null)
+          : participants;
+    return basePool.filter((p) => {
       if (attendanceFilter !== 'all' && p.attendance_status !== attendanceFilter) return false;
       if (idCardFilter !== 'all' && p.id_card_status !== idCardFilter) return false;
       if (!q) return true;
@@ -943,7 +972,7 @@ export function TeamsPage() {
         (p.team_name ?? '').toLowerCase().includes(q)
       );
     });
-  }, [teamParticipants, search, attendanceFilter, idCardFilter]);
+  }, [participants, teamParticipants, participantTeamScope, search, attendanceFilter, idCardFilter]);
 
   const filteredTeams = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -1029,7 +1058,10 @@ export function TeamsPage() {
     }
   };
 
-  const handleAddMemberToTeam = async (teamId: string, member: SpotMemberInput) => {
+  const handleAddMemberToTeam = async (
+    teamId: string,
+    member: SpotMemberInput & { moveExisting?: boolean },
+  ) => {
     try {
       await participantsService.addMemberToTeam(teamId, member);
       toast({
@@ -1365,6 +1397,17 @@ export function TeamsPage() {
 
           {tab === 'participants' ? (
             <div className="flex flex-wrap gap-2">
+              <Select
+                value={participantTeamScope}
+                onChange={(e) =>
+                  setParticipantTeamScope(e.target.value as typeof participantTeamScope)
+                }
+                className="w-44"
+              >
+                <option value="in_team">In Teams ({teamParticipants.length})</option>
+                <option value="unassigned">Unassigned ({unassignedCount})</option>
+                <option value="all">All ({participants.length})</option>
+              </Select>
               <Select
                 value={attendanceFilter}
                 onChange={(e) => setAttendanceFilter(e.target.value as typeof attendanceFilter)}
@@ -2202,15 +2245,26 @@ export function TeamsPage() {
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={spotIsFormed}
-              onChange={(e) => setSpotIsFormed(e.target.checked)}
-              className="h-4 w-4 accent-emerald-500"
-            />
-            <span>Mark team as Complete / Submitted (includes team in Attendance Sign Sheet PDF)</span>
-          </label>
+          <div className="flex flex-col gap-2">
+            <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={spotIsFormed}
+                onChange={(e) => setSpotIsFormed(e.target.checked)}
+                className="h-4 w-4 accent-emerald-500"
+              />
+              <span>Mark team as Complete / Submitted (includes team in Attendance Sign Sheet PDF)</span>
+            </label>
+            <label className="flex items-center gap-2 text-xs font-medium text-amber-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={spotMoveExisting}
+                onChange={(e) => setSpotMoveExisting(e.target.checked)}
+                className="h-4 w-4 accent-amber-500"
+              />
+              <span>Move existing users from their old team if Roll No / Email is already registered</span>
+            </label>
+          </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
