@@ -1,4 +1,9 @@
-import { getActiveSupabaseMode, isSupabaseConfigured, supabase } from '../lib/supabase';
+import {
+  backupServerUrl,
+  getActiveSupabaseMode,
+  isSupabaseConfigured,
+  supabase,
+} from '../lib/supabase';
 import { supabaseFailoverSync } from './supabaseFailoverSync';
 import type {
   AttendanceRecord,
@@ -15,6 +20,8 @@ import type { ProblemStatement as UserProblemStatement, ProjectSubmission } from
 import { updateMockDb } from './mockStore';
 
 let lastSyncMs = 0;
+let lastCleanupMs = 0;
+let hydrateInFlight = false;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function toUuidOrNull(value?: string | null): string | null {
@@ -24,24 +31,31 @@ function toUuidOrNull(value?: string | null): string | null {
 export const supabaseSync = {
   async hydrateAdminStore(force = false): Promise<void> {
     if (!isSupabaseConfigured || !supabase) return;
+    if (hydrateInFlight) return;
     if (!force && Date.now() - lastSyncMs < 5000) return;
+    if (force && Date.now() - lastSyncMs < 1200) return;
+    hydrateInFlight = true;
     lastSyncMs = Date.now();
 
-    // Keep Backup Supabase synchronized in the background when running on Primary
-    if (getActiveSupabaseMode() === 'primary' && supabaseFailoverSync.isReady()) {
-      const lastBackup = supabaseFailoverSync.getLastSync();
-      const elapsed = lastBackup ? Date.now() - new Date(lastBackup.completedAt).getTime() : Infinity;
-      if (elapsed > 60_000) {
-        void supabaseFailoverSync.syncPrimaryToBackup();
-      }
-    }
-
-    // Purge any teamless users older than 4 hours before loading admin data
     try {
-      await supabase.rpc('ptp_cleanup_stale_teamless_users');
-    } catch {
-      // Non-blocking if migration hasn't been applied yet
-    }
+      // Keep Backup Supabase synchronized in the background when running on Primary
+      if (getActiveSupabaseMode() === 'primary' && supabaseFailoverSync.isReady()) {
+        const lastBackup = supabaseFailoverSync.getLastSync();
+        const elapsed = lastBackup ? Date.now() - new Date(lastBackup.completedAt).getTime() : Infinity;
+        if (elapsed > 60_000) {
+          void supabaseFailoverSync.syncPrimaryToBackup();
+        }
+      }
+
+      // Purge any teamless users older than 4 hours at most once every 5 minutes
+      if (Date.now() - lastCleanupMs > 5 * 60_000) {
+        lastCleanupMs = Date.now();
+        try {
+          await supabase.rpc('ptp_cleanup_stale_teamless_users');
+        } catch {
+          // Non-blocking if migration hasn't been applied yet
+        }
+      }
 
     const [
       participantsRes,
@@ -105,32 +119,87 @@ export const supabaseSync = {
         };
       }
     });
+    } finally {
+      hydrateInFlight = false;
+    }
   },
 
-  async fetchPublishedProblems(): Promise<{
+  async fetchPublishedProblems(teamCode?: string): Promise<{
     problems: UserProblemStatement[];
     teamCounts: Record<string, number>;
+    myTeamPsId?: string | null;
+    myTeamSynced?: boolean;
   } | null> {
     if (!isSupabaseConfigured || !supabase) return null;
 
-    const [{ data: psRows, error: psErr }, { data: teamRows }] = await Promise.all([
-      supabase
-        .from('problem_statements')
-        .select('*')
-        .eq('is_published', true)
-        .order('code', { ascending: true }),
-      supabase.from('teams').select('problem_statement_id').not('problem_statement_id', 'is', null),
+    const psQuery = supabase
+      .from('problem_statements')
+      .select('*')
+      .eq('is_published', true)
+      .order('code', { ascending: true });
+
+    const rpcCountsQuery = supabase.rpc('ptp_get_ps_slot_counts');
+    const myTeamQuery = teamCode
+      ? supabase.from('teams').select('problem_statement_id').eq('code', teamCode).maybeSingle()
+      : Promise.resolve({ data: null, error: null });
+
+    const [{ data: psRows, error: psErr }, rpcRes, myTeamRes] = await Promise.all([
+      psQuery,
+      rpcCountsQuery,
+      myTeamQuery,
     ]);
 
     if (psErr || !psRows) return null;
 
-    const teamCounts: Record<string, number> = {};
-    for (const row of teamRows ?? []) {
-      const psId = (row as { problem_statement_id?: string | null }).problem_statement_id;
-      if (psId) {
-        teamCounts[psId] = (teamCounts[psId] ?? 0) + 1;
+    let teamCounts: Record<string, number> = {};
+    if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+      for (const row of rpcRes.data as { ps_id?: string; team_count?: number }[]) {
+        if (row.ps_id) {
+          teamCounts[row.ps_id] = Number(row.team_count ?? 0);
+        }
+      }
+    } else {
+      // Fallback 1: Server-side service_role endpoint on Render backend (bypasses teams RLS)
+      let gotServerCounts = false;
+      try {
+        const controller = new AbortController();
+        const t = window.setTimeout(() => controller.abort(), 3500);
+        const res = await fetch(`${backupServerUrl}/api/problems/counts`, {
+          signal: controller.signal,
+        });
+        window.clearTimeout(t);
+        if (res.ok) {
+          const json = (await res.json()) as {
+            ok?: boolean;
+            teamCounts?: Record<string, number>;
+          };
+          if (json.ok && json.teamCounts) {
+            teamCounts = json.teamCounts;
+            gotServerCounts = true;
+          }
+        }
+      } catch {
+        // Ignore and fall back to direct table query
+      }
+
+      if (!gotServerCounts) {
+        const { data: teamRows } = await supabase
+          .from('teams')
+          .select('problem_statement_id')
+          .not('problem_statement_id', 'is', null);
+        for (const row of teamRows ?? []) {
+          const psId = (row as { problem_statement_id?: string | null }).problem_statement_id;
+          if (psId) {
+            teamCounts[psId] = (teamCounts[psId] ?? 0) + 1;
+          }
+        }
       }
     }
+
+    const myTeamSynced = Boolean(teamCode && !myTeamRes.error && myTeamRes.data);
+    const myTeamPsId = myTeamSynced
+      ? ((myTeamRes.data as { problem_statement_id?: string | null }).problem_statement_id ?? null)
+      : undefined;
 
     const problems: UserProblemStatement[] = (psRows as AdminProblemStatement[]).map((ps) => ({
       id: ps.id,
@@ -143,7 +212,7 @@ export const supabaseSync = {
       maxTeams: ps.max_teams,
     }));
 
-    return { problems, teamCounts };
+    return { problems, teamCounts, myTeamPsId, myTeamSynced };
   },
 
   async selectProblemForTeam(
@@ -178,7 +247,15 @@ export const supabaseSync = {
     if (!isSupabaseConfigured || !supabase) return;
     const { data: sessionData } = await supabase.auth.getSession();
     if (!sessionData.session?.user) return;
+    const { data: teamRow } = await supabase
+      .from('teams')
+      .select('id')
+      .eq('code', teamCode)
+      .maybeSingle();
     await supabase.from('teams').update({ problem_statement_id: null }).eq('code', teamCode);
+    if (teamRow?.id) {
+      await supabase.from('problem_statement_selections').delete().eq('team_id', teamRow.id);
+    }
   },
 
   async saveSubmission(

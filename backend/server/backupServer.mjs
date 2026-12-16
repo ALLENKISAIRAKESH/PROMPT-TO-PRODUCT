@@ -597,6 +597,8 @@ function handleRpc(fnName, body) {
   }
 }
 
+let psCountsCache = { at: 0, teamCounts: {} };
+
 const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
@@ -610,6 +612,36 @@ const server = http.createServer(async (req, res) => {
 
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
   const pathname = url.pathname;
+
+  if (pathname === '/api/problems/counts' && req.method === 'GET') {
+    const activeAdmin = supabaseAdmin ?? backupSupabaseAdmin;
+    if (!activeAdmin) {
+      const localCounts = {};
+      for (const t of db.tables.teams ?? []) {
+        if (t.problem_statement_id) {
+          localCounts[t.problem_statement_id] = (localCounts[t.problem_statement_id] ?? 0) + 1;
+        }
+      }
+      return sendJson(res, 200, { ok: true, teamCounts: localCounts });
+    }
+    if (Date.now() - psCountsCache.at < 3000) {
+      return sendJson(res, 200, { ok: true, teamCounts: psCountsCache.teamCounts });
+    }
+    const { data, error } = await activeAdmin
+      .from('teams')
+      .select('problem_statement_id')
+      .not('problem_statement_id', 'is', null);
+    if (error) {
+      return sendJson(res, 500, { ok: false, error: error.message });
+    }
+    const teamCounts = {};
+    for (const row of data ?? []) {
+      const psId = row.problem_statement_id;
+      if (psId) teamCounts[psId] = (teamCounts[psId] ?? 0) + 1;
+    }
+    psCountsCache = { at: Date.now(), teamCounts };
+    return sendJson(res, 200, { ok: true, teamCounts });
+  }
 
   if (pathname === '/health') {
     const counts = {};

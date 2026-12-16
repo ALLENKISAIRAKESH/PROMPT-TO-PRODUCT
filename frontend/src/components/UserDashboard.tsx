@@ -282,22 +282,41 @@ export function UserDashboard({
     };
   }, [existingApplication, teams, activeSection]);
 
+  const teamsRef = useRef(teams);
+  teamsRef.current = teams;
+  const onUpdateTeamRef = useRef(onUpdateTeam);
+  onUpdateTeamRef.current = onUpdateTeam;
+
   useEffect(() => {
     let active = true;
+    const myEmail = (existingApplication?.email ?? '').toLowerCase();
     const syncProblems = () => {
-      void supabaseSync.fetchPublishedProblems().then((res) => {
+      const latestTeam = teamsRef.current.find(
+        (t) => (t?.leadEmail ?? '').toLowerCase() === myEmail,
+      );
+      void supabaseSync.fetchPublishedProblems(latestTeam?.teamCode).then((res) => {
         if (!active || !res) return;
         setRemoteProblems(res.problems);
         setRemoteTeamCounts(res.teamCounts);
+        if (res.myTeamSynced && latestTeam) {
+          const remotePs = res.myTeamPsId ?? undefined;
+          const localPs = latestTeam.problemStatementId ?? undefined;
+          if (remotePs !== localPs) {
+            onUpdateTeamRef.current({ ...latestTeam, problemStatementId: remotePs });
+            setWorkspace((prev) =>
+              prev ? { ...prev, problemStatementId: res.myTeamPsId ?? null } : prev,
+            );
+          }
+        }
       });
     };
     syncProblems();
-    const interval = window.setInterval(syncProblems, 8000);
+    const interval = window.setInterval(syncProblems, 6000);
     return () => {
       active = false;
       window.clearInterval(interval);
     };
-  }, [activeSection]);
+  }, [activeSection, existingApplication?.email]);
 
   useEffect(() => {
     if (!existingApplication) return;
@@ -521,14 +540,45 @@ export function UserDashboard({
       }
     };
 
-    const handleSelectProblem = (problemId: string) => {
+    const handleSelectProblem = async (problemId: string) => {
       if (!myTeam || (myTeam.leadEmail ?? '').toLowerCase() !== myEmail || myTeam.problemStatementId) {
         return;
       }
+      if (!myTeam.isFormed) {
+        toast({
+          title: 'Submit Your Team First',
+          description: 'Please submit/lock your team in the Home tab before selecting a Problem Statement.',
+          type: 'warning',
+        });
+        return;
+      }
+      if (isSupabaseConfigured) {
+        const res = await supabaseSync.selectProblemForTeam(myTeam.teamCode, problemId);
+        if (!res.ok) {
+          toast({
+            title: 'Problem Statement Unavailable',
+            description: res.error || 'Could not lock this problem statement.',
+            type: 'error',
+          });
+          const refreshed = await supabaseSync.fetchPublishedProblems(myTeam.teamCode);
+          if (refreshed) {
+            setRemoteProblems(refreshed.problems);
+            setRemoteTeamCounts(refreshed.teamCounts);
+          }
+          return;
+        }
+      }
       onUpdateTeam({ ...myTeam, problemStatementId: problemId });
       setWorkspace((prev) => (prev ? { ...prev, problemStatementId: problemId } : prev));
-      if (myTeam.isFormed) {
-        void supabaseSync.selectProblemForTeam(myTeam.teamCode, problemId);
+      toast({
+        title: 'Problem Statement Locked',
+        description: 'Your team’s Problem Statement selection has been saved.',
+        type: 'success',
+      });
+      const refreshed = await supabaseSync.fetchPublishedProblems(myTeam.teamCode);
+      if (refreshed) {
+        setRemoteProblems(refreshed.problems);
+        setRemoteTeamCounts(refreshed.teamCounts);
       }
     };
 
