@@ -41,11 +41,6 @@ const PublicVerifyPage = lazy(() =>
     default: m.PublicVerifyPage,
   })),
 );
-const CertificatesPortalPage = lazy(() =>
-  import('./pages/CertificatesPortalPage').then((m) => ({
-    default: m.CertificatesPortalPage,
-  })),
-);
 import {
   EVENT_INFO,
   MAX_TEAM_SIZE,
@@ -733,20 +728,6 @@ export function App() {
               <Routes>
                 <Route path="/" element={<PublicApp />} />
                 <Route path="/demo" element={<DemoScreenPage />} />
-                <Route
-                  path="/certificates"
-                  element={
-                    <Suspense
-                      fallback={
-                        <div className="flex min-h-screen items-center justify-center bg-black text-sm text-neutral-400">
-                          Loading certificates portal...
-                        </div>
-                      }
-                    >
-                      <CertificatesPortalPage />
-                    </Suspense>
-                  }
-                />
                 <Route
                   path="/verify"
                   element={
