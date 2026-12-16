@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { DotMatrixBackground } from '@/components/ui/modern-login-signup';
 import { Provably } from '@/components/ui/provably';
 import { EVENT_INFO } from '../data/hackathonData';
@@ -16,14 +17,15 @@ interface HeroProps {
 
 export function Hero({
   session: _session,
-  onOpenLogin,
+  onOpenLogin: _onOpenLogin,
   onAdminLogin: _onAdminLogin,
   onLogout: _onLogout,
-  onOpenRegister,
+  onOpenRegister: _onOpenRegister,
   onOpenDashboard: _onOpenDashboard,
   displayOnly = false,
-  registrationClosed = false,
+  registrationClosed: _registrationClosed = false,
 }: HeroProps) {
+  const navigate = useNavigate();
   return (
     <Provably
       brand={{ name: '', href: '#top' }}
@@ -38,12 +40,10 @@ export function Hero({
       links={{
         explore: displayOnly
           ? { label: '', href: '#top' }
-          : registrationClosed
-            ? { label: 'Registrations Closed · Sign In', href: '#login' }
-            : { label: 'Register as Team Leader', href: '#register' },
+          : { label: 'Click here to download your certificates', href: '/certificates' },
         howItWorks: { label: 'Explore Tracks', href: '#tracks' },
       }}
-      onExploreClick={displayOnly ? undefined : registrationClosed ? onOpenLogin : onOpenRegister}
+      onExploreClick={displayOnly ? undefined : () => navigate('/certificates')}
       onHowItWorksClick={() => {
         document.getElementById('tracks')?.scrollIntoView({ behavior: 'smooth' });
       }}

@@ -919,6 +919,240 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
+  if (pathname === '/api/certificates/portal-config' && req.method === 'GET') {
+    const activeAdmin = supabaseAdmin ?? backupSupabaseAdmin;
+    const defaultCfg = {
+      enabledTeamCodes: [],
+      templateId: null,
+      issueDate: 'Dec 16, 2026',
+      eventName: 'Prompt to Product',
+      category: 'Participation',
+    };
+    if (!activeAdmin) {
+      const localRow = (db.tables.ptp_verification_settings ?? []).find(
+        (r) => r.event_id === 'PTP-2026-CERT-PORTAL',
+      );
+      return sendJson(res, 200, {
+        ok: true,
+        config: { ...defaultCfg, ...(localRow?.published_config ?? {}) },
+      });
+    }
+    const { data, error } = await activeAdmin
+      .from('ptp_verification_settings')
+      .select('published_config')
+      .eq('event_id', 'PTP-2026-CERT-PORTAL')
+      .maybeSingle();
+    if (error) {
+      return sendJson(res, 500, { ok: false, error: error.message });
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      config: { ...defaultCfg, ...(data?.published_config ?? {}) },
+    });
+  }
+
+  if (pathname === '/api/certificates/portal-config' && req.method === 'POST') {
+    const body = (await readBody(req)) ?? {};
+    const enabledTeamCodes = Array.isArray(body.enabledTeamCodes)
+      ? Array.from(
+          new Set(
+            body.enabledTeamCodes
+              .map((c) => String(c ?? '').trim().toUpperCase())
+              .filter(Boolean),
+          ),
+        )
+      : [];
+    const templateId = body.templateId ? String(body.templateId).trim() : null;
+    const issueDate = String(body.issueDate ?? 'Dec 16, 2026').trim() || 'Dec 16, 2026';
+    const eventName = String(body.eventName ?? 'Prompt to Product').trim() || 'Prompt to Product';
+    const category = String(body.category ?? 'Participation').trim() || 'Participation';
+
+    const publishedConfig = {
+      enabledTeamCodes,
+      templateId,
+      issueDate,
+      eventName,
+      category,
+    };
+
+    const targets = [supabaseAdmin, backupSupabaseAdmin].filter(Boolean);
+    const errors = [];
+    for (const target of targets) {
+      const { error } = await target.from('ptp_verification_settings').upsert(
+        {
+          event_id: 'PTP-2026-CERT-PORTAL',
+          version: 1,
+          published_config: publishedConfig,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'event_id' },
+      );
+      if (error) errors.push(error.message);
+    }
+
+    const list = db.tables.ptp_verification_settings ?? [];
+    const idx = list.findIndex((r) => r.event_id === 'PTP-2026-CERT-PORTAL');
+    const localRecord = {
+      event_id: 'PTP-2026-CERT-PORTAL',
+      version: 1,
+      published_config: publishedConfig,
+      updated_at: new Date().toISOString(),
+    };
+    if (idx >= 0) list[idx] = localRecord;
+    else list.push(localRecord);
+    db.tables.ptp_verification_settings = list;
+    saveDb();
+
+    return sendJson(res, errors.length === 0 ? 200 : 207, {
+      ok: errors.length === 0,
+      config: publishedConfig,
+      errors,
+    });
+  }
+
+  if (pathname === '/api/certificates/portal-teams' && req.method === 'GET') {
+    const activeAdmin = supabaseAdmin ?? backupSupabaseAdmin;
+    if (!activeAdmin) {
+      return sendJson(res, 200, {
+        ok: true,
+        teams: db.tables.teams ?? [],
+        participants: db.tables.participants ?? [],
+        teamMembers: db.tables.team_members ?? [],
+      });
+    }
+    const [teamsRes, partsRes, tmsRes] = await Promise.all([
+      activeAdmin.from('teams').select('id, name, code, leader_id, is_formed'),
+      activeAdmin.from('participants').select('id, name, roll_no, branch, section, email, role'),
+      activeAdmin.from('team_members').select('team_id, participant_id, role'),
+    ]);
+    if (teamsRes.error || partsRes.error || tmsRes.error) {
+      return sendJson(res, 500, {
+        ok: false,
+        error:
+          teamsRes.error?.message ||
+          partsRes.error?.message ||
+          tmsRes.error?.message ||
+          'Failed to load teams',
+      });
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      teams: teamsRes.data ?? [],
+      participants: partsRes.data ?? [],
+      teamMembers: tmsRes.data ?? [],
+    });
+  }
+
+  if (pathname === '/api/certificates/template-asset' && req.method === 'GET') {
+    const activeAdmin = supabaseAdmin ?? backupSupabaseAdmin;
+    if (!activeAdmin) {
+      return sendJson(res, 503, { ok: false, error: 'Supabase not configured on backend.' });
+    }
+    const requestedId = url.searchParams.get('id');
+    let tplQuery = activeAdmin.from('ptp_certificate_templates').select('*');
+    if (requestedId) {
+      tplQuery = tplQuery.eq('id', requestedId);
+    } else {
+      tplQuery = tplQuery.eq('state', 'published').order('created_at', { ascending: false }).limit(1);
+    }
+    const { data: tplRows, error: tplErr } = await tplQuery;
+    let template = (tplRows ?? [])[0] ?? null;
+    if (!template && requestedId) {
+      const { data: fallbackRows } = await activeAdmin
+        .from('ptp_certificate_templates')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(1);
+      template = (fallbackRows ?? [])[0] ?? null;
+    }
+    if (tplErr || !template) {
+      return sendJson(res, 404, {
+        ok: false,
+        error: tplErr?.message || 'No certificate template uploaded yet by organizers.',
+      });
+    }
+    const { data: blob, error: dlErr } = await activeAdmin.storage
+      .from('ptp-certificate-templates')
+      .download(template.storage_key);
+    if (dlErr || !blob) {
+      return sendJson(res, 500, {
+        ok: false,
+        error: dlErr?.message || 'Failed to download template asset from storage.',
+      });
+    }
+    const buf = Buffer.from(await blob.arrayBuffer());
+    return sendJson(res, 200, {
+      ok: true,
+      template: {
+        id: template.id,
+        name: template.name,
+        category: template.category,
+        mime_type: template.mime_type,
+        layout_json: template.layout_json,
+      },
+      base64Bytes: buf.toString('base64'),
+    });
+  }
+
+  if (pathname === '/api/certificates/issue-record' && req.method === 'POST') {
+    const activeAdmin = supabaseAdmin ?? backupSupabaseAdmin;
+    const body = (await readBody(req)) ?? {};
+    const participantId = body.participantId ? String(body.participantId) : null;
+    const templateId = body.templateId ? String(body.templateId) : null;
+    const publicId = String(body.publicId ?? '').trim();
+    const snapshotJson = body.snapshotJson ?? {};
+    if (!activeAdmin || !participantId || !templateId || !publicId) {
+      return sendJson(res, 200, { ok: true, recorded: false });
+    }
+    try {
+      const { data: existingCert } = await activeAdmin
+        .from('ptp_certificates')
+        .select('id, public_id')
+        .eq('participant_id', participantId)
+        .eq('status', 'issued')
+        .maybeSingle();
+      if (existingCert) {
+        return sendJson(res, 200, { ok: true, recorded: true, publicId: existingCert.public_id });
+      }
+      const { data: ent } = await activeAdmin
+        .from('ptp_certificate_entitlements')
+        .upsert(
+          {
+            event_id: 'PTP-2026',
+            participant_id: participantId,
+            category: 'participation',
+            eligible: true,
+            eligibility_reasons_json: ['Present in official list'],
+            issuance_revision: 1,
+          },
+          { onConflict: 'event_id,participant_id,category' },
+        )
+        .select('id')
+        .single();
+      if (ent?.id) {
+        await activeAdmin.from('ptp_certificates').upsert(
+          {
+            event_id: 'PTP-2026',
+            entitlement_id: ent.id,
+            participant_id: participantId,
+            category: 'participation',
+            revision: 1,
+            public_id: publicId,
+            snapshot_json: snapshotJson,
+            template_id: templateId,
+            storage_key: 'client-generated',
+            checksum: publicId,
+            status: 'issued',
+          },
+          { onConflict: 'public_id' },
+        );
+      }
+      return sendJson(res, 200, { ok: true, recorded: true, publicId });
+    } catch {
+      return sendJson(res, 200, { ok: true, recorded: false, publicId });
+    }
+  }
+
   if (pathname === '/api/admin/sync-credentials' && req.method === 'POST') {
     const body = (await readBody(req)) ?? {};
     const slots = Array.isArray(body.slots) ? body.slots : [];

@@ -1,6 +1,7 @@
 import {
   Award,
   CheckCircle2,
+  ExternalLink,
   Eye,
   FileCheck,
   MessageSquare,
@@ -11,6 +12,7 @@ import {
   Sliders,
   Star,
   Upload,
+  Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
@@ -34,6 +36,13 @@ import {
   validateTemplateFile,
 } from './certificatesApi';
 import { renderCertificatePdf } from './pdfRenderer';
+import {
+  fetchCertificatePortalConfig,
+  fetchPresentTeamsRoster,
+  saveCertificatePortalConfig,
+  type CertificatePortalConfig,
+  type PresentTeamGroup,
+} from './presentCertificateRoster';
 import type {
   CertificateJobRow,
   CertificateTemplate,
@@ -42,7 +51,7 @@ import type {
   VerificationSettingsConfig,
 } from './types';
 
-type StudioTab = 'templates' | 'rules' | 'jobs' | 'credentials' | 'verification' | 'feedback';
+type StudioTab = 'team_portal' | 'templates' | 'rules' | 'jobs' | 'credentials' | 'verification' | 'feedback';
 
 interface EventFeedbackRow {
   id: string;
@@ -56,13 +65,23 @@ interface EventFeedbackRow {
 
 export function AdminCertificateStudio() {
   const { toast } = useToast();
-  const [tab, setTab] = useState<StudioTab>('templates');
+  const [tab, setTab] = useState<StudioTab>('team_portal');
 
   const [templates, setTemplates] = useState<CertificateTemplate[]>([]);
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
   const [jobs, setJobs] = useState<CertificateJobRow[]>([]);
   const [certificates, setCertificates] = useState<IssuedCertificateRow[]>([]);
   const [feedbackRows, setFeedbackRows] = useState<EventFeedbackRow[]>([]);
+  const [presentTeams, setPresentTeams] = useState<PresentTeamGroup[]>([]);
+  const [portalConfig, setPortalConfig] = useState<CertificatePortalConfig>({
+    enabledTeamCodes: [],
+    templateId: null,
+    issueDate: 'Dec 16, 2026',
+    eventName: 'Prompt to Product',
+    category: 'Participation',
+  });
+  const [portalSearch, setPortalSearch] = useState('');
+  const [savingPortalCode, setSavingPortalCode] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   // Template studio state
@@ -227,18 +246,22 @@ export function AdminCertificateStudio() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [tpls, sess, jobList, certList, vSettings, latestRule] = await Promise.all([
+      const [tpls, sess, jobList, certList, vSettings, latestRule, roster, pCfg] = await Promise.all([
         certificatesApi.listTemplates(),
         attendanceApi.listSessions(),
         certificatesApi.listJobs(),
         certificatesApi.listCertificates(),
         certificatesApi.getVerificationSettings(),
         certificatesApi.getLatestReleaseRule(),
+        fetchPresentTeamsRoster(),
+        fetchCertificatePortalConfig(),
       ]);
       setTemplates(tpls);
       setSessions(sess);
       setJobs(jobList);
       setCertificates(certList);
+      setPresentTeams(roster);
+      setPortalConfig(pCfg);
       if (latestRule) {
         setIsReleased(Boolean(latestRule.is_released));
       }
@@ -462,6 +485,7 @@ export function AdminCertificateStudio() {
         <div className="flex flex-wrap gap-2">
           {(
             [
+              { id: 'team_portal', label: `Team Certificates (${presentTeams.length})`, icon: Users },
               { id: 'templates', label: 'Templates', icon: Upload },
               { id: 'rules', label: 'Rules & Release', icon: Sliders },
               { id: 'jobs', label: `Jobs (${jobs.length})`, icon: RefreshCw },
@@ -485,6 +509,14 @@ export function AdminCertificateStudio() {
           })}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.open('/certificates', '_blank', 'noopener,noreferrer')}
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            Open /certificates
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -529,6 +561,236 @@ export function AdminCertificateStudio() {
           </Button>
         </div>
       </div>
+
+      {tab === 'team_portal' && (
+        <Card>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Team Certificate Generation (Official Present Lists)</CardTitle>
+              <CardDescription>
+                Only teams &amp; students present in Final_Present_List_153 or
+                Afternoon_Presentees_165 appear here. Select your certificate template in
+                Templates, then click Generate Certificate for teams to unlock downloads at{' '}
+                <code>/certificates</code>.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => window.open('/certificates', '_blank', 'noopener,noreferrer')}
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                User Page (/certificates)
+              </Button>
+              <Button
+                size="sm"
+                disabled={savingPortalCode !== null || presentTeams.length === 0}
+                onClick={async () => {
+                  setSavingPortalCode('__ALL__');
+                  try {
+                    const tplId =
+                      portalConfig.templateId ||
+                      selectedTemplateId ||
+                      templates.find((t) => t.state === 'published')?.id ||
+                      null;
+                    const next = await saveCertificatePortalConfig({
+                      ...portalConfig,
+                      templateId: tplId,
+                      enabledTeamCodes: presentTeams.map((t) => t.teamCode),
+                    });
+                    setPortalConfig(next);
+                    toast({
+                      title: 'All Present Teams Enabled',
+                      description: `Enabled certificates for all ${presentTeams.length} present teams.`,
+                      type: 'success',
+                    });
+                  } finally {
+                    setSavingPortalCode(null);
+                  }
+                }}
+              >
+                <Award className="h-3.5 w-3.5" />
+                {savingPortalCode === '__ALL__'
+                  ? 'Enabling All...'
+                  : `Generate All (${presentTeams.length})`}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={savingPortalCode !== null || portalConfig.enabledTeamCodes.length === 0}
+                onClick={async () => {
+                  setSavingPortalCode('__NONE__');
+                  try {
+                    const next = await saveCertificatePortalConfig({
+                      ...portalConfig,
+                      enabledTeamCodes: [],
+                    });
+                    setPortalConfig(next);
+                    toast({
+                      title: 'All Teams Disabled',
+                      description: 'Cleared team certificate access on /certificates.',
+                      type: 'info',
+                    });
+                  } finally {
+                    setSavingPortalCode(null);
+                  }
+                }}
+              >
+                Disable All
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#aaa]">
+                  Active Certificate Template
+                </label>
+                <select
+                  value={
+                    portalConfig.templateId ||
+                    selectedTemplateId ||
+                    templates.find((t) => t.state === 'published')?.id ||
+                    ''
+                  }
+                  onChange={async (e) => {
+                    const nextTplId = e.target.value || null;
+                    setSavingPortalCode('__TPL__');
+                    try {
+                      const next = await saveCertificatePortalConfig({
+                        ...portalConfig,
+                        templateId: nextTplId,
+                      });
+                      setPortalConfig(next);
+                      toast({
+                        title: 'Certificate Template Updated',
+                        description: 'Participants on /certificates will use the selected template.',
+                        type: 'success',
+                      });
+                    } finally {
+                      setSavingPortalCode(null);
+                    }
+                  }}
+                  className="w-full rounded-lg border border-[#333] bg-black px-3 py-2 text-xs text-white"
+                >
+                  <option value="">Select uploaded template...</option>
+                  {templates.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} (v{t.version} · {t.state})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#aaa]">
+                  Filter Teams
+                </label>
+                <Input
+                  placeholder="Search team name, code, or member roll no..."
+                  value={portalSearch}
+                  onChange={(e) => setPortalSearch(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {presentTeams
+                .filter((team) => {
+                  const q = portalSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    team.teamName.toLowerCase().includes(q) ||
+                    team.teamCode.toLowerCase().includes(q) ||
+                    team.eligibleMembers.some(
+                      (m) =>
+                        m.name.toLowerCase().includes(q) ||
+                        m.rollNo.toLowerCase().includes(q),
+                    )
+                  );
+                })
+                .map((team) => {
+                  const isEnabled = portalConfig.enabledTeamCodes
+                    .map((c) => c.toUpperCase())
+                    .includes(team.teamCode.toUpperCase());
+                  const busy = savingPortalCode === team.teamCode;
+                  return (
+                    <div
+                      key={team.teamCode}
+                      className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 transition ${
+                        isEnabled
+                          ? 'border-emerald-500/40 bg-emerald-500/5'
+                          : 'border-[#222] bg-[#0b0b0b]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate text-sm font-semibold text-white">
+                            {team.teamName}
+                          </p>
+                          <Badge variant={isEnabled ? 'success' : 'default'}>
+                            {team.teamCode}
+                          </Badge>
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-[#888]">
+                          {team.eligibleMembers.length} present member
+                          {team.eligibleMembers.length === 1 ? '' : 's'}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant={isEnabled ? 'outline' : 'primary'}
+                        disabled={busy}
+                        onClick={async () => {
+                          setSavingPortalCode(team.teamCode);
+                          try {
+                            const upper = team.teamCode.toUpperCase();
+                            const currentSet = new Set(
+                              portalConfig.enabledTeamCodes.map((c) => c.toUpperCase()),
+                            );
+                            if (isEnabled) currentSet.delete(upper);
+                            else currentSet.add(upper);
+
+                            const tplId =
+                              portalConfig.templateId ||
+                              selectedTemplateId ||
+                              templates.find((t) => t.state === 'published')?.id ||
+                              null;
+
+                            const next = await saveCertificatePortalConfig({
+                              ...portalConfig,
+                              templateId: tplId,
+                              enabledTeamCodes: Array.from(currentSet),
+                            });
+                            setPortalConfig(next);
+                            toast({
+                              title: isEnabled
+                                ? `Disabled ${team.teamName}`
+                                : `Certificate Enabled for ${team.teamName}`,
+                              description: isEnabled
+                                ? 'Removed from /certificates download access.'
+                                : `Students in ${team.teamCode} can now download certificates at /certificates.`,
+                              type: isEnabled ? 'info' : 'success',
+                            });
+                          } finally {
+                            setSavingPortalCode(null);
+                          }
+                        }}
+                      >
+                        <Award className="h-3.5 w-3.5" />
+                        {busy
+                          ? 'Saving...'
+                          : isEnabled
+                            ? 'Generated ✓'
+                            : 'Generate Certificate'}
+                      </Button>
+                    </div>
+                  );
+                })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {tab === 'templates' && (
         <Card>
