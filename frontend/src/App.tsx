@@ -358,22 +358,48 @@ function PublicApp() {
       setSession(null);
       setPage('home');
     });
-    void userTeamService.fetchMyTeam().then((remoteTeam) => {
-      if (!active) return;
-      if (!remoteTeam) {
-        return;
-      }
-      setTeams((prev) => {
-        const filtered = prev.filter(
-          (t) =>
-            t.teamCode !== remoteTeam.teamCode &&
-            (t.leadEmail ?? '').toLowerCase() !== (remoteTeam.leadEmail ?? '').toLowerCase(),
-        );
-        return [remoteTeam, ...filtered];
+    const pullRemoteTeam = () => {
+      void userTeamService.fetchMyTeam().then((remoteTeam) => {
+        if (!active || !remoteTeam) return;
+        setTeams((prev) => {
+          const existing = prev.find(
+            (t) =>
+              t.teamCode === remoteTeam.teamCode ||
+              (t.leadEmail ?? '').toLowerCase() === (remoteTeam.leadEmail ?? '').toLowerCase(),
+          );
+          if (
+            existing &&
+            existing.teamCode === remoteTeam.teamCode &&
+            existing.teamName === remoteTeam.teamName &&
+            existing.isFormed === remoteTeam.isFormed &&
+            (existing.problemStatementId ?? undefined) ===
+              (remoteTeam.problemStatementId ?? undefined) &&
+            existing.members.length === remoteTeam.members.length &&
+            JSON.stringify(existing.members) === JSON.stringify(remoteTeam.members)
+          ) {
+            return prev;
+          }
+          const filtered = prev.filter(
+            (t) =>
+              t.teamCode !== remoteTeam.teamCode &&
+              (t.leadEmail ?? '').toLowerCase() !== (remoteTeam.leadEmail ?? '').toLowerCase(),
+          );
+          return [remoteTeam, ...filtered];
+        });
       });
-    });
+    };
+
+    pullRemoteTeam();
+    const teamPoll = window.setInterval(pullRemoteTeam, 12_000);
+    const onFocusOrOnline = () => pullRemoteTeam();
+    window.addEventListener('focus', onFocusOrOnline);
+    window.addEventListener('online', onFocusOrOnline);
+
     return () => {
       active = false;
+      window.clearInterval(teamPoll);
+      window.removeEventListener('focus', onFocusOrOnline);
+      window.removeEventListener('online', onFocusOrOnline);
     };
   }, [session?.email, session?.role]);
 
@@ -441,9 +467,16 @@ function PublicApp() {
     return null;
   };
 
-  const handleUpdateTeam = (nextTeam: TeamDetails) => {
+  const handleUpdateTeam = (
+    nextTeam: TeamDetails,
+    options?: { localOnly?: boolean },
+  ) => {
     const prevTeam = teams.find((t) => t.teamCode === nextTeam.teamCode);
     setTeams((prev) => prev.map((t) => (t.teamCode === nextTeam.teamCode ? nextTeam : t)));
+
+    if (options?.localOnly) {
+      return;
+    }
 
     // Only write to Supabase teams & team_members when the Team Leader clicks "Submit & Lock"
     if (nextTeam.isFormed && !prevTeam?.isFormed) {
@@ -459,7 +492,13 @@ function PublicApp() {
       return;
     }
 
-    if (prevTeam?.isFormed && nextTeam.isFormed) {
+    const rosterOrMetaChanged =
+      prevTeam &&
+      (prevTeam.teamName !== nextTeam.teamName ||
+        (prevTeam.teamPhoto ?? null) !== (nextTeam.teamPhoto ?? null) ||
+        JSON.stringify(prevTeam.members) !== JSON.stringify(nextTeam.members));
+
+    if (prevTeam?.isFormed && nextTeam.isFormed && rosterOrMetaChanged) {
       void userTeamService.updateMyLockedTeam(nextTeam).then((res) => {
         if (!res.ok) {
           setTeams((prev) =>
@@ -467,7 +506,7 @@ function PublicApp() {
           );
         }
       });
-    } else if (prevTeam?.isFormed) {
+    } else if (prevTeam?.isFormed && prevTeam.isFormed !== nextTeam.isFormed) {
       void userTeamService.updateTeam(nextTeam.teamCode, {
         teamName: nextTeam.teamName,
         isFormed: nextTeam.isFormed,

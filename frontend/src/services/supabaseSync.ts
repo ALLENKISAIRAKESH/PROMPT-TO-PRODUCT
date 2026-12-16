@@ -22,6 +22,7 @@ import { updateMockDb } from './mockStore';
 let lastSyncMs = 0;
 let lastCleanupMs = 0;
 let hydrateInFlight = false;
+let pendingForceHydrate = false;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function toUuidOrNull(value?: string | null): string | null {
@@ -31,18 +32,20 @@ function toUuidOrNull(value?: string | null): string | null {
 export const supabaseSync = {
   async hydrateAdminStore(force = false): Promise<void> {
     if (!isSupabaseConfigured || !supabase) return;
-    if (hydrateInFlight) return;
-    if (!force && Date.now() - lastSyncMs < 5000) return;
-    if (force && Date.now() - lastSyncMs < 1200) return;
+    if (hydrateInFlight) {
+      if (force) pendingForceHydrate = true;
+      return;
+    }
+    if (!force && Date.now() - lastSyncMs < 4000) return;
     hydrateInFlight = true;
     lastSyncMs = Date.now();
 
     try {
-      // Keep Backup Supabase synchronized in the background when running on Primary
+      // Keep Backup Supabase synchronized every 10 minutes in the background (avoids 60s full-DB copy load)
       if (getActiveSupabaseMode() === 'primary' && supabaseFailoverSync.isReady()) {
         const lastBackup = supabaseFailoverSync.getLastSync();
         const elapsed = lastBackup ? Date.now() - new Date(lastBackup.completedAt).getTime() : Infinity;
-        if (elapsed > 60_000) {
+        if (elapsed > 10 * 60_000) {
           void supabaseFailoverSync.syncPrimaryToBackup();
         }
       }
@@ -63,6 +66,7 @@ export const supabaseSync = {
       teamMembersRes,
       problemsRes,
       attendanceRes,
+      ptpAttRecordsRes,
       submissionsRes,
       judgesRes,
       evaluationsRes,
@@ -73,6 +77,11 @@ export const supabaseSync = {
       supabase.from('team_members').select('*').order('joined_at', { ascending: true }),
       supabase.from('problem_statements').select('*').order('code', { ascending: true }),
       supabase.from('attendance').select('*').order('marked_at', { ascending: false }),
+      supabase
+        .from('ptp_attendance_records')
+        .select('id, participant_id, marked_at, source, marked_by_email, state')
+        .eq('state', 'present')
+        .order('marked_at', { ascending: false }),
       supabase.from('submissions').select('*').order('submitted_at', { ascending: false }),
       supabase.from('judges').select('*'),
       supabase.from('evaluations').select('*'),
@@ -82,6 +91,14 @@ export const supabaseSync = {
     updateMockDb((draft) => {
       if (!teamsRes.error && teamsRes.data) {
         draft.teams = teamsRes.data as Team[];
+        draft.problem_statement_selections = draft.teams
+          .filter((t) => Boolean(t.problem_statement_id))
+          .map((t) => ({
+            id: `pss-${t.id}`,
+            team_id: t.id,
+            problem_statement_id: t.problem_statement_id!,
+            selected_at: t.created_at,
+          }));
       }
       if (!teamMembersRes.error && teamMembersRes.data) {
         const validTeamIds = new Set(draft.teams.map((t) => t.id));
@@ -100,7 +117,27 @@ export const supabaseSync = {
       if (!problemsRes.error && problemsRes.data) {
         draft.problem_statements = problemsRes.data as AdminProblemStatement[];
       }
-      if (!attendanceRes.error && attendanceRes.data) {
+      if (!ptpAttRecordsRes.error && ptpAttRecordsRes.data && ptpAttRecordsRes.data.length > 0) {
+        const byParticipant = new Map<string, AttendanceRecord>();
+        for (const r of ptpAttRecordsRes.data as {
+          id: string;
+          participant_id: string;
+          marked_at: string;
+          source?: string;
+          marked_by_email?: string;
+        }[]) {
+          if (!byParticipant.has(r.participant_id)) {
+            byParticipant.set(r.participant_id, {
+              id: r.id,
+              participant_id: r.participant_id,
+              marked_at: r.marked_at,
+              method: r.source === 'manual' ? 'manual' : 'qr',
+              marked_by: r.marked_by_email || 'admin',
+            });
+          }
+        }
+        draft.attendance = Array.from(byParticipant.values());
+      } else if (!attendanceRes.error && attendanceRes.data) {
         draft.attendance = attendanceRes.data as AttendanceRecord[];
       }
       if (!submissionsRes.error && submissionsRes.data) {
@@ -121,6 +158,10 @@ export const supabaseSync = {
     });
     } finally {
       hydrateInFlight = false;
+      if (pendingForceHydrate) {
+        pendingForceHydrate = false;
+        void this.hydrateAdminStore(true);
+      }
     }
   },
 

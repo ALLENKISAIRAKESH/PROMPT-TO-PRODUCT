@@ -62,12 +62,15 @@ export const backupServerClient: SupabaseClient = createClient(
 
 export type SupabaseConnectionMode = 'primary' | 'backup' | 'backup-server';
 
-const MODE_STORAGE_KEY = 'ptp_supabase_active_mode';
-const MANUAL_MODE_STORAGE_KEY = 'ptp_supabase_manual_mode';
+const MODE_STORAGE_KEY = 'ptp_supabase_active_mode_v2';
+const MANUAL_MODE_STORAGE_KEY = 'ptp_supabase_manual_mode_v2';
 
 function loadInitialMode(): SupabaseConnectionMode {
   if (!primarySupabase && backupSupabase) return 'backup';
   try {
+    // Clear legacy v1 keys so browsers stuck on old manual failover modes reset cleanly to Primary
+    localStorage.removeItem('ptp_supabase_active_mode');
+    localStorage.removeItem('ptp_supabase_manual_mode');
     const isManual = localStorage.getItem(MANUAL_MODE_STORAGE_KEY) === 'true';
     const saved = localStorage.getItem(MODE_STORAGE_KEY);
     if (isManual && saved === 'backup' && backupSupabase) return 'backup';

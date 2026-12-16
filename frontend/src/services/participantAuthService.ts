@@ -219,10 +219,7 @@ export const participantAuthService = {
     try {
       const { data: userData, error: userErr } = await supabase.auth.getUser();
       if (userErr) {
-        const msg = userErr.message?.toLowerCase() ?? '';
-        if (msg.includes('fetch') || msg.includes('network') || msg.includes('abort')) {
-          return true;
-        }
+        return true;
       }
       const uid = userData.user?.id;
       if (!uid) return false;
@@ -232,11 +229,8 @@ export const participantAuthService = {
         .eq('auth_user_id', uid)
         .maybeSingle();
       if (error) {
-        const msg = error.message?.toLowerCase() ?? '';
-        if (msg.includes('fetch') || msg.includes('network') || msg.includes('abort')) {
-          return true;
-        }
-        return false;
+        // Never kick a logged-in participant out during transient DB/RLS/network hiccups
+        return true;
       }
       if (!participant || participant.id_card_status === 'revoked') {
         return false;

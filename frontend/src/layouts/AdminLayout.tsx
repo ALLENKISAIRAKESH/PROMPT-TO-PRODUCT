@@ -12,6 +12,7 @@ import {
   Menu,
   Monitor,
   QrCode,
+  RefreshCw,
   Users,
   X,
 } from 'lucide-react';
@@ -23,7 +24,7 @@ import { resolveAllowedAdminRoutes } from '../config/adminAccess';
 import { useAdminAuth } from '../contexts/AdminAuthContext';
 import { useHackathonTimer } from '../contexts/TimerContext';
 import { cn, formatDurationHMS, getInitials } from '../lib/utils';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { checkSupabaseHealth, isSupabaseConfigured, supabase } from '../lib/supabase';
 import { supabaseSync } from '../services/supabaseSync';
 
 const NAV_ITEMS = [
@@ -61,6 +62,7 @@ export function AdminLayout() {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [syncingNow, setSyncingNow] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -71,9 +73,20 @@ export function AdminLayout() {
     void supabaseSync.hydrateAdminStore(true);
     const interval = window.setInterval(() => {
       void supabaseSync.hydrateAdminStore(true);
-    }, 25_000);
+    }, 12_000);
+    const onFocusOrOnline = () => {
+      void checkSupabaseHealth();
+      void supabaseSync.hydrateAdminStore(true);
+    };
+    window.addEventListener('focus', onFocusOrOnline);
+    window.addEventListener('online', onFocusOrOnline);
+
     if (!isSupabaseConfigured || !supabase) {
-      return () => window.clearInterval(interval);
+      return () => {
+        window.clearInterval(interval);
+        window.removeEventListener('focus', onFocusOrOnline);
+        window.removeEventListener('online', onFocusOrOnline);
+      };
     }
 
     const client = supabase;
@@ -91,6 +104,9 @@ export function AdminLayout() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'problem_statements' }, () => {
         void supabaseSync.hydrateAdminStore(true);
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ptp_attendance_records' }, () => {
+        void supabaseSync.hydrateAdminStore(true);
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'submissions' }, () => {
         void supabaseSync.hydrateAdminStore(true);
       })
@@ -98,6 +114,8 @@ export function AdminLayout() {
 
     return () => {
       window.clearInterval(interval);
+      window.removeEventListener('focus', onFocusOrOnline);
+      window.removeEventListener('online', onFocusOrOnline);
       void client.removeChannel(channel);
     };
   }, []);
@@ -299,6 +317,30 @@ export function AdminLayout() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              disabled={syncingNow}
+              onClick={async () => {
+                setSyncingNow(true);
+                try {
+                  await checkSupabaseHealth();
+                  await supabaseSync.hydrateAdminStore(true);
+                  toast({
+                    title: 'Synced with Live Database',
+                    description: 'All teams, PS slots, attendance, and submissions refreshed.',
+                    type: 'success',
+                  });
+                } finally {
+                  setSyncingNow(false);
+                }
+              }}
+              title="Force refresh all live data from Supabase"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#333] bg-[#121212] px-3 py-1.5 text-xs font-semibold text-[#ddd] transition hover:border-emerald-500/50 hover:text-white disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={cn('h-3.5 w-3.5', syncingNow && 'animate-spin')} />
+              <span className="hidden sm:inline">{syncingNow ? 'Syncing...' : 'Sync'}</span>
+            </button>
+
             {/* Live hackathon countdown chip */}
             <Link
               to="/admin/timer"

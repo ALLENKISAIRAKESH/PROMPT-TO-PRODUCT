@@ -55,7 +55,7 @@ interface UserDashboardProps {
   onSubmitRegistration: (payload: RegistrationPayload) => void;
   onCreateTeam: (teamName: string) => void;
   onAddTeamMember: (teamCode: string, member: ManualMemberPayload) => string | null;
-  onUpdateTeam: (nextTeam: TeamDetails) => void;
+  onUpdateTeam: (nextTeam: TeamDetails, options?: { localOnly?: boolean }) => void;
   onDisbandTeam: (teamCode: string) => void;
   onLogout: () => void;
 }
@@ -302,7 +302,10 @@ export function UserDashboard({
           const remotePs = res.myTeamPsId ?? undefined;
           const localPs = latestTeam.problemStatementId ?? undefined;
           if (remotePs !== localPs) {
-            onUpdateTeamRef.current({ ...latestTeam, problemStatementId: remotePs });
+            onUpdateTeamRef.current(
+              { ...latestTeam, problemStatementId: remotePs },
+              { localOnly: true },
+            );
             setWorkspace((prev) =>
               prev ? { ...prev, problemStatementId: res.myTeamPsId ?? null } : prev,
             );
@@ -568,7 +571,7 @@ export function UserDashboard({
           return;
         }
       }
-      onUpdateTeam({ ...myTeam, problemStatementId: problemId });
+      onUpdateTeam({ ...myTeam, problemStatementId: problemId }, { localOnly: true });
       setWorkspace((prev) => (prev ? { ...prev, problemStatementId: problemId } : prev));
       toast({
         title: 'Problem Statement Locked',
@@ -586,7 +589,7 @@ export function UserDashboard({
       if (!myTeam || (myTeam.leadEmail ?? '').toLowerCase() !== myEmail) {
         return;
       }
-      onUpdateTeam({ ...myTeam, problemStatementId: undefined });
+      onUpdateTeam({ ...myTeam, problemStatementId: undefined }, { localOnly: true });
       setWorkspace((prev) => (prev ? { ...prev, problemStatementId: null } : prev));
       if (myTeam.isFormed) {
         void supabaseSync.clearProblemForTeam(myTeam.teamCode);
