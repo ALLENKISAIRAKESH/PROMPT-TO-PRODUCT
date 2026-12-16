@@ -34,7 +34,10 @@ import { useToast } from '../../components/ui/toast';
 import { cn, formatDateTime, getInitials } from '../../lib/utils';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { attendanceApi } from '../../features/qr-attendance/attendanceApi';
-import { downloadAttendanceSignSheetPdf } from '../../features/qr-attendance/attendanceSignSheetPdf';
+import {
+  downloadAttendanceSignSheetPdf,
+  downloadParticipantsListPdf,
+} from '../../features/qr-attendance/attendanceSignSheetPdf';
 import type { AttendanceRecordRow, AttendanceSession } from '../../features/qr-attendance/types';
 import { participantsService, type SpotMemberInput } from '../../services/participantsService';
 import { problemsService, type ProblemStatementWithTeams } from '../../services/problemsService';
@@ -936,6 +939,28 @@ export function TeamsPage() {
           >
             <Download className="h-4 w-4" />
             Export PDF
+          </Button>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              try {
+                const { rowCount, teamCount } = await downloadParticipantsListPdf();
+                toast({
+                  title: 'Participants List Downloaded',
+                  description: `Generated PDF for ${rowCount} participants across ${teamCount} complete teams.`,
+                  type: 'success',
+                });
+              } catch (err) {
+                toast({
+                  title: 'Participants List Export Failed',
+                  description: err instanceof Error ? err.message : 'Unable to generate PDF.',
+                  type: 'error',
+                });
+              }
+            }}
+          >
+            <Download className="h-4 w-4" />
+            Participants List (PDF)
           </Button>
           <Button
             variant="outline"

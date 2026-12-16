@@ -386,6 +386,37 @@ export async function downloadAttendanceSignSheetPdf(
 }
 
 /**
+ * Generates and downloads the official Participants List PDF using the same
+ * MLRITM + IIC banner template with columns:
+ * S.No | Team Name | Name | Roll No | Department
+ */
+export async function downloadParticipantsListPdf(
+  fileName = 'Prompt-to-Product-Participants-List.pdf',
+): Promise<{ rowCount: number; teamCount: number }> {
+  const { rows, teamCount } = await fetchCompleteTeamSignSheetRows();
+  if (rows.length === 0) {
+    throw new Error('No complete/submitted teams found to generate the participants list.');
+  }
+
+  const columns: PdfTableColumn[] = [
+    { header: 'S.No', ratio: 703.16, align: 'center', maxChars: 6 },
+    { header: 'Team Name', ratio: 1531.82, align: 'left', maxChars: 16 },
+    { header: 'Name', ratio: 1531.82, align: 'left', maxChars: 16 },
+    { header: 'Roll No', ratio: 2002.25, align: 'left', maxChars: 18 },
+    { header: 'Department', ratio: 1757.06, align: 'left', maxChars: 16 },
+  ];
+
+  await renderOfficialTablePdf({
+    subtitle: 'Participants List',
+    columns,
+    rows: rows.map((r) => [String(r.sno), r.teamName, r.name, r.rollNo, r.dept]),
+    fileName,
+  });
+
+  return { rowCount: rows.length, teamCount };
+}
+
+/**
  * Generates and downloads an official session attendance PDF matching the
  * Check-in / Morning (P1) / Afternoon (P2) Attendance `.docx` templates
  * (MLRITM banner, centered title block, Date line, and 5-column bordered
