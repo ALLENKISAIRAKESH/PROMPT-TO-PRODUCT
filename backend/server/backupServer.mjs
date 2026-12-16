@@ -685,6 +685,76 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, result.ok ? 200 : 400, result);
   }
 
+  if (pathname === '/api/admin/create-spot-leader' && req.method === 'POST') {
+    const body = (await readBody(req)) ?? {};
+    const email = String(body.email ?? '').trim().toLowerCase();
+    const password = String(body.password ?? '');
+    const name = String(body.name ?? 'Team Leader').trim() || 'Team Leader';
+    if (!email || password.length < 6) {
+      return sendJson(res, 400, {
+        ok: false,
+        error: 'Valid leader email and password (min 6 characters) are required.',
+      });
+    }
+    const targets = [
+      { key: 'primary', client: supabaseAdmin },
+      { key: 'backup', client: backupSupabaseAdmin },
+    ].filter((t) => Boolean(t.client));
+
+    if (targets.length === 0) {
+      return sendJson(res, 400, { ok: false, error: 'Supabase service_role not configured on server.' });
+    }
+
+    let primaryUid = null;
+    const errors = [];
+
+    for (const { key, client } of targets) {
+      try {
+        const { data: usersData } = await client.auth.admin.listUsers({ perPage: 1000 });
+        const existing = (usersData?.users ?? []).find(
+          (u) => String(u.email ?? '').toLowerCase() === email,
+        );
+        let uid = existing?.id ?? null;
+        if (!uid) {
+          const created = await client.auth.admin.createUser({
+            email,
+            password,
+            email_confirm: true,
+            user_metadata: { name, full_name: name, role: 'participant' },
+          });
+          if (created.error) {
+            errors.push(`${key}: ${created.error.message}`);
+            continue;
+          }
+          uid = created.data?.user?.id ?? null;
+        } else {
+          const upd = await client.auth.admin.updateUserById(uid, {
+            password,
+            email_confirm: true,
+            user_metadata: { name, full_name: name, role: 'participant' },
+          });
+          if (upd.error) {
+            errors.push(`${key}: ${upd.error.message}`);
+            continue;
+          }
+        }
+        if (key === 'primary' && uid) primaryUid = uid;
+        if (!primaryUid && uid) primaryUid = uid;
+      } catch (err) {
+        errors.push(`${key}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    if (!primaryUid) {
+      return sendJson(res, 400, {
+        ok: false,
+        error: errors.join('; ') || 'Failed to provision spot leader login.',
+      });
+    }
+
+    return sendJson(res, 200, { ok: true, authUserId: primaryUid, warnings: errors });
+  }
+
   if (pathname === '/api/admin/sync-credentials' && req.method === 'POST') {
     const body = (await readBody(req)) ?? {};
     const slots = Array.isArray(body.slots) ? body.slots : [];

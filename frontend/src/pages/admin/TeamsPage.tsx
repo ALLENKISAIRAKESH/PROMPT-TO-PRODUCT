@@ -502,6 +502,8 @@ export function TeamsPage() {
   });
   const [spotModalOpen, setSpotModalOpen] = useState(false);
   const [spotTeamName, setSpotTeamName] = useState('');
+  const [spotLeaderPassword, setSpotLeaderPassword] = useState('');
+  const [showSpotPassword, setShowSpotPassword] = useState(false);
   const [spotProblemId, setSpotProblemId] = useState('');
   const [spotIsFormed, setSpotIsFormed] = useState(true);
   const [spotMembers, setSpotMembers] = useState<SpotMemberInput[]>(() => [
@@ -514,6 +516,8 @@ export function TeamsPage() {
 
   const resetSpotForm = () => {
     setSpotTeamName('');
+    setSpotLeaderPassword('');
+    setShowSpotPassword(false);
     setSpotProblemId('');
     setSpotIsFormed(true);
     setSpotMembers([
@@ -530,13 +534,14 @@ export function TeamsPage() {
     try {
       const { teamCode } = await participantsService.createSpotTeam({
         teamName: spotTeamName,
+        leaderPassword: spotLeaderPassword,
         problemStatementId: spotProblemId || null,
         isFormed: spotIsFormed,
         members: spotMembers,
       });
       toast({
         title: 'Spot Registration Team Created',
-        description: `${spotTeamName.trim()} (${teamCode}) has been added.`,
+        description: `${spotTeamName.trim()} (${teamCode}) added with Team Leader login enabled.`,
         type: 'success',
       });
       setSpotModalOpen(false);
@@ -1518,7 +1523,7 @@ export function TeamsPage() {
         maxWidthClass="max-w-3xl"
       >
         <form onSubmit={(e) => void handleCreateSpotTeam(e)} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
                 Team Name *
@@ -1529,6 +1534,30 @@ export function TeamsPage() {
                 value={spotTeamName}
                 onChange={(e) => setSpotTeamName(e.target.value)}
               />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                Leader Login Password *
+              </label>
+              <div className="flex gap-1.5">
+                <Input
+                  required
+                  minLength={6}
+                  type={showSpotPassword ? 'text' : 'password'}
+                  placeholder="Min 6 characters"
+                  value={spotLeaderPassword}
+                  onChange={(e) => setSpotLeaderPassword(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0 px-2.5"
+                  onClick={() => setShowSpotPassword((v) => !v)}
+                >
+                  {showSpotPassword ? 'Hide' : 'Show'}
+                </Button>
+              </div>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
@@ -1624,7 +1653,8 @@ export function TeamsPage() {
                     />
                     <Input
                       type="email"
-                      placeholder="Email (optional)"
+                      required={idx === 0}
+                      placeholder={idx === 0 ? 'Leader Login Email *' : 'Email (optional)'}
                       value={member.email}
                       onChange={(e) =>
                         setSpotMembers((prev) =>

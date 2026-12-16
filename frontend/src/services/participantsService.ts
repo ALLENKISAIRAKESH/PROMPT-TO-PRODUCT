@@ -1,4 +1,5 @@
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { createClient } from '@supabase/supabase-js';
+import { backupServerUrl, isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { Participant, ParticipantView, Team, TeamMember, TeamView } from '../types/admin';
 import { exportRowsToExcel, exportRowsToPdf } from './excelExport';
 import { getMockDb, pushActivity, subscribeMockDb, updateMockDb } from './mockStore';
@@ -15,6 +16,7 @@ export interface SpotMemberInput {
 
 export interface CreateSpotTeamInput {
   teamName: string;
+  leaderPassword: string;
   problemStatementId?: string | null;
   isFormed?: boolean;
   members: SpotMemberInput[];
@@ -460,6 +462,14 @@ export const participantsService = {
     if (validMembers.length === 0) {
       throw new Error('At least 1 member (Team Leader) with Name and Roll No is required.');
     }
+    const leaderEmailInput = validMembers[0].email.trim().toLowerCase();
+    if (!leaderEmailInput) {
+      throw new Error('Team Leader (Member 1) Email is required for login credentials.');
+    }
+    const leaderPassword = input.leaderPassword.trim();
+    if (leaderPassword.length < 6) {
+      throw new Error('Team Leader password must be at least 6 characters.');
+    }
 
     const randSuffix = () => Math.random().toString(36).slice(2, 6).toUpperCase();
     const teamCode = `HS-${1000 + Math.floor(Math.random() * 9000)}`;
@@ -524,10 +534,66 @@ export const participantsService = {
         }
       }
       const insertedParticipantIds: string[] = [];
+      let leaderAuthUserId: string | null = null;
+
+      // Provision Supabase Auth login for Spot Team Leader without touching Admin's browser session
+      try {
+        const res = await fetch(`${backupServerUrl}/api/admin/create-spot-leader`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: preparedMembers[0].email,
+            password: leaderPassword,
+            name: preparedMembers[0].name,
+          }),
+        });
+        const json = (await res.json()) as { ok?: boolean; authUserId?: string; error?: string };
+        if (res.ok && json.ok && json.authUserId) {
+          leaderAuthUserId = json.authUserId;
+        } else if (json.error && !json.error.toLowerCase().includes('not configured')) {
+          throw new Error(json.error);
+        }
+      } catch (serverErr) {
+        // Fallback to an isolated ephemeral Supabase client (persistSession: false) if backend is unreachable
+        const rawUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+        const rawKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+        if (rawUrl && rawKey) {
+          const isolatedClient = createClient(rawUrl, rawKey, {
+            auth: {
+              persistSession: false,
+              autoRefreshToken: false,
+              detectSessionInUrl: false,
+              storageKey: `ptp-spot-signup-${Date.now()}`,
+            },
+          });
+          const { data: signUpData, error: signUpErr } = await isolatedClient.auth.signUp({
+            email: preparedMembers[0].email,
+            password: leaderPassword,
+            options: {
+              data: {
+                name: preparedMembers[0].name,
+                full_name: preparedMembers[0].name,
+                role: 'participant',
+              },
+            },
+          });
+          if (signUpErr) {
+            throw new Error(`Leader login creation failed: ${signUpErr.message}`);
+          }
+          leaderAuthUserId = signUpData.user?.id ?? null;
+        } else if (serverErr instanceof Error) {
+          throw serverErr;
+        }
+      }
+
+      const rowsToInsert = preparedMembers.map((m, idx) =>
+        idx === 0 && leaderAuthUserId ? { ...m, auth_user_id: leaderAuthUserId } : m,
+      );
+
       try {
         const { data: partRows, error: partErr } = await supabase
           .from('participants')
-          .insert(preparedMembers)
+          .insert(rowsToInsert)
           .select('*');
 
         if (partErr || !partRows || partRows.length === 0) {
