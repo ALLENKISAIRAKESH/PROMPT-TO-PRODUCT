@@ -240,6 +240,54 @@ export const participantsService = {
     return buildTeamViews().find((t) => t.id === teamId) ?? null;
   },
 
+  async updateParticipant(
+    participantId: string,
+    patch: {
+      name: string;
+      roll_no: string;
+      branch: string;
+      section?: string;
+      email: string;
+      phone: string;
+      gender?: 'male' | 'female';
+    },
+  ): Promise<void> {
+    const cleanPatch = {
+      name: patch.name.trim(),
+      roll_no: patch.roll_no.trim().toUpperCase(),
+      branch: patch.branch.trim(),
+      section: (patch.section ?? '').trim(),
+      email: patch.email.trim().toLowerCase(),
+      phone: patch.phone.trim(),
+      ...(patch.gender ? { gender: patch.gender } : {}),
+    };
+    if (!cleanPatch.name || !cleanPatch.roll_no || !cleanPatch.email) {
+      throw new Error('Name, Roll No, and Email are required.');
+    }
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase
+        .from('participants')
+        .update(cleanPatch)
+        .eq('id', participantId);
+      if (error) {
+        throw new Error(error.message);
+      }
+    }
+    updateMockDb((draft) => {
+      const idx = draft.participants.findIndex((p) => p.id === participantId);
+      if (idx === -1) return;
+      draft.participants[idx] = {
+        ...draft.participants[idx],
+        ...cleanPatch,
+      };
+      pushActivity(draft, {
+        type: 'team_created',
+        title: 'Participant updated',
+        description: `Admin updated details for ${cleanPatch.name} (${cleanPatch.roll_no})`,
+      });
+    });
+  },
+
   async removeTeamMember(teamId: string, participantId: string): Promise<void> {
     if (isSupabaseConfigured && supabase) {
       const { error } = await supabase

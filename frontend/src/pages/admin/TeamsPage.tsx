@@ -49,6 +49,7 @@ function TeamDetailContent({
   minSize,
   maxSize,
   onSaveTeam,
+  onUpdateMember,
   onRemoveMember,
   onDeleteTeam,
 }: {
@@ -57,6 +58,18 @@ function TeamDetailContent({
   minSize: number;
   maxSize: number;
   onSaveTeam: (teamId: string, patch: { name: string; code: string; problem_statement_id: string | null }) => Promise<void>;
+  onUpdateMember: (
+    participantId: string,
+    patch: {
+      name: string;
+      roll_no: string;
+      branch: string;
+      section?: string;
+      email: string;
+      phone: string;
+      gender?: 'male' | 'female';
+    },
+  ) => Promise<void>;
   onRemoveMember: (teamId: string, participantId: string) => Promise<void>;
   onDeleteTeam: (teamId: string) => Promise<void>;
 }) {
@@ -64,6 +77,25 @@ function TeamDetailContent({
   const [name, setName] = useState(team.name);
   const [code, setCode] = useState(team.code);
   const [problemId, setProblemId] = useState<string>(team.problem_statement_id ?? '');
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+  const [memberForm, setMemberForm] = useState<{
+    name: string;
+    roll_no: string;
+    branch: string;
+    section: string;
+    email: string;
+    phone: string;
+    gender: 'male' | 'female';
+  }>({
+    name: '',
+    roll_no: '',
+    branch: '',
+    section: '',
+    email: '',
+    phone: '',
+    gender: 'male',
+  });
+  const [savingMember, setSavingMember] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<ParticipantView | null>(null);
   const [confirmDeleteTeam, setConfirmDeleteTeam] = useState(false);
 
@@ -180,41 +212,192 @@ function TeamDetailContent({
           />
         ) : (
           <div className="space-y-2.5">
-            {team.members.map((member) => (
-              <div
-                key={member.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-100 text-xs font-bold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
-                    {getInitials(member.name)}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                        {member.name}
-                      </span>
-                      {member.team_role === 'leader' && <Badge variant="indigo">Leader</Badge>}
-                      <Badge variant={member.attendance_status === 'present' ? 'success' : 'default'}>
-                        {member.attendance_status === 'present' ? 'Present' : 'Absent'}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {member.roll_no} • {member.branch || '—'} • {member.email}
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setConfirmRemove(member)}
-                  className="text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-500/10"
+            {team.members.map((member) => {
+              const isEditingThisMember = editingMemberId === member.id;
+              return (
+                <div
+                  key={member.id}
+                  className="rounded-xl border border-slate-200 p-3 dark:border-slate-800 space-y-3"
                 >
-                  <UserMinus className="h-3.5 w-3.5" />
-                  Remove
-                </Button>
-              </div>
-            ))}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-100 text-xs font-bold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
+                        {getInitials(member.name)}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                            {member.name}
+                          </span>
+                          {member.team_role === 'leader' && <Badge variant="indigo">Leader</Badge>}
+                          <Badge variant={member.attendance_status === 'present' ? 'success' : 'default'}>
+                            {member.attendance_status === 'present' ? 'Present' : 'Absent'}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {member.roll_no} • {member.branch || '—'} • {member.email}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          if (isEditingThisMember) {
+                            setEditingMemberId(null);
+                            return;
+                          }
+                          setEditingMemberId(member.id);
+                          setMemberForm({
+                            name: member.name ?? '',
+                            roll_no: member.roll_no ?? '',
+                            branch: member.branch ?? '',
+                            section: (member as ParticipantView & { section?: string }).section ?? '',
+                            email: member.email ?? '',
+                            phone: member.phone ?? '',
+                            gender:
+                              (member as ParticipantView & { gender?: string }).gender === 'female'
+                                ? 'female'
+                                : 'male',
+                          });
+                        }}
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        {isEditingThisMember ? 'Cancel' : 'Edit'}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setConfirmRemove(member)}
+                        className="text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                      >
+                        <UserMinus className="h-3.5 w-3.5" />
+                        Remove
+                      </Button>
+                    </div>
+                  </div>
+
+                  {isEditingThisMember && (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        setSavingMember(true);
+                        try {
+                          await onUpdateMember(member.id, memberForm);
+                          setEditingMemberId(null);
+                        } finally {
+                          setSavingMember(false);
+                        }
+                      }}
+                      className="grid gap-2.5 rounded-lg border border-indigo-500/20 bg-indigo-500/5 p-3 sm:grid-cols-3"
+                    >
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                          Full Name *
+                        </label>
+                        <Input
+                          required
+                          value={memberForm.name}
+                          onChange={(e) =>
+                            setMemberForm((prev) => ({ ...prev, name: e.target.value }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                          Roll No *
+                        </label>
+                        <Input
+                          required
+                          value={memberForm.roll_no}
+                          onChange={(e) =>
+                            setMemberForm((prev) => ({ ...prev, roll_no: e.target.value }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                          Email *
+                        </label>
+                        <Input
+                          type="email"
+                          required
+                          value={memberForm.email}
+                          onChange={(e) =>
+                            setMemberForm((prev) => ({ ...prev, email: e.target.value }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                          Branch / Dept
+                        </label>
+                        <Input
+                          value={memberForm.branch}
+                          onChange={(e) =>
+                            setMemberForm((prev) => ({ ...prev, branch: e.target.value }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                          Section
+                        </label>
+                        <Input
+                          value={memberForm.section}
+                          onChange={(e) =>
+                            setMemberForm((prev) => ({ ...prev, section: e.target.value }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                          Phone
+                        </label>
+                        <Input
+                          value={memberForm.phone}
+                          onChange={(e) =>
+                            setMemberForm((prev) => ({ ...prev, phone: e.target.value }))
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                          Gender
+                        </label>
+                        <Select
+                          value={memberForm.gender}
+                          onChange={(e) =>
+                            setMemberForm((prev) => ({
+                              ...prev,
+                              gender: e.target.value === 'female' ? 'female' : 'male',
+                            }))
+                          }
+                        >
+                          <option value="male">Male</option>
+                          <option value="female">Female</option>
+                        </Select>
+                      </div>
+                      <div className="flex items-end justify-end gap-2 sm:col-span-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={savingMember}
+                          onClick={() => setEditingMemberId(null)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button type="submit" size="sm" disabled={savingMember}>
+                          {savingMember ? 'Saving...' : 'Save Member'}
+                        </Button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -549,6 +732,36 @@ export function TeamsPage() {
     toast({ title: 'Member removed', description: 'Team roster has been updated.', type: 'info' });
   };
 
+  const handleUpdateMember = async (
+    participantId: string,
+    patch: {
+      name: string;
+      roll_no: string;
+      branch: string;
+      section?: string;
+      email: string;
+      phone: string;
+      gender?: 'male' | 'female';
+    },
+  ) => {
+    try {
+      await participantsService.updateParticipant(participantId, patch);
+      toast({
+        title: 'Member updated',
+        description: `Saved details for ${patch.name.trim()}.`,
+        type: 'success',
+      });
+      await refresh();
+    } catch (err) {
+      toast({
+        title: 'Update failed',
+        description: err instanceof Error ? err.message : 'Unable to update member details.',
+        type: 'error',
+      });
+      throw err;
+    }
+  };
+
   const handleDeleteTeam = async (teamId: string) => {
     try {
       await participantsService.deleteTeam(teamId);
@@ -585,6 +798,7 @@ export function TeamsPage() {
                 minSize={limits.min}
                 maxSize={limits.max}
                 onSaveTeam={handleSaveTeam}
+                onUpdateMember={handleUpdateMember}
                 onRemoveMember={handleRemoveMember}
                 onDeleteTeam={handleDeleteTeam}
               />
@@ -1206,6 +1420,7 @@ export function TeamsPage() {
             minSize={limits.min}
             maxSize={limits.max}
             onSaveTeam={handleSaveTeam}
+            onUpdateMember={handleUpdateMember}
             onRemoveMember={handleRemoveMember}
             onDeleteTeam={handleDeleteTeam}
           />
