@@ -121,7 +121,7 @@ export function CertificatesPortalPage() {
       if (!found) {
         setMatchedTeam(null);
         setLookupError(
-          'Admin has not issued certificates for this team yet. Please contact the coordinator.',
+          'Admin has not issued certificates for this team yet. Please contact the coordinator (+91 9032908217).',
         );
         return;
       }
@@ -402,7 +402,7 @@ export function CertificatesPortalPage() {
               {!isTeamEnabled && (
                 <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">
                   Admin has not issued certificates for <strong>{matchedTeam.teamName}</strong> yet.
-                  Please contact the coordinator.
+                  Please contact the coordinator (+91 9032908217).
                 </div>
               )}
 
