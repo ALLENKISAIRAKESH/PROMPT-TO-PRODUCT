@@ -48,7 +48,15 @@ CREATE TABLE IF NOT EXISTS public.cert_issued_credentials (
 CREATE INDEX IF NOT EXISTS idx_cert_issued_roll ON public.cert_issued_credentials (roll_no);
 CREATE INDEX IF NOT EXISTS idx_cert_issued_team ON public.cert_issued_credentials (team_code);
 
--- 4. Row Level Security
+-- 4. Explicit Schema & Table Grants + Row Level Security
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT SELECT ON TABLE public.cert_templates TO anon, authenticated;
+GRANT ALL ON TABLE public.cert_templates TO authenticated, service_role;
+GRANT SELECT ON TABLE public.cert_portal_settings TO anon, authenticated;
+GRANT ALL ON TABLE public.cert_portal_settings TO authenticated, service_role;
+GRANT SELECT ON TABLE public.cert_issued_credentials TO anon, authenticated;
+GRANT ALL ON TABLE public.cert_issued_credentials TO authenticated, service_role;
+
 ALTER TABLE public.cert_templates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cert_portal_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cert_issued_credentials ENABLE ROW LEVEL SECURITY;

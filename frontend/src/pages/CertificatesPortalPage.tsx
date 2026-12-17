@@ -317,7 +317,7 @@ export function CertificatesPortalPage() {
             </div>
           )}
 
-          {portalState?.schemaMissing && (
+          {portalState?.schemaMissing ? (
             <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
               <span>
@@ -326,7 +326,12 @@ export function CertificatesPortalPage() {
                 SQL editor.
               </span>
             </div>
-          )}
+          ) : portalState?.errorMessage ? (
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-xs text-red-200">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+              <span>Database error: {portalState.errorMessage}</span>
+            </div>
+          ) : null}
         </div>
 
         {loadingState ? (
