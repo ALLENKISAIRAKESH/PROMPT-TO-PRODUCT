@@ -490,3 +490,55 @@ export async function setCredentialStatus(
   const { error } = await certSupabase.from('cert_issued_credentials').update(payload).eq('id', id);
   if (error) throw new Error(error.message);
 }
+
+export interface CertFeedbackRow {
+  id: string;
+  team_code: string;
+  team_name: string;
+  roll_no: string;
+  participant_name: string;
+  feedback_text: string;
+  created_at: string;
+}
+
+export async function submitPortalFeedback(params: {
+  teamCode: string;
+  teamName: string;
+  rollNo: string;
+  participantName: string;
+  feedbackText: string;
+}): Promise<void> {
+  const { error } = await certSupabase.rpc('cert_submit_feedback', {
+    p_team_code: params.teamCode,
+    p_team_name: params.teamName,
+    p_roll_no: params.rollNo,
+    p_participant_name: params.participantName,
+    p_feedback_text: params.feedbackText.trim(),
+  });
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function listPortalFeedback(): Promise<{
+  rows: CertFeedbackRow[];
+  tableMissing: boolean;
+}> {
+  const { data, error } = await certSupabase
+    .from('cert_feedback')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(1000);
+
+  if (error) {
+    const missing =
+      error.code === '42P01' ||
+      error.code === '42501' ||
+      error.message?.includes('does not exist') ||
+      error.message?.includes('schema cache') ||
+      error.message?.includes('permission denied');
+    if (missing) return { rows: [], tableMissing: true };
+    throw new Error(error.message);
+  }
+  return { rows: (data ?? []) as CertFeedbackRow[], tableMissing: false };
+}

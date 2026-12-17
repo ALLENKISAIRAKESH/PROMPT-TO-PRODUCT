@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Eye,
   Lock,
+  MessageSquare,
   Search,
   ShieldCheck,
   Users,
@@ -29,6 +30,7 @@ import {
   LINKEDIN_URL,
   makePublicCredentialId,
   recordIssuedCredential,
+  submitPortalFeedback,
   type PortalStateBundle,
 } from '../services/certPortalService';
 
@@ -53,6 +55,7 @@ export function CertificatesPortalPage() {
   const [checkedLinkedIn, setCheckedLinkedIn] = useState(false);
   const [visitedInstagram, setVisitedInstagram] = useState(false);
   const [checkedInstagram, setCheckedInstagram] = useState(false);
+  const [feedbackText, setFeedbackText] = useState('');
 
   const [busyRoll, setBusyRoll] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -138,8 +141,15 @@ export function CertificatesPortalPage() {
       settings.enabled_team_codes.includes(matchedTeam.teamCode.toUpperCase()),
   );
 
+  const feedbackWordCount = feedbackText.trim() ? feedbackText.trim().split(/\s+/).length : 0;
+  const feedbackValid = feedbackWordCount >= 1 && feedbackWordCount <= 20;
+
   const gateUnlocked =
-    visitedLinkedIn && checkedLinkedIn && visitedInstagram && checkedInstagram;
+    visitedLinkedIn &&
+    checkedLinkedIn &&
+    visitedInstagram &&
+    checkedInstagram &&
+    feedbackValid;
 
   const buildMemberCertificatePdf = async (
     team: EligibleTeam,
@@ -167,6 +177,18 @@ export function CertificatesPortalPage() {
       issueDate,
       eventName,
     });
+
+    try {
+      await submitPortalFeedback({
+        teamCode: team.teamCode,
+        teamName: team.teamName,
+        rollNo: member.rollNo,
+        participantName: member.name,
+        feedbackText,
+      });
+    } catch {
+      // Do not block certificate download if feedback table migration is still pending
+    }
 
     if (recorded?.status === 'revoked') {
       throw new Error(
@@ -401,8 +423,8 @@ export function CertificatesPortalPage() {
                       Mandatory Step: Visit &amp; Follow Our Official Pages
                     </h3>
                     <p className="mt-1 text-xs text-[#9ca3af]">
-                      Open both links below first, follow the pages, and then tick both confirmation
-                      checkboxes to unlock <strong>Generate Certificate</strong>.
+                      Open both links below, tick both checkboxes, and write short feedback (up to
+                      20 words) to unlock <strong>Generate Certificate</strong>.
                     </p>
                   </div>
                   <span
@@ -412,7 +434,7 @@ export function CertificatesPortalPage() {
                         : 'border border-white/10 bg-white/5 text-[#9ca3af]'
                     }`}
                   >
-                    {gateUnlocked ? 'Verified · Ready to Generate' : '2 Steps Required'}
+                    {gateUnlocked ? 'Verified · Ready to Generate' : '3 Steps Required'}
                   </span>
                 </div>
 
@@ -528,6 +550,50 @@ export function CertificatesPortalPage() {
                       </span>
                     </label>
                   </div>
+                </div>
+
+                {/* Step 3: Mandatory Event Feedback (max 20 words) */}
+                <div
+                  className={`mt-4 rounded-xl border p-4 transition ${
+                    feedbackValid
+                      ? 'border-[#34A853]/40 bg-[#34A853]/5'
+                      : 'border-white/10 bg-[#141414]'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-white">
+                      <MessageSquare className="h-4 w-4 text-[#FBBC05]" />
+                      3. Event Feedback (Mandatory · up to 20 words)
+                    </span>
+                    <span
+                      className={`font-mono text-[11px] font-semibold ${
+                        feedbackWordCount > 20
+                          ? 'text-red-400'
+                          : feedbackValid
+                            ? 'text-[#86efac]'
+                            : 'text-[#9ca3af]'
+                      }`}
+                    >
+                      {feedbackWordCount} / 20 words
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-[#9ca3af]">
+                    Share brief feedback about Prompt to Product 2026 (required, 1–20 words).
+                  </p>
+                  <textarea
+                    rows={2}
+                    required
+                    value={feedbackText}
+                    onChange={(e) => setFeedbackText(e.target.value)}
+                    placeholder="Write your feedback here (up to 20 words)..."
+                    className="mt-3 w-full rounded-lg border border-white/15 bg-black/50 p-3 text-xs text-white placeholder-[#6b7280] focus:border-[#34A853] focus:outline-none"
+                  />
+                  {feedbackWordCount > 20 && (
+                    <p className="mt-1.5 text-xs text-red-400">
+                      Please shorten your feedback to 20 words or fewer ({feedbackWordCount} words
+                      currently).
+                    </p>
+                  )}
                 </div>
               </div>
             )}

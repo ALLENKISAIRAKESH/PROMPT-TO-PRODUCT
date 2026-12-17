@@ -2,11 +2,13 @@ import {
   AlertCircle,
   Award,
   CheckCircle2,
+  Download,
   ExternalLink,
   Eye,
   FileCheck2,
   Lock,
   LogOut,
+  MessageSquare,
   RefreshCw,
   RotateCcw,
   Search,
@@ -15,6 +17,7 @@ import {
   Upload,
   Users,
 } from 'lucide-react';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
@@ -26,10 +29,12 @@ import {
   getPortalState,
   getPublicTemplateUrl,
   listIssuedCredentials,
+  listPortalFeedback,
   saveEnabledTeamCodes,
   saveTemplateConfig,
   setCredentialStatus,
   validatePortalTemplateFile,
+  type CertFeedbackRow,
   type CertIssuedCredentialRow,
   type CertPortalSettingsRow,
   type CertTemplateRow,
@@ -38,7 +43,7 @@ import { CertificatePreviewModal } from './CertificatePreviewModal';
 import { renderCertificatePdf } from './pdfRenderer';
 import type { FieldAlign, TemplateField } from './types';
 
-type SubSection = 'teams' | 'template' | 'credentials';
+type SubSection = 'teams' | 'template' | 'credentials' | 'feedback';
 
 export function AdminCertificatesPortalPanel() {
   const [certSession, setCertSession] = useState<Session | null>(null);
@@ -55,6 +60,8 @@ export function AdminCertificatesPortalPanel() {
   const [settings, setSettings] = useState<CertPortalSettingsRow | null>(null);
   const [activeTemplate, setActiveTemplate] = useState<CertTemplateRow | null>(null);
   const [credentials, setCredentials] = useState<CertIssuedCredentialRow[]>([]);
+  const [feedbackRows, setFeedbackRows] = useState<CertFeedbackRow[]>([]);
+  const [feedbackTableMissing, setFeedbackTableMissing] = useState(false);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [teamSearch, setTeamSearch] = useState('');
@@ -79,6 +86,7 @@ export function AdminCertificatesPortalPanel() {
   } | null>(null);
 
   const [credSearch, setCredSearch] = useState('');
+  const [feedbackSearch, setFeedbackSearch] = useState('');
 
   useEffect(() => {
     certSupabase.auth.getSession().then(({ data }) => {
@@ -118,6 +126,13 @@ export function AdminCertificatesPortalPanel() {
           setCredentials(rows);
         } catch {
           setCredentials([]);
+        }
+        try {
+          const fb = await listPortalFeedback();
+          setFeedbackRows(fb.rows);
+          setFeedbackTableMissing(fb.tableMissing);
+        } catch {
+          setFeedbackRows([]);
         }
       }
     } finally {
@@ -466,6 +481,109 @@ export function AdminCertificatesPortalPanel() {
     );
   }, [credentials, credSearch]);
 
+  const filteredFeedback = useMemo(() => {
+    const q = feedbackSearch.trim().toLowerCase();
+    if (!q) return feedbackRows;
+    return feedbackRows.filter(
+      (f) =>
+        f.team_code.toLowerCase().includes(q) ||
+        f.team_name.toLowerCase().includes(q) ||
+        f.participant_name.toLowerCase().includes(q) ||
+        f.roll_no.toLowerCase().includes(q) ||
+        f.feedback_text.toLowerCase().includes(q),
+    );
+  }, [feedbackRows, feedbackSearch]);
+
+  const handleDownloadFeedbackExcel = async () => {
+    if (filteredFeedback.length === 0) return;
+    const XLSX = await import('xlsx');
+    const sheetRows = filteredFeedback.map((row, idx) => ({
+      'S.No': idx + 1,
+      'Team ID': row.team_code,
+      'Team Name': row.team_name,
+      'Roll No': row.roll_no,
+      Participant: row.participant_name,
+      Feedback: row.feedback_text,
+      'Submitted At': new Date(row.created_at).toLocaleString(),
+    }));
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(sheetRows);
+    XLSX.utils.book_append_sheet(wb, ws, 'Feedback');
+    XLSX.writeFile(wb, 'PTP_2026_Certificate_Feedback.xlsx');
+  };
+
+  const handleDownloadFeedbackPdf = async () => {
+    if (filteredFeedback.length === 0) return;
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const boldFont = await doc.embedFont(StandardFonts.HelveticaBold);
+    const pageW = 595.28;
+    const pageH = 841.89;
+    const margin = 36;
+    let page = doc.addPage([pageW, pageH]);
+    let y = pageH - 42;
+
+    const drawHeader = () => {
+      page.drawText('Prompt to Product 2026 - Participant Certificate Feedback', {
+        x: margin,
+        y,
+        size: 13,
+        font: boldFont,
+        color: rgb(0.08, 0.1, 0.16),
+      });
+      y -= 16;
+      page.drawText(`Total Feedback Entries: ${filteredFeedback.length}`, {
+        x: margin,
+        y,
+        size: 9,
+        font,
+        color: rgb(0.35, 0.38, 0.44),
+      });
+      y -= 20;
+    };
+
+    drawHeader();
+
+    for (let i = 0; i < filteredFeedback.length; i++) {
+      const row = filteredFeedback[i];
+      if (y < 76) {
+        page = doc.addPage([pageW, pageH]);
+        y = pageH - 42;
+        drawHeader();
+      }
+      const headerLine = `${i + 1}. ${row.team_name} (${row.team_code}) - ${row.participant_name || row.roll_no}`;
+      const cleanHeader = headerLine.replace(/[^\x20-\x7E]/g, ' ');
+      const cleanFeedback = row.feedback_text.replace(/[^\x20-\x7E]/g, ' ');
+      page.drawText(cleanHeader.slice(0, 92), {
+        x: margin,
+        y,
+        size: 9.5,
+        font: boldFont,
+        color: rgb(0.1, 0.14, 0.2),
+      });
+      y -= 13;
+      page.drawText(cleanFeedback.slice(0, 105), {
+        x: margin + 12,
+        y,
+        size: 9,
+        font,
+        color: rgb(0.22, 0.25, 0.3),
+      });
+      y -= 18;
+    }
+
+    const bytes = await doc.save();
+    const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'PTP_2026_Certificate_Feedback.pdf';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  };
+
   if (!authReady) {
     return (
       <div className="rounded-xl border border-[#222] bg-[#0a0a0a] p-6 text-sm text-[#888]">
@@ -567,6 +685,18 @@ export function AdminCertificatesPortalPanel() {
           >
             <FileCheck2 className="h-3.5 w-3.5" />
             QR Ledger ({credentials.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('feedback')}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold ${
+              subTab === 'feedback'
+                ? 'bg-[#ededed] text-black'
+                : 'border border-[#333] bg-[#141414] text-[#d1d5db]'
+            }`}
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            Feedback ({feedbackRows.length})
           </button>
         </div>
 
@@ -1059,7 +1189,7 @@ export function AdminCertificatesPortalPanel() {
             </div>
           </div>
         </div>
-      ) : (
+      ) : subTab === 'credentials' ? (
         <div className="space-y-3">
           <div className="rounded-xl border border-[#222] bg-[#0a0a0a] p-3.5">
             <input
@@ -1131,6 +1261,88 @@ export function AdminCertificatesPortalPanel() {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {feedbackTableMissing && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-100">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+              <span>
+                Run the updated <code>backend/supabase/cert_portal_schema.sql</code> in Supabase SQL
+                Editor (<code>onkjjbwsjsvhjzuzfuik</code>) to create <code>cert_feedback</code> and
+                enable saving feedback.
+              </span>
+            </div>
+          )}
+
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#222] bg-[#0a0a0a] p-4 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6b7280]" />
+              <input
+                type="text"
+                value={feedbackSearch}
+                onChange={(e) => setFeedbackSearch(e.target.value)}
+                placeholder="Search feedback by Team ID, Team Name, Participant, Roll No, or comment..."
+                className="h-9 w-full rounded-lg border border-[#333] bg-[#141414] pr-3 pl-9 text-xs text-white placeholder-[#6b7280] focus:border-[#34A853] focus:outline-none"
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={filteredFeedback.length === 0}
+                onClick={() => void handleDownloadFeedbackExcel()}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#34A853] px-3.5 text-xs font-semibold text-black hover:bg-[#4ade80] disabled:opacity-40"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download Feedback (.xlsx)
+              </button>
+              <button
+                type="button"
+                disabled={filteredFeedback.length === 0}
+                onClick={() => void handleDownloadFeedbackPdf()}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#2563eb] px-3.5 text-xs font-semibold text-white hover:bg-[#3b82f6] disabled:opacity-40"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download Feedback (.pdf)
+              </button>
+            </div>
+          </div>
+
+          {filteredFeedback.length === 0 ? (
+            <div className="rounded-xl border border-[#222] bg-[#0a0a0a] p-6 text-center text-xs text-[#888]">
+              No feedback submitted from /certificates yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-[#222] bg-[#0a0a0a]">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[#222] bg-[#111] text-[11px] text-[#9ca3af] uppercase">
+                  <tr>
+                    <th className="px-4 py-2.5">#</th>
+                    <th className="px-4 py-2.5">Team ID</th>
+                    <th className="px-4 py-2.5">Team Name</th>
+                    <th className="px-4 py-2.5">Participant / Roll</th>
+                    <th className="px-4 py-2.5">Feedback</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#222]">
+                  {filteredFeedback.map((row, idx) => (
+                    <tr key={row.id} className="hover:bg-[#141414]">
+                      <td className="px-4 py-3 font-mono text-[#6b7280]">{idx + 1}</td>
+                      <td className="px-4 py-3 font-mono font-semibold text-[#93c5fd]">
+                        {row.team_code}
+                      </td>
+                      <td className="px-4 py-3 font-semibold text-white">{row.team_name}</td>
+                      <td className="px-4 py-3 text-[#d1d5db]">
+                        {row.participant_name}
+                        {row.roll_no ? ` (${row.roll_no})` : ''}
+                      </td>
+                      <td className="px-4 py-3 text-white">{row.feedback_text}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
