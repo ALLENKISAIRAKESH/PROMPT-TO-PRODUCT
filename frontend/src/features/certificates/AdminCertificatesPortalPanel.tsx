@@ -275,7 +275,13 @@ export function AdminCertificatesPortalPanel() {
 
     const startX = e.clientX;
     const startY = e.clientY;
-    const orig = { x: field.x, y: field.y, width: field.width, height: field.height };
+    const orig = {
+      x: field.x,
+      y: field.y,
+      width: field.width,
+      height: field.height,
+      fontSize: field.fontSize || 24,
+    };
 
     const onMove = (ev: PointerEvent) => {
       const dx = (ev.clientX - startX) / rect.width;
@@ -290,8 +296,8 @@ export function AdminCertificatesPortalPanel() {
       }
 
       let { x, y, width, height } = orig;
-      const minW = 0.05;
-      const minH = 0.03;
+      const minW = 0.04;
+      const minH = 0.025;
 
       if (mode.includes('e')) {
         width = Math.max(minW, Math.min(1 - orig.x, orig.width + dx));
@@ -310,12 +316,20 @@ export function AdminCertificatesPortalPanel() {
         y = nextY;
       }
 
-      updateField(field.id, {
+      const patch: Partial<TemplateField> = {
         x: Number(x.toFixed(3)),
         y: Number(y.toFixed(3)),
         width: Number(width.toFixed(3)),
         height: Number(height.toFixed(3)),
-      });
+      };
+
+      if ((mode.includes('n') || mode.includes('s')) && field.key !== 'qrCode' && orig.height > 0) {
+        patch.fontSize = Math.round(
+          Math.max(8, Math.min(72, orig.fontSize * (height / orig.height))),
+        );
+      }
+
+      updateField(field.id, patch);
     };
 
     const onUp = () => {
@@ -752,14 +766,18 @@ export function AdminCertificatesPortalPanel() {
 
             <div
               ref={canvasRef}
-              onClick={() => setActiveFieldId(null)}
-              className="relative aspect-[842/595] w-full overflow-hidden rounded-lg border border-[#333] bg-[#161616] select-none"
+              onClick={(e) => {
+                if (e.target === canvasRef.current) setActiveFieldId(null);
+              }}
+              className={`relative w-full overflow-hidden rounded-lg border border-[#333] bg-[#161616] select-none touch-none ${
+                previewUrl ? '' : 'aspect-[842/595]'
+              }`}
             >
               {previewUrl ? (
                 <img
                   src={previewUrl}
                   alt="Portal template"
-                  className="pointer-events-none h-full w-full object-fill"
+                  className="pointer-events-none block h-auto w-full"
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center p-6 text-center text-xs text-[#888]">
@@ -771,9 +789,27 @@ export function AdminCertificatesPortalPanel() {
                 .filter((f) => f.enabled)
                 .map((field) => {
                   const isSelected = activeFieldId === field.id;
+                  const sampleText =
+                    field.key === 'recipientName'
+                      ? 'Allenki Sai Rakesh'
+                      : field.key === 'teamDisplay'
+                        ? 'ZeroToOne (HS-9948)'
+                        : field.key === 'publicId'
+                          ? 'PTP2026-9948-247Y1A0501'
+                          : field.key === 'issueDate'
+                            ? issueDate || 'Dec 16, 2026'
+                            : field.key === 'eventName'
+                              ? eventName || 'Prompt to Product'
+                              : field.key === 'category'
+                                ? category || 'Participation'
+                                : 'QR CODE';
                   return (
                     <div
                       key={field.id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveFieldId(field.id);
+                      }}
                       onPointerDown={(e) => handleFieldPointerDown(e, field, 'move')}
                       style={{
                         left: `${field.x * 100}%`,
@@ -781,35 +817,43 @@ export function AdminCertificatesPortalPanel() {
                         width: `${field.width * 100}%`,
                         height: `${field.height * 100}%`,
                       }}
-                      className={`absolute flex cursor-move items-center justify-center rounded border px-1 text-[10px] font-semibold ${
+                      className={`group absolute flex cursor-move items-center rounded-md border-2 px-1.5 transition-colors touch-none ${
+                        field.align === 'left'
+                          ? 'justify-start'
+                          : field.align === 'right'
+                            ? 'justify-end'
+                            : 'justify-center'
+                      } ${
                         isSelected
-                          ? 'border-[#34A853] bg-[#34A853]/25 text-white'
-                          : 'border-[#4285F4]/80 bg-[#4285F4]/15 text-white'
+                          ? 'z-20 border-[#34A853] bg-[#34A853]/25 ring-2 ring-[#34A853]/50 shadow-lg'
+                          : 'z-10 border-[#2563eb]/85 bg-black/45 hover:border-[#34A853]/80 hover:bg-black/60'
                       }`}
                     >
-                      <span className="truncate">{field.label}</span>
-                      {isSelected && (
-                        <>
-                          {(
-                            [
-                              ['nw', '-top-1 -left-1 cursor-nwse-resize'],
-                              ['ne', '-top-1 -right-1 cursor-nesw-resize'],
-                              ['sw', '-bottom-1 -left-1 cursor-nesw-resize'],
-                              ['se', '-bottom-1 -right-1 cursor-nwse-resize'],
-                              ['n', '-top-1 left-1/2 -translate-x-1/2 cursor-ns-resize'],
-                              ['s', '-bottom-1 left-1/2 -translate-x-1/2 cursor-ns-resize'],
-                              ['w', 'top-1/2 -left-1 -translate-y-1/2 cursor-ew-resize'],
-                              ['e', 'top-1/2 -right-1 -translate-y-1/2 cursor-ew-resize'],
-                            ] as const
-                          ).map(([dir, cls]) => (
-                            <div
-                              key={dir}
-                              onPointerDown={(e) => handleFieldPointerDown(e, field, dir)}
-                              className={`absolute h-2.5 w-2.5 rounded-full border border-black bg-[#34A853] ${cls}`}
-                            />
-                          ))}
-                        </>
-                      )}
+                      <span className="pointer-events-none truncate rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow">
+                        {field.key === 'qrCode'
+                          ? 'Verification QR'
+                          : `${sampleText} (${field.fontSize}pt)`}
+                      </span>
+                      {(
+                        [
+                          ['nw', '-top-1.5 -left-1.5 h-3 w-3 cursor-nwse-resize'],
+                          ['ne', '-top-1.5 -right-1.5 h-3 w-3 cursor-nesw-resize'],
+                          ['sw', '-bottom-1.5 -left-1.5 h-3 w-3 cursor-nesw-resize'],
+                          ['se', '-bottom-1.5 -right-1.5 h-3 w-3 cursor-nwse-resize'],
+                          ['n', '-top-1 left-1/2 -translate-x-1/2 h-2 w-5 cursor-ns-resize'],
+                          ['s', '-bottom-1 left-1/2 -translate-x-1/2 h-2 w-5 cursor-ns-resize'],
+                          ['w', 'top-1/2 -left-1 -translate-y-1/2 h-5 w-2 cursor-ew-resize'],
+                          ['e', 'top-1/2 -right-1 -translate-y-1/2 h-5 w-2 cursor-ew-resize'],
+                        ] as const
+                      ).map(([dir, cls]) => (
+                        <div
+                          key={dir}
+                          onPointerDown={(e) => handleFieldPointerDown(e, field, dir)}
+                          className={`absolute rounded-xs border border-white bg-[#34A853] shadow transition-opacity ${
+                            isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                          } ${cls}`}
+                        />
+                      ))}
                     </div>
                   );
                 })}
@@ -837,7 +881,17 @@ export function AdminCertificatesPortalPanel() {
           </div>
 
           <div className="space-y-3 rounded-xl border border-[#222] bg-[#0a0a0a] p-4">
-            <h3 className="text-sm font-bold text-white">Metadata &amp; Fields</h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-white">Metadata &amp; Fields</h3>
+              <button
+                type="button"
+                onClick={() => setFields(DEFAULT_PORTAL_TEMPLATE_FIELDS)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded border border-[#333] bg-[#141414] px-2 py-1 text-[11px] text-[#9ca3af] hover:text-white"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Reset Layout
+              </button>
+            </div>
             <div className="grid gap-2.5 sm:grid-cols-2">
               <input
                 type="text"
@@ -870,60 +924,138 @@ export function AdminCertificatesPortalPanel() {
             </div>
 
             <div className="space-y-2 pt-1">
-              {fields.map((field) => (
-                <div
-                  key={field.id}
-                  onClick={() => setActiveFieldId(field.id)}
-                  className={`flex items-center justify-between gap-2 rounded-lg border p-2.5 ${
-                    activeFieldId === field.id
-                      ? 'border-[#34A853]/50 bg-[#141414]'
-                      : 'border-[#222] bg-[#111]'
-                  }`}
-                >
-                  <label className="flex cursor-pointer items-center gap-2 text-xs text-white">
-                    <input
-                      type="checkbox"
-                      checked={field.enabled}
-                      onChange={(e) => updateField(field.id, { enabled: e.target.checked })}
-                      className="h-4 w-4 accent-[#34A853]"
-                    />
-                    {field.label}
-                  </label>
-                  {field.key !== 'qrCode' && (
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="number"
-                        min={8}
-                        max={64}
-                        value={field.fontSize}
-                        onChange={(e) =>
-                          updateField(field.id, {
-                            fontSize: Math.max(8, Math.min(64, Number(e.target.value) || 12)),
-                          })
-                        }
-                        className="h-7 w-12 rounded border border-[#333] bg-black px-1 text-xs text-white"
-                      />
-                      <select
-                        value={field.align}
-                        onChange={(e) =>
-                          updateField(field.id, { align: e.target.value as FieldAlign })
-                        }
-                        className="h-7 rounded border border-[#333] bg-black px-1 text-xs text-white"
+              {fields.map((field) => {
+                const isSelected = activeFieldId === field.id;
+                return (
+                  <div
+                    key={field.id}
+                    onClick={() => setActiveFieldId(field.id)}
+                    className={`space-y-2 rounded-lg border p-2.5 transition ${
+                      isSelected
+                        ? 'border-[#34A853]/60 bg-[#141414]'
+                        : 'border-[#222] bg-[#111]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        className="flex cursor-pointer items-center gap-2 text-xs font-medium text-white"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        <option value="left">Left</option>
-                        <option value="center">Center</option>
-                        <option value="right">Right</option>
-                      </select>
-                      <input
-                        type="color"
-                        value={field.color}
-                        onChange={(e) => updateField(field.id, { color: e.target.value })}
-                        className="h-7 w-7 cursor-pointer rounded border border-[#333] bg-transparent"
-                      />
+                        <input
+                          type="checkbox"
+                          checked={field.enabled}
+                          onChange={(e) => updateField(field.id, { enabled: e.target.checked })}
+                          className="h-4 w-4 accent-[#34A853]"
+                        />
+                        {field.label}
+                      </label>
+                      {field.key !== 'qrCode' && (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min={8}
+                            max={72}
+                            value={field.fontSize}
+                            onChange={(e) =>
+                              updateField(field.id, {
+                                fontSize: Math.max(8, Math.min(72, Number(e.target.value) || 12)),
+                              })
+                            }
+                            className="h-7 w-13 rounded border border-[#333] bg-black px-1.5 text-xs text-white"
+                            title="Font size (pt)"
+                          />
+                          <select
+                            value={field.align}
+                            onChange={(e) =>
+                              updateField(field.id, { align: e.target.value as FieldAlign })
+                            }
+                            className="h-7 rounded border border-[#333] bg-black px-1 text-xs text-white"
+                          >
+                            <option value="left">Left</option>
+                            <option value="center">Center</option>
+                            <option value="right">Right</option>
+                          </select>
+                          <input
+                            type="color"
+                            value={field.color}
+                            onChange={(e) => updateField(field.id, { color: e.target.value })}
+                            className="h-7 w-7 cursor-pointer rounded border border-[#333] bg-transparent"
+                          />
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              ))}
+
+                    {(isSelected || field.enabled) && (
+                      <div className="grid grid-cols-4 gap-1.5 pt-1 text-[10px] text-[#9ca3af]">
+                        <label className="flex items-center gap-1">
+                          X
+                          <input
+                            type="number"
+                            step="0.005"
+                            min="0"
+                            max="0.98"
+                            value={field.x}
+                            onChange={(e) =>
+                              updateField(field.id, {
+                                x: Math.max(0, Math.min(0.98, Number(e.target.value) || 0)),
+                              })
+                            }
+                            className="h-6 w-full rounded border border-[#333] bg-black px-1 font-mono text-[11px] text-white"
+                          />
+                        </label>
+                        <label className="flex items-center gap-1">
+                          Y
+                          <input
+                            type="number"
+                            step="0.005"
+                            min="0"
+                            max="0.98"
+                            value={field.y}
+                            onChange={(e) =>
+                              updateField(field.id, {
+                                y: Math.max(0, Math.min(0.98, Number(e.target.value) || 0)),
+                              })
+                            }
+                            className="h-6 w-full rounded border border-[#333] bg-black px-1 font-mono text-[11px] text-white"
+                          />
+                        </label>
+                        <label className="flex items-center gap-1">
+                          W
+                          <input
+                            type="number"
+                            step="0.005"
+                            min="0.04"
+                            max="1"
+                            value={field.width}
+                            onChange={(e) =>
+                              updateField(field.id, {
+                                width: Math.max(0.04, Math.min(1, Number(e.target.value) || 0.1)),
+                              })
+                            }
+                            className="h-6 w-full rounded border border-[#333] bg-black px-1 font-mono text-[11px] text-white"
+                          />
+                        </label>
+                        <label className="flex items-center gap-1">
+                          H
+                          <input
+                            type="number"
+                            step="0.005"
+                            min="0.025"
+                            max="1"
+                            value={field.height}
+                            onChange={(e) =>
+                              updateField(field.id, {
+                                height: Math.max(0.025, Math.min(1, Number(e.target.value) || 0.05)),
+                              })
+                            }
+                            className="h-6 w-full rounded border border-[#333] bg-black px-1 font-mono text-[11px] text-white"
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
