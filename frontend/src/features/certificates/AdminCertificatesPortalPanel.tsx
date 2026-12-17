@@ -126,11 +126,7 @@ export function AdminCertificatesPortalPanel() {
   }, []);
 
   useEffect(() => {
-    if (certSession) {
-      void loadAll();
-    } else {
-      setLoading(false);
-    }
+    void loadAll();
   }, [certSession, loadAll]);
 
   useEffect(() => {
@@ -179,6 +175,13 @@ export function AdminCertificatesPortalPanel() {
   );
 
   const toggleTeam = async (teamCode: string) => {
+    if (!certSession) {
+      setBanner({
+        type: 'err',
+        text: 'Unlock the Certificates Portal Control bar above first before issuing teams.',
+      });
+      return;
+    }
     if (!settings) return;
     setSavingTeams(true);
     setBanner(null);
@@ -210,6 +213,13 @@ export function AdminCertificatesPortalPanel() {
   };
 
   const setAllTeamsEnabled = async (enableAll: boolean) => {
+    if (!certSession) {
+      setBanner({
+        type: 'err',
+        text: 'Unlock the Certificates Portal Control bar above first before issuing teams.',
+      });
+      return;
+    }
     if (!settings) return;
     setSavingTeams(true);
     setBanner(null);
@@ -317,6 +327,13 @@ export function AdminCertificatesPortalPanel() {
   };
 
   const handleSaveTemplate = async () => {
+    if (!certSession) {
+      setBanner({
+        type: 'err',
+        text: 'Unlock the Certificates Portal Control bar above first before saving templates.',
+      });
+      return;
+    }
     setSavingTemplate(true);
     setBanner(null);
     try {
@@ -394,6 +411,13 @@ export function AdminCertificatesPortalPanel() {
   };
 
   const handleToggleCredStatus = async (row: CertIssuedCredentialRow) => {
+    if (!certSession) {
+      setBanner({
+        type: 'err',
+        text: 'Unlock the Certificates Portal Control bar above first before updating credentials.',
+      });
+      return;
+    }
     setBanner(null);
     try {
       if (row.status === 'revoked') {
@@ -436,65 +460,61 @@ export function AdminCertificatesPortalPanel() {
     );
   }
 
-  if (!certSession) {
-    return (
-      <div className="rounded-xl border border-[#222] bg-[#0a0a0a] p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#222] pb-4">
-          <div className="flex items-center gap-2.5">
-            <Lock className="h-5 w-5 text-[#34A853]" />
-            <div>
-              <h2 className="text-base font-bold text-white">
-                Unlock Certificates Portal Control (Dedicated Supabase)
-              </h2>
-              <p className="text-xs text-[#9ca3af]">
-                Sign in to manage team releases, template layout, and QR verification records on{' '}
-                <code>onkjjbwsjsvhjzuzfuik</code>.
-              </p>
-            </div>
-          </div>
-          <Link
-            to="/certificates"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#34A853] px-3.5 py-2 text-xs font-semibold text-black hover:bg-[#4ade80]"
-          >
-            Generate Certificates (/certificates)
-            <ExternalLink className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-
-        <form onSubmit={handleCertLogin} className="mt-5 grid max-w-xl gap-3 sm:grid-cols-3">
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="admin@ptp2026.in"
-            className="h-10 rounded-lg border border-[#333] bg-[#141414] px-3 text-xs text-white focus:border-[#34A853] focus:outline-none"
-          />
-          <input
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Certificate Admin Password"
-            className="h-10 rounded-lg border border-[#333] bg-[#141414] px-3 text-xs text-white focus:border-[#34A853] focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={signingIn}
-            className="h-10 cursor-pointer rounded-lg bg-white px-4 text-xs font-semibold text-black hover:bg-[#e5e5e5] disabled:opacity-50"
-          >
-            {signingIn ? 'Connecting...' : 'Unlock Portal Admin'}
-          </button>
-        </form>
-        {authError && <p className="mt-3 text-xs text-red-400">{authError}</p>}
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-5">
+      {!certSession && (
+        <div className="rounded-xl border border-amber-500/30 bg-[#0a0a0a] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#222] pb-3.5">
+            <div className="flex items-center gap-2.5">
+              <Lock className="h-4 w-4 text-[#34A853]" />
+              <div>
+                <h2 className="text-sm font-bold text-white">
+                  Unlock Certificate Admin Write Access
+                </h2>
+                <p className="text-xs text-[#9ca3af]">
+                  View teams below anytime; unlock once to issue teams or upload templates to{' '}
+                  <code>onkjjbwsjsvhjzuzfuik</code>.
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/certificates"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#34A853] px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-[#4ade80]"
+            >
+              Open /certificates <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          <form onSubmit={handleCertLogin} className="mt-4 grid max-w-2xl gap-2.5 sm:grid-cols-3">
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="admin@ptp2026.in"
+              className="h-9 rounded-lg border border-[#333] bg-[#141414] px-3 text-xs text-white focus:border-[#34A853] focus:outline-none"
+            />
+            <input
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Certificate Admin Password"
+              className="h-9 rounded-lg border border-[#333] bg-[#141414] px-3 text-xs text-white focus:border-[#34A853] focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={signingIn}
+              className="h-9 cursor-pointer rounded-lg bg-white px-4 text-xs font-semibold text-black hover:bg-[#e5e5e5] disabled:opacity-50"
+            >
+              {signingIn ? 'Connecting...' : 'Unlock Portal Admin'}
+            </button>
+          </form>
+          {authError && <p className="mt-2.5 text-xs text-red-400">{authError}</p>}
+        </div>
+      )}
+
       {/* Top Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#222] bg-[#0a0a0a] p-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -554,14 +574,16 @@ export function AdminCertificatesPortalPanel() {
             <RefreshCw className="h-3.5 w-3.5" />
             Sync
           </button>
-          <button
-            type="button"
-            onClick={() => void handleCertLogout()}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#333] bg-[#141414] px-3 text-xs text-[#9ca3af] hover:text-red-300"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Lock
-          </button>
+          {certSession && (
+            <button
+              type="button"
+              onClick={() => void handleCertLogout()}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[#333] bg-[#141414] px-3 text-xs text-[#9ca3af] hover:text-red-300"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Lock
+            </button>
+          )}
         </div>
       </div>
 
@@ -616,7 +638,7 @@ export function AdminCertificatesPortalPanel() {
                 onClick={() => void setAllTeamsEnabled(true)}
                 className="h-9 cursor-pointer rounded-lg bg-[#34A853] px-3.5 text-xs font-semibold text-black hover:bg-[#4ade80] disabled:opacity-50"
               >
-                Generate All ({PRESENT_TEAMS_ROSTER.length})
+                Issue All ({PRESENT_TEAMS_ROSTER.length})
               </button>
               <button
                 type="button"
@@ -629,63 +651,81 @@ export function AdminCertificatesPortalPanel() {
             </div>
           </div>
 
-          <div className="divide-y divide-[#222] rounded-xl border border-[#222] bg-[#0a0a0a]">
-            {filteredTeams.map((team) => {
-              const isEnabled = enabledCodes.has(team.teamCode.toUpperCase());
-              const isExpanded = expandedTeamCode === team.teamCode;
-              return (
-                <div key={team.teamCode} className="p-3.5">
-                  <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-[#93c5fd]">
-                        {team.teamCode}
+          <div className="overflow-hidden rounded-xl border border-[#222] bg-[#0a0a0a]">
+            <div className="hidden grid-cols-[52px_1fr_140px_130px_220px] items-center gap-3 border-b border-[#222] bg-[#111] px-4 py-2.5 text-[11px] font-semibold tracking-wider text-[#9ca3af] uppercase md:grid">
+              <span>#</span>
+              <span>Team Name</span>
+              <span>Team ID</span>
+              <span>Presentees</span>
+              <span className="text-right">Action</span>
+            </div>
+            <div className="divide-y divide-[#222]">
+              {filteredTeams.map((team, idx) => {
+                const isEnabled = enabledCodes.has(team.teamCode.toUpperCase());
+                const isExpanded = expandedTeamCode === team.teamCode;
+                return (
+                  <div key={team.teamCode} className="px-4 py-3">
+                    <div className="flex flex-col justify-between gap-2 md:grid md:grid-cols-[52px_1fr_140px_130px_220px] md:items-center md:gap-3">
+                      <span className="hidden font-mono text-xs text-[#6b7280] md:inline">
+                        {idx + 1}
                       </span>
-                      <span className="text-sm font-semibold text-white">{team.teamName}</span>
-                      <button
-                        type="button"
-                        onClick={() => setExpandedTeamCode(isExpanded ? null : team.teamCode)}
-                        className="cursor-pointer rounded-full border border-[#333] bg-[#141414] px-2.5 py-0.5 text-[11px] text-[#9ca3af] hover:text-white"
-                      >
-                        {team.members.length} eligible {isExpanded ? '▲' : '▼'}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-white">{team.teamName}</span>
+                      </div>
+                      <div>
+                        <span className="inline-block rounded border border-[#4285F4]/30 bg-[#4285F4]/10 px-2 py-0.5 font-mono text-xs font-semibold text-[#93c5fd]">
+                          {team.teamCode}
+                        </span>
+                      </div>
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => setExpandedTeamCode(isExpanded ? null : team.teamCode)}
+                          className="cursor-pointer rounded-full border border-[#333] bg-[#141414] px-2.5 py-0.5 text-[11px] text-[#9ca3af] hover:text-white"
+                        >
+                          {team.members.length} eligible {isExpanded ? '▲' : '▼'}
+                        </button>
+                      </div>
+                      <div className="flex items-center justify-end gap-2">
+                        <Link
+                          to={`/certificates?team=${encodeURIComponent(team.teamCode)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#333] bg-[#141414] px-2.5 text-xs text-[#d1d5db] hover:text-white"
+                        >
+                          Link <ExternalLink className="h-3 w-3" />
+                        </Link>
+                        <button
+                          type="button"
+                          disabled={savingTeams}
+                          onClick={() => void toggleTeam(team.teamCode)}
+                          className={`inline-flex h-8 min-w-[96px] cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold ${
+                            isEnabled
+                              ? 'border border-[#34A853]/50 bg-[#34A853]/20 text-[#86efac]'
+                              : 'bg-white text-black hover:bg-[#e5e5e5]'
+                          }`}
+                        >
+                          <Award className="h-3.5 w-3.5" />
+                          {isEnabled ? 'Issued ✓' : 'Issue'}
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Link
-                        to={`/certificates?team=${encodeURIComponent(team.teamCode)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#333] bg-[#141414] px-2.5 text-xs text-[#d1d5db] hover:text-white"
-                      >
-                        Team Link <ExternalLink className="h-3 w-3" />
-                      </Link>
-                      <button
-                        type="button"
-                        disabled={savingTeams}
-                        onClick={() => void toggleTeam(team.teamCode)}
-                        className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold ${
-                          isEnabled
-                            ? 'border border-[#34A853]/50 bg-[#34A853]/20 text-[#86efac]'
-                            : 'bg-white text-black hover:bg-[#e5e5e5]'
-                        }`}
-                      >
-                        <Award className="h-3.5 w-3.5" />
-                        {isEnabled ? 'Enabled' : 'Generate Certificate'}
-                      </button>
-                    </div>
+                    {isExpanded && (
+                      <div className="mt-2.5 grid gap-1.5 rounded-lg border border-[#222] bg-[#141414] p-2.5 sm:grid-cols-2">
+                        {team.members.map((m) => (
+                          <div key={m.rollNo} className="flex justify-between text-xs">
+                            <span className="text-white">{m.name}</span>
+                            <span className="font-mono text-[#9ca3af]">
+                              {m.rollNo} · {m.dept}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  {isExpanded && (
-                    <div className="mt-2.5 grid gap-1.5 rounded-lg border border-[#222] bg-[#141414] p-2.5 sm:grid-cols-2">
-                      {team.members.map((m) => (
-                        <div key={m.rollNo} className="flex justify-between text-xs">
-                          <span className="text-white">{m.name}</span>
-                          <span className="font-mono text-[#9ca3af]">{m.rollNo}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </div>
       ) : subTab === 'template' ? (
