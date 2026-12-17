@@ -267,12 +267,6 @@ export function CertificatesPortalPage() {
             >
               Verify QR
             </Link>
-            <Link
-              to="/admin/certificates"
-              className="rounded-lg border border-[#34A853]/30 bg-[#34A853]/10 px-3 py-1.5 text-xs font-medium text-[#86efac] transition hover:bg-[#34A853]/20"
-            >
-              Admin Console
-            </Link>
           </div>
         </div>
       </header>
