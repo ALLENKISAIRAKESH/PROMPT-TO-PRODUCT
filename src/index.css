@@ -1,0 +1,351 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --color-primary: #ededed;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #000000;
+    color: #ffffff;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+.noise-overlay {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.35'/%3E%3C/svg%3E");
+}
+
+/* ── Circular Theme Reveal (View Transitions API) ───────────────────────── */
+html.theme-transitioning::view-transition-old(root),
+html.theme-transitioning::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-transitioning::view-transition-old(root) {
+  z-index: 1;
+}
+
+html.theme-transitioning::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* ── Light Mode (White & Green Theme) ─────────────────────────────────── */
+html[data-theme="light"] body {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+html[data-theme="light"] .bg-black,
+html[data-theme="light"] .bg-\[\#080808\],
+html[data-theme="light"] .bg-\[\#0a0a0a\] {
+  background-color: #ffffff;
+}
+
+html[data-theme="light"] .bg-\[\#111\],
+html[data-theme="light"] .bg-\[\#121212\],
+html[data-theme="light"] .bg-\[\#121212\]\/85,
+html[data-theme="light"] .bg-\[\#121212\]\/90,
+html[data-theme="light"] .bg-\[\#141414\],
+html[data-theme="light"] .bg-\[\#161616\],
+html[data-theme="light"] .bg-\[\#141a16\] {
+  background-color: #f0fdf4;
+}
+
+html[data-theme="light"] .bg-\[\#1a1a1a\],
+html[data-theme="light"] .hover\:bg-\[\#1a1a1a\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#181818\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#121212\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#222\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#242424\]:hover {
+  background-color: #dcfce7;
+}
+
+html[data-theme="light"] .bg-\[\#222\] {
+  background-color: #dcfce7;
+}
+
+html[data-theme="light"] .bg-black\/90,
+html[data-theme="light"] .bg-black\/85,
+html[data-theme="light"] .bg-black\/80,
+html[data-theme="light"] .bg-black\/75 {
+  background-color: rgba(255, 255, 255, 0.9);
+}
+
+html[data-theme="light"] .bg-black\/55 {
+  background-color: rgba(240, 253, 244, 0.72);
+}
+
+html[data-theme="light"] .bg-black\/25 {
+  background-color: rgba(255, 255, 255, 0.25);
+}
+
+html[data-theme="light"] .bg-\[\#ededed\] {
+  background-color: #16a34a;
+  color: #ffffff;
+}
+
+html[data-theme="light"] .bg-\[\#ededed\]:hover,
+html[data-theme="light"] .hover\:bg-white:hover {
+  background-color: #15803d;
+}
+
+html[data-theme="light"] .bg-\[\#ededed\] *,
+html[data-theme="light"] .bg-emerald-400,
+html[data-theme="light"] .bg-emerald-400 * {
+  color: #ffffff;
+}
+
+html[data-theme="light"] .bg-emerald-400 {
+  background-color: #16a34a;
+}
+
+html[data-theme="light"] .bg-emerald-500\/10,
+html[data-theme="light"] .bg-emerald-500\/15,
+html[data-theme="light"] .bg-emerald-500\/20 {
+  background-color: #dcfce7;
+}
+
+html[data-theme="light"] .border-\[\#222\],
+html[data-theme="light"] .border-\[\#2a2a2a\],
+html[data-theme="light"] .border-\[\#333\],
+html[data-theme="light"] .border-\[\#444\],
+html[data-theme="light"] .divide-\[\#222\] > :not(:last-child) {
+  border-color: #000000;
+}
+
+html[data-theme="light"] .border-\[\#ededed\],
+html[data-theme="light"] .border-emerald-400,
+html[data-theme="light"] .border-emerald-500\/30,
+html[data-theme="light"] .border-emerald-500\/40,
+html[data-theme="light"] .border-emerald-500\/60 {
+  border-color: #16a34a;
+}
+
+html[data-theme="light"] .hover\:border-\[\#444\]:hover,
+html[data-theme="light"] .hover\:border-\[\#555\]:hover,
+html[data-theme="light"] .hover\:border-\[\#666\]:hover,
+html[data-theme="light"] .focus\:border-\[\#777\]:focus {
+  border-color: #16a34a;
+}
+
+html[data-theme="light"] .text-white,
+html[data-theme="light"] .text-\[\#ededed\],
+html[data-theme="light"] .text-\[\#eee\],
+html[data-theme="light"] .hover\:text-white:hover {
+  color: #052e16;
+}
+
+html[data-theme="light"] .bg-\[\#ededed\].text-black,
+html[data-theme="light"] .bg-\[\#ededed\] .text-white,
+html[data-theme="light"] .bg-\[\#ededed\] .text-\[\#ededed\] {
+  color: #ffffff;
+}
+
+html[data-theme="light"] .text-\[\#ddd\],
+html[data-theme="light"] .text-\[\#ccc\],
+html[data-theme="light"] .text-\[\#bbb\],
+html[data-theme="light"] .text-\[\#b3b3b3\],
+html[data-theme="light"] .text-\[\#aaa\],
+html[data-theme="light"] .hover\:text-\[\#bbb\]:hover {
+  color: #334155;
+}
+
+html[data-theme="light"] .text-\[\#999\],
+html[data-theme="light"] .text-\[\#888\],
+html[data-theme="light"] .text-\[\#777\],
+html[data-theme="light"] .text-\[\#666\],
+html[data-theme="light"] .text-\[\#555\],
+html[data-theme="light"] .placeholder\:text-\[\#666\]::placeholder {
+  color: #64748b;
+}
+
+html[data-theme="light"] .text-emerald-200,
+html[data-theme="light"] .text-emerald-300,
+html[data-theme="light"] .text-emerald-400 {
+  color: #15803d;
+}
+
+html[data-theme="light"] .bg-amber-500\/10,
+html[data-theme="light"] .bg-amber-500\/15 {
+  background-color: #fef3c7;
+}
+
+html[data-theme="light"] .border-amber-500\/30,
+html[data-theme="light"] .border-amber-500\/40 {
+  border-color: #f59e0b;
+}
+
+html[data-theme="light"] .text-amber-100,
+html[data-theme="light"] .text-amber-200,
+html[data-theme="light"] .text-amber-200\/90,
+html[data-theme="light"] .text-amber-300,
+html[data-theme="light"] .text-amber-400 {
+  color: #b45309;
+}
+
+html[data-theme="light"] .bg-rose-500\/10,
+html[data-theme="light"] .bg-rose-500\/15 {
+  background-color: #ffe4e6;
+}
+
+html[data-theme="light"] .border-rose-500\/30,
+html[data-theme="light"] .border-rose-500\/40 {
+  border-color: #fb7185;
+}
+
+html[data-theme="light"] .text-rose-200,
+html[data-theme="light"] .text-rose-300,
+html[data-theme="light"] .text-rose-400 {
+  color: #be123c;
+}
+
+/* ── Admin Panel Theme Alignment (Matches User Dashboard Dark & White/Green Light) ── */
+.admin-themed-shell .bg-white,
+.admin-themed-shell .dark\:bg-slate-950,
+.admin-themed-shell .bg-slate-950 {
+  background-color: #000000;
+}
+
+.admin-themed-shell .bg-slate-50,
+.admin-themed-shell .bg-slate-50\/50,
+.admin-themed-shell .bg-slate-100,
+.admin-themed-shell .dark\:bg-slate-900,
+.admin-themed-shell .dark\:bg-slate-900\/90,
+.admin-themed-shell .dark\:bg-slate-900\/40,
+.admin-themed-shell .dark\:bg-slate-800 {
+  background-color: #121212;
+}
+
+.admin-themed-shell .hover\:bg-slate-50:hover,
+.admin-themed-shell .hover\:bg-slate-100:hover,
+.admin-themed-shell .dark\:hover\:bg-slate-800:hover {
+  background-color: #1a1a1a;
+}
+
+.admin-themed-shell .border-slate-100,
+.admin-themed-shell .border-slate-200,
+.admin-themed-shell .border-slate-200\/80,
+.admin-themed-shell .border-slate-300,
+.admin-themed-shell .divide-slate-100 > :not(:last-child),
+.admin-themed-shell .divide-slate-200 > :not(:last-child) {
+  border-color: #222222;
+}
+
+.admin-themed-shell .text-slate-900,
+.admin-themed-shell .text-slate-800,
+.admin-themed-shell .dark\:text-white,
+.admin-themed-shell .dark\:text-slate-100 {
+  color: #ffffff;
+}
+
+.admin-themed-shell .text-slate-700,
+.admin-themed-shell .text-slate-600,
+.admin-themed-shell .dark\:text-slate-200,
+.admin-themed-shell .dark\:text-slate-300 {
+  color: #cccccc;
+}
+
+.admin-themed-shell .text-slate-500,
+.admin-themed-shell .text-slate-400,
+.admin-themed-shell .dark\:text-slate-400 {
+  color: #888888;
+}
+
+.admin-themed-shell .bg-indigo-600,
+.admin-themed-shell .bg-indigo-500 {
+  background-color: #ededed;
+  color: #000000;
+}
+
+.admin-themed-shell .bg-indigo-50,
+.admin-themed-shell .bg-indigo-500\/10,
+.admin-themed-shell .bg-indigo-500\/15 {
+  background-color: #1a1a1a;
+}
+
+.admin-themed-shell .text-indigo-600,
+.admin-themed-shell .text-indigo-700,
+.admin-themed-shell .text-indigo-500,
+.admin-themed-shell .text-indigo-400,
+.admin-themed-shell .dark\:text-indigo-300,
+.admin-themed-shell .dark\:text-indigo-400 {
+  color: #ededed;
+}
+
+.admin-themed-shell .border-indigo-200,
+.admin-themed-shell .border-indigo-300,
+.admin-themed-shell .border-indigo-500\/30 {
+  border-color: #333333;
+}
+
+/* Light Mode (White & Green + Black Borders) for Admin Panel */
+html[data-theme="light"] .admin-themed-shell .bg-white,
+html[data-theme="light"] .admin-themed-shell .bg-slate-950 {
+  background-color: #ffffff;
+}
+
+html[data-theme="light"] .admin-themed-shell .bg-slate-50,
+html[data-theme="light"] .admin-themed-shell .bg-slate-50\/50,
+html[data-theme="light"] .admin-themed-shell .bg-slate-100 {
+  background-color: #f0fdf4;
+}
+
+html[data-theme="light"] .admin-themed-shell .hover\:bg-slate-50:hover,
+html[data-theme="light"] .admin-themed-shell .hover\:bg-slate-100:hover {
+  background-color: #dcfce7;
+}
+
+html[data-theme="light"] .admin-themed-shell .border-slate-100,
+html[data-theme="light"] .admin-themed-shell .border-slate-200,
+html[data-theme="light"] .admin-themed-shell .border-slate-200\/80,
+html[data-theme="light"] .admin-themed-shell .border-slate-300,
+html[data-theme="light"] .admin-themed-shell .border-indigo-200,
+html[data-theme="light"] .admin-themed-shell .border-indigo-300,
+html[data-theme="light"] .admin-themed-shell .divide-slate-100 > :not(:last-child),
+html[data-theme="light"] .admin-themed-shell .divide-slate-200 > :not(:last-child) {
+  border-color: #000000;
+}
+
+html[data-theme="light"] .admin-themed-shell .text-slate-900,
+html[data-theme="light"] .admin-themed-shell .text-slate-800 {
+  color: #052e16;
+}
+
+html[data-theme="light"] .admin-themed-shell .text-slate-700,
+html[data-theme="light"] .admin-themed-shell .text-slate-600 {
+  color: #334155;
+}
+
+html[data-theme="light"] .admin-themed-shell .text-slate-500,
+html[data-theme="light"] .admin-themed-shell .text-slate-400 {
+  color: #64748b;
+}
+
+html[data-theme="light"] .admin-themed-shell .bg-indigo-600,
+html[data-theme="light"] .admin-themed-shell .bg-indigo-500 {
+  background-color: #16a34a;
+  color: #ffffff;
+}
+
+html[data-theme="light"] .admin-themed-shell .bg-indigo-50,
+html[data-theme="light"] .admin-themed-shell .bg-indigo-500\/10,
+html[data-theme="light"] .admin-themed-shell .bg-indigo-500\/15 {
+  background-color: #dcfce7;
+}
+
+html[data-theme="light"] .admin-themed-shell .text-indigo-600,
+html[data-theme="light"] .admin-themed-shell .text-indigo-700,
+html[data-theme="light"] .admin-themed-shell .text-indigo-500,
+html[data-theme="light"] .admin-themed-shell .text-indigo-400 {
+  color: #15803d;
+}
