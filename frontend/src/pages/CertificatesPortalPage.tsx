@@ -17,7 +17,6 @@ import { CertificatePreviewModal } from '../features/certificates/CertificatePre
 import { renderCertificatePdf } from '../features/certificates/pdfRenderer';
 import {
   findEligibleTeamByCode,
-  normalizeTeamCodeInput,
   PRESENT_TEAMS_ROSTER,
   type EligibleParticipant,
   type EligibleTeam,
@@ -102,6 +101,13 @@ export function CertificatesPortalPage() {
 
       let found = findEligibleTeamByCode(value);
       if (!found) {
+        const lowerName = value.trim().toLowerCase();
+        found =
+          PRESENT_TEAMS_ROSTER.find(
+            (team) => team.teamName.trim().toLowerCase() === lowerName,
+          ) ?? null;
+      }
+      if (!found) {
         const upper = value.toUpperCase().replace(/\s+/g, '');
         found =
           PRESENT_TEAMS_ROSTER.find((team) =>
@@ -112,7 +118,7 @@ export function CertificatesPortalPage() {
       if (!found) {
         setMatchedTeam(null);
         setLookupError(
-          `No eligible presentee team found for "${normalizeTeamCodeInput(value) || value}". Only participants present in Final Present List (153) or Afternoon Presentees (165) are eligible.`,
+          'Admin has not issued certificates for this team yet. Please contact the coordinator.',
         );
         return;
       }
@@ -373,10 +379,8 @@ export function CertificatesPortalPage() {
 
               {!isTeamEnabled && (
                 <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-100">
-                  Certificates have not been enabled for <strong>{matchedTeam.teamName}</strong>{' '}
-                  yet. Once the admin clicks <strong>Generate Certificate</strong> for your team in
-                  the admin panel, you will be able to verify your social follows and download
-                  below.
+                  Admin has not issued certificates for <strong>{matchedTeam.teamName}</strong> yet.
+                  Please contact the coordinator.
                 </div>
               )}
 
@@ -548,8 +552,7 @@ export function CertificatesPortalPage() {
                     Eligible Present Team Members
                   </h3>
                   <p className="text-xs text-[#9ca3af]">
-                    Filtered strictly from Final Present List (153) &amp; Afternoon Presentees
-                    (165).
+                    Only present participants verified by attendance are eligible for certificates.
                   </p>
                 </div>
               </div>
@@ -577,13 +580,7 @@ export function CertificatesPortalPage() {
                           <span>·</span>
                           <span>{member.dept || 'Department'}</span>
                           <span>·</span>
-                          <span className="text-[#86efac]">
-                            {member.inFinal153 && member.inAfternoon165
-                              ? 'Morning + Afternoon Present'
-                              : member.inFinal153
-                                ? 'Final Present List (153)'
-                                : 'Afternoon Presentees (165)'}
-                          </span>
+                          <span className="text-[#86efac]">Attendance Verified</span>
                         </div>
                       </div>
 
