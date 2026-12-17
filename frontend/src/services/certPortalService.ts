@@ -542,3 +542,17 @@ export async function listPortalFeedback(): Promise<{
   }
   return { rows: (data ?? []) as CertFeedbackRow[], tableMissing: false };
 }
+
+export async function getTeamExistingFeedback(teamCode: string): Promise<string | null> {
+  const clean = teamCode.trim().toUpperCase();
+  if (!clean) return null;
+  const { data, error } = await certSupabase
+    .from('cert_feedback')
+    .select('feedback_text')
+    .eq('team_code', clean)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error || !data) return null;
+  return (data as { feedback_text?: string }).feedback_text || null;
+}

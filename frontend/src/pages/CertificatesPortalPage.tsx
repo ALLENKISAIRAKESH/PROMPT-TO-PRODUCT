@@ -26,6 +26,7 @@ import {
   DEFAULT_PORTAL_TEMPLATE_FIELDS,
   fetchTemplateBytes,
   getPortalState,
+  getTeamExistingFeedback,
   INSTAGRAM_URL,
   LINKEDIN_URL,
   makePublicCredentialId,
@@ -33,6 +34,34 @@ import {
   submitPortalFeedback,
   type PortalStateBundle,
 } from '../services/certPortalService';
+
+const SOCIAL_GATE_STORAGE_KEY = 'ptp_cert_social_gate_v1';
+const TEAM_FEEDBACK_KEY_PREFIX = 'ptp_cert_team_feedback_v1_';
+const TEAM_DONE_KEY_PREFIX = 'ptp_cert_done_v1_';
+
+interface StoredSocialGate {
+  visitedLinkedIn?: boolean;
+  checkedLinkedIn?: boolean;
+  visitedInstagram?: boolean;
+  checkedInstagram?: boolean;
+}
+
+function readStoredSocialGate(): StoredSocialGate {
+  try {
+    const raw = window.localStorage.getItem(SOCIAL_GATE_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as StoredSocialGate) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeStoredSocialGate(next: StoredSocialGate): void {
+  try {
+    window.localStorage.setItem(SOCIAL_GATE_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function sanitizeFilename(input: string): string {
   return input.replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '');
@@ -51,11 +80,46 @@ export function CertificatesPortalPage() {
   );
   const [lookupError, setLookupError] = useState<string | null>(null);
 
-  const [visitedLinkedIn, setVisitedLinkedIn] = useState(false);
-  const [checkedLinkedIn, setCheckedLinkedIn] = useState(false);
-  const [visitedInstagram, setVisitedInstagram] = useState(false);
-  const [checkedInstagram, setCheckedInstagram] = useState(false);
-  const [feedbackText, setFeedbackText] = useState('');
+  const [visitedLinkedIn, setVisitedLinkedIn] = useState<boolean>(
+    () => Boolean(readStoredSocialGate().visitedLinkedIn),
+  );
+  const [checkedLinkedIn, setCheckedLinkedIn] = useState<boolean>(
+    () => Boolean(readStoredSocialGate().checkedLinkedIn),
+  );
+  const [visitedInstagram, setVisitedInstagram] = useState<boolean>(
+    () => Boolean(readStoredSocialGate().visitedInstagram),
+  );
+  const [checkedInstagram, setCheckedInstagram] = useState<boolean>(
+    () => Boolean(readStoredSocialGate().checkedInstagram),
+  );
+  const [feedbackText, setFeedbackText] = useState<string>(() => {
+    if (!initialQuery) return '';
+    const t = findEligibleTeamByCode(initialQuery);
+    if (!t) return '';
+    try {
+      return window.localStorage.getItem(`${TEAM_FEEDBACK_KEY_PREFIX}${t.teamCode}`) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [gateCollapsed, setGateCollapsed] = useState<boolean>(() => {
+    if (!initialQuery) return false;
+    const t = findEligibleTeamByCode(initialQuery);
+    if (!t) return false;
+    try {
+      const social = readStoredSocialGate();
+      const socialDone = Boolean(
+        social.visitedLinkedIn &&
+          social.checkedLinkedIn &&
+          social.visitedInstagram &&
+          social.checkedInstagram,
+      );
+      const teamDone = window.localStorage.getItem(`${TEAM_DONE_KEY_PREFIX}${t.teamCode}`) === '1';
+      return socialDone && teamDone;
+    } catch {
+      return false;
+    }
+  });
 
   const [busyRoll, setBusyRoll] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -80,6 +144,72 @@ export function CertificatesPortalPage() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    writeStoredSocialGate({
+      visitedLinkedIn,
+      checkedLinkedIn,
+      visitedInstagram,
+      checkedInstagram,
+    });
+  }, [visitedLinkedIn, checkedLinkedIn, visitedInstagram, checkedInstagram]);
+
+  useEffect(() => {
+    if (!matchedTeam) return;
+    try {
+      window.localStorage.setItem(`${TEAM_FEEDBACK_KEY_PREFIX}${matchedTeam.teamCode}`, feedbackText);
+    } catch {
+      // ignore storage errors
+    }
+  }, [matchedTeam, feedbackText]);
+
+  useEffect(() => {
+    if (!matchedTeam) return;
+    let active = true;
+    const teamCode = matchedTeam.teamCode;
+    let localFb = '';
+    let localDone = false;
+    try {
+      localFb = window.localStorage.getItem(`${TEAM_FEEDBACK_KEY_PREFIX}${teamCode}`) || '';
+      localDone = window.localStorage.getItem(`${TEAM_DONE_KEY_PREFIX}${teamCode}`) === '1';
+    } catch {
+      // ignore
+    }
+    if (localFb) {
+      setFeedbackText(localFb);
+    }
+
+    const social = readStoredSocialGate();
+    const socialDone = Boolean(
+      social.visitedLinkedIn &&
+        social.checkedLinkedIn &&
+        social.visitedInstagram &&
+        social.checkedInstagram,
+    );
+
+    if (socialDone && localDone && localFb.trim()) {
+      setGateCollapsed(true);
+    } else {
+      setGateCollapsed(false);
+      void getTeamExistingFeedback(teamCode).then((dbFb) => {
+        if (!active || !dbFb) return;
+        setFeedbackText((prev) => (prev.trim() ? prev : dbFb));
+        try {
+          window.localStorage.setItem(`${TEAM_FEEDBACK_KEY_PREFIX}${teamCode}`, dbFb);
+          window.localStorage.setItem(`${TEAM_DONE_KEY_PREFIX}${teamCode}`, '1');
+        } catch {
+          // ignore
+        }
+        if (socialDone) {
+          setGateCollapsed(true);
+        }
+      });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [matchedTeam]);
 
   useEffect(() => {
     return () => {
@@ -188,6 +318,13 @@ export function CertificatesPortalPage() {
       });
     } catch {
       // Do not block certificate download if feedback table migration is still pending
+    }
+
+    try {
+      window.localStorage.setItem(`${TEAM_DONE_KEY_PREFIX}${team.teamCode}`, '1');
+      setGateCollapsed(true);
+    } catch {
+      // ignore storage errors
     }
 
     if (recorded?.status === 'revoked') {
@@ -415,6 +552,30 @@ export function CertificatesPortalPage() {
             </div>
 
             {isTeamEnabled && (
+              gateCollapsed && gateUnlocked ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#34A853]/35 bg-[#34A853]/10 p-5">
+                  <div className="flex items-start gap-3">
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#34A853]" />
+                    <div>
+                      <h3 className="text-sm font-semibold text-white">
+                        Verification &amp; Event Feedback Completed
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[#bbf7d0]">
+                        LinkedIn &amp; Instagram follows verified and feedback submitted for{' '}
+                        <strong>{matchedTeam.teamName}</strong>. Click{' '}
+                        <strong>Generate Certificate</strong> below to download.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setGateCollapsed(false)}
+                    className="cursor-pointer rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-[#d1d5db] hover:border-white/30 hover:text-white"
+                  >
+                    Edit Feedback
+                  </button>
+                </div>
+              ) : (
               <div className="rounded-2xl border border-white/10 bg-[#0d0d0d] p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -596,6 +757,7 @@ export function CertificatesPortalPage() {
                   )}
                 </div>
               </div>
+              )
             )}
 
             {actionError && (
