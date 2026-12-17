@@ -1123,14 +1123,6 @@ export const PRESENT_TEAMS_ROSTER: EligibleTeam[] = [
         "isLeader": false
       },
       {
-        "rollNo": "247Y1A6623",
-        "name": "B Karthik Kumar",
-        "dept": "CSM (A)",
-        "inFinal153": true,
-        "inAfternoon165": false,
-        "isLeader": false
-      },
-      {
         "rollNo": "247Y1A6624",
         "name": "C Kaushik Kumar",
         "dept": "CSM (A)",
@@ -1635,9 +1627,17 @@ export const PRESENT_TEAMS_ROSTER: EligibleTeam[] = [
     ]
   },
   {
-    "teamCode": "INDIVIDUAL",
-    "teamName": "Individual Presentees",
+    "teamCode": "UNASSIGNED",
+    "teamName": "Unassigned",
     "members": [
+      {
+        "rollNo": "247Y1A6623",
+        "name": "B Karthik Kumar",
+        "dept": "CSM (A)",
+        "inFinal153": true,
+        "inAfternoon165": false,
+        "isLeader": false
+      },
       {
         "rollNo": "257Y5A0501",
         "name": "Rakesh",
