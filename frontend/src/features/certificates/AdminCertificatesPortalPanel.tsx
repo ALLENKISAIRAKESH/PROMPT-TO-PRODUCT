@@ -520,7 +520,7 @@ export function AdminCertificatesPortalPanel() {
             <button
               type="submit"
               disabled={signingIn}
-              className="h-9 cursor-pointer rounded-lg bg-white px-4 text-xs font-semibold text-black hover:bg-[#e5e5e5] disabled:opacity-50"
+              className="h-9 cursor-pointer rounded-lg bg-[#ededed] px-4 text-xs font-semibold text-black hover:bg-[#d4d4d4] disabled:opacity-50"
             >
               {signingIn ? 'Connecting...' : 'Unlock Portal Admin'}
             </button>
@@ -537,7 +537,7 @@ export function AdminCertificatesPortalPanel() {
             onClick={() => setSubTab('teams')}
             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold ${
               subTab === 'teams'
-                ? 'bg-white text-black'
+                ? 'bg-[#ededed] text-black'
                 : 'border border-[#333] bg-[#141414] text-[#d1d5db]'
             }`}
           >
@@ -549,7 +549,7 @@ export function AdminCertificatesPortalPanel() {
             onClick={() => setSubTab('template')}
             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold ${
               subTab === 'template'
-                ? 'bg-white text-black'
+                ? 'bg-[#ededed] text-black'
                 : 'border border-[#333] bg-[#141414] text-[#d1d5db]'
             }`}
           >
@@ -561,7 +561,7 @@ export function AdminCertificatesPortalPanel() {
             onClick={() => setSubTab('credentials')}
             className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold ${
               subTab === 'credentials'
-                ? 'bg-white text-black'
+                ? 'bg-[#ededed] text-black'
                 : 'border border-[#333] bg-[#141414] text-[#d1d5db]'
             }`}
           >
@@ -716,7 +716,7 @@ export function AdminCertificatesPortalPanel() {
                           className={`inline-flex h-8 min-w-[96px] cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold ${
                             isEnabled
                               ? 'border border-[#34A853]/50 bg-[#34A853]/20 text-[#86efac]'
-                              : 'bg-white text-black hover:bg-[#e5e5e5]'
+                              : 'bg-[#2563eb] text-white hover:bg-[#3b82f6]'
                           }`}
                         >
                           <Award className="h-3.5 w-3.5" />
