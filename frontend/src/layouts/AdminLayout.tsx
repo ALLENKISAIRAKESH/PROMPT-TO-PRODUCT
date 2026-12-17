@@ -229,6 +229,18 @@ export function AdminLayout() {
 
       <div className="space-y-2 border-t border-[#222] p-4">
         <Link
+          to="/certificates"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center justify-between rounded-md border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25 hover:text-emerald-200"
+        >
+          <span className="flex items-center gap-2">
+            <Award className="h-3.5 w-3.5" />
+            Generate Certificates
+          </span>
+          <ChevronRight className="h-3.5 w-3.5" />
+        </Link>
+        <Link
           to="/demo"
           target="_blank"
           rel="noopener noreferrer"

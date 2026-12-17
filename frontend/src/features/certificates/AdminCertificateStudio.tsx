@@ -1,6 +1,7 @@
 import {
   Award,
   CheckCircle2,
+  ExternalLink,
   Eye,
   FileCheck,
   MessageSquare,
@@ -11,8 +12,11 @@ import {
   Sliders,
   Star,
   Upload,
+  Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { AdminCertificatesPortalPanel } from './AdminCertificatesPortalPanel';
 import { supabase } from '../../lib/supabase';
 import {
   Badge,
@@ -42,7 +46,7 @@ import type {
   VerificationSettingsConfig,
 } from './types';
 
-type StudioTab = 'templates' | 'rules' | 'jobs' | 'credentials' | 'verification' | 'feedback';
+type StudioTab = 'portal' | 'templates' | 'rules' | 'jobs' | 'credentials' | 'verification' | 'feedback';
 
 interface EventFeedbackRow {
   id: string;
@@ -56,7 +60,7 @@ interface EventFeedbackRow {
 
 export function AdminCertificateStudio() {
   const { toast } = useToast();
-  const [tab, setTab] = useState<StudioTab>('templates');
+  const [tab, setTab] = useState<StudioTab>('portal');
 
   const [templates, setTemplates] = useState<CertificateTemplate[]>([]);
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
@@ -462,6 +466,7 @@ export function AdminCertificateStudio() {
         <div className="flex flex-wrap gap-2">
           {(
             [
+              { id: 'portal', label: 'Certificates Portal (171)', icon: Users },
               { id: 'templates', label: 'Templates', icon: Upload },
               { id: 'rules', label: 'Rules & Release', icon: Sliders },
               { id: 'jobs', label: `Jobs (${jobs.length})`, icon: RefreshCw },
@@ -523,12 +528,23 @@ export function AdminCertificateStudio() {
             <ShieldAlert className="h-3.5 w-3.5" />
             {unpublishingNow ? 'Unpublishing...' : 'Unpublish'}
           </Button>
+          <Link
+            to="/certificates"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#34A853] px-3 text-xs font-semibold text-black hover:bg-[#4ade80]"
+          >
+            Generate Certificates (/certificates)
+            <ExternalLink className="h-3.5 w-3.5" />
+          </Link>
           <Button variant="outline" size="sm" onClick={() => void loadAll()} disabled={loading}>
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
         </div>
       </div>
+
+      {tab === 'portal' && <AdminCertificatesPortalPanel />}
 
       {tab === 'templates' && (
         <Card>

@@ -21,6 +21,7 @@ import { ThemeProvider as AdminThemeProvider } from './contexts/ThemeContext';
 import { TimerProvider, useHackathonTimer } from './contexts/TimerContext';
 import { AdminLayout } from './layouts/AdminLayout';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
+import { CertificatesPortalPage } from './pages/CertificatesPortalPage';
 import { AttendanceScanPage } from './pages/admin/AttendanceScanPage';
 import { CredentialsPage } from './pages/admin/CredentialsPage';
 import { DashboardPage } from './pages/admin/DashboardPage';
@@ -727,6 +728,7 @@ export function App() {
             <BrowserRouter>
               <Routes>
                 <Route path="/" element={<PublicApp />} />
+                <Route path="/certificates" element={<CertificatesPortalPage />} />
                 <Route path="/demo" element={<DemoScreenPage />} />
                 <Route
                   path="/verify"

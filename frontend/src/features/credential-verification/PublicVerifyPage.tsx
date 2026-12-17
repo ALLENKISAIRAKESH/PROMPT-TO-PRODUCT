@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { isSupabaseConfigured, supabase } from '../../lib/supabase';
 import { certificatesApi } from '../certificates/certificatesApi';
 import type { VerificationFieldSetting, VerifyCredentialResponse } from '../certificates/types';
+import { verifyCredentialById } from '../../services/certPortalService';
 
 interface TeamVerifyMember {
   name: string;
@@ -49,6 +50,40 @@ export function PublicVerifyPage() {
     setTeamResult(null);
     setLoading(true);
     try {
+      const portalRes = await verifyCredentialById(clean);
+      if (portalRes.status === 'valid' || portalRes.status === 'revoked') {
+        const teamDisp = portalRes.team_name
+          ? `${portalRes.team_name}${portalRes.team_code ? ` (${portalRes.team_code})` : ''}`
+          : '';
+        setResult({
+          ok: true,
+          status: portalRes.status,
+          publicId: portalRes.public_id || clean,
+          revokedAt: portalRes.revoked_at || null,
+          revocationReason: portalRes.revocation_reason || null,
+          publicFields: {
+            publicId: portalRes.public_id || clean,
+            recipientName: portalRes.recipient_name || '',
+            category: portalRes.category || 'Participation',
+            teamDisplay: teamDisp,
+            issueDate: portalRes.issue_date || 'Dec 16, 2026',
+            eventName: portalRes.event_name || 'Prompt to Product',
+          },
+          branding: {
+            issuerName: portalRes.event_name || 'Prompt to Product',
+            accentColor: '#34A853',
+            validBadgeLabel: 'Verified Certificate',
+            fields: [
+              { key: 'publicId', label: 'Certificate ID', visible: true, order: 1 },
+              { key: 'recipientName', label: 'Recipient Name', visible: true, order: 2 },
+              { key: 'category', label: 'Certificate Type', visible: true, order: 3 },
+              { key: 'teamDisplay', label: 'Team Name', visible: true, order: 4 },
+              { key: 'issueDate', label: 'Issue Date', visible: true, order: 5 },
+            ],
+          },
+        });
+        return;
+      }
       const res = await certificatesApi.verifyCredential(clean);
       setResult(res);
     } finally {
