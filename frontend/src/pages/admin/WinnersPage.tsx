@@ -2,13 +2,11 @@ import {
   Award,
   CheckCircle2,
   ExternalLink,
-  GitBranch,
   Globe,
   KeyRound,
   Medal,
   Trophy,
   Users,
-  Video,
 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
@@ -279,31 +277,6 @@ export function WinnersPage() {
                         ))}
                       </div>
                     </div>
-
-                    {row.submission && (
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        <a
-                          href={row.submission.github_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-                        >
-                          <GitBranch className="h-3.5 w-3.5" />
-                          Repo
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                        <a
-                          href={row.submission.video_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-cyan-600 hover:underline dark:text-cyan-400"
-                        >
-                          <Video className="h-3.5 w-3.5" />
-                          Demo Video
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </div>
-                    )}
                   </div>
                 ) : (
                   <p className="text-xs text-slate-400">No team assigned to this rank yet.</p>

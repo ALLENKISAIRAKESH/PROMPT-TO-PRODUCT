@@ -1,14 +1,11 @@
 import {
   Award,
   CheckCircle2,
-  ExternalLink,
   FileText,
-  FolderGit2,
   Home,
   Lock,
   LogOut,
   Medal,
-  Presentation,
   ShieldCheck,
   Trophy,
   Users,
@@ -248,31 +245,6 @@ export function WinnersPortalPage() {
                         </div>
                       </div>
                     </div>
-
-                    <div className="mt-5 flex flex-wrap gap-2 border-t border-white/10 pt-3">
-                      {item.demoUrl && (
-                        <a
-                          href={item.demoUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20"
-                        >
-                          Live Demo
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
-                      {item.githubUrl && (
-                        <a
-                          href={item.githubUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-black/60 px-2.5 py-1.5 text-xs font-medium text-[#ddd] hover:border-white/30"
-                        >
-                          <FolderGit2 className="h-3 w-3" />
-                          GitHub
-                        </a>
-                      )}
-                    </div>
                   </div>
                 );
               })}
@@ -389,7 +361,7 @@ export function WinnersPortalPage() {
                     <div className="space-y-3 rounded-xl border border-[#222] bg-black/60 p-4">
                       <h4 className="flex items-center gap-2 text-sm font-bold text-white">
                         <FileText className="h-4 w-4 text-emerald-400" />
-                        Verified Winning Submission
+                        Winning Project Summary
                       </h4>
                       <p className="text-sm font-semibold text-emerald-300">
                         {activeWinner.entry.projectTitle}
@@ -399,48 +371,6 @@ export function WinnersPortalPage() {
                         <strong className="text-[#ccc]">Tech Stack:</strong>{' '}
                         {activeWinner.entry.technologies}
                       </p>
-                      <div className="flex flex-wrap gap-2 pt-2">
-                        {activeWinner.entry.demoUrl && (
-                          <a
-                            href={activeWinner.entry.demoUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-xs text-emerald-300"
-                          >
-                            Live Demo <ExternalLink className="h-3 w-3" />
-                          </a>
-                        )}
-                        {activeWinner.entry.githubUrl && (
-                          <a
-                            href={activeWinner.entry.githubUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-md border border-[#333] bg-[#111] px-2.5 py-1.5 text-xs text-[#ddd]"
-                          >
-                            <FolderGit2 className="h-3 w-3" /> GitHub
-                          </a>
-                        )}
-                        {activeWinner.entry.pptUrl && (
-                          <a
-                            href={activeWinner.entry.pptUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-md border border-[#333] bg-[#111] px-2.5 py-1.5 text-xs text-[#ddd]"
-                          >
-                            <Presentation className="h-3 w-3" /> PPT
-                          </a>
-                        )}
-                        {activeWinner.entry.screenshotsUrl && (
-                          <a
-                            href={activeWinner.entry.screenshotsUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-md border border-[#333] bg-[#111] px-2.5 py-1.5 text-xs text-[#ddd]"
-                          >
-                            Screenshots <ExternalLink className="h-3 w-3" />
-                          </a>
-                        )}
-                      </div>
                     </div>
 
                     <div className="space-y-3 rounded-xl border border-[#222] bg-black/60 p-4">
