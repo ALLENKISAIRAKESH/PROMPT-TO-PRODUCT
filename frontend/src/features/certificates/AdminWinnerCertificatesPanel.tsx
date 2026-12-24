@@ -117,8 +117,10 @@ export function AdminWinnerCertificatesPanel() {
         setPodium(winnersBundle.podium);
         const initCreds: Record<string, { loginId: string; password: string }> = {};
         for (const p of winnersBundle.podium) {
+          const teamLeadEmail =
+            p.members.find((m) => m.role === 'Team Lead')?.email?.trim() || '';
           initCreds[p.teamCode] = {
-            loginId: p.loginCredentials?.loginId || '',
+            loginId: p.loginCredentials?.loginId || teamLeadEmail,
             password: p.loginCredentials?.password || '',
           };
         }
@@ -638,7 +640,7 @@ export function AdminWinnerCertificatesPanel() {
                     <div className="sm:col-span-5">
                       <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[#999]">
                         <KeyRound className="h-3 w-3 text-amber-400" />
-                        Winner Portal Login ID / Email
+                        Team Lead Email / Login ID
                       </label>
                       <input
                         type="text"
@@ -654,7 +656,7 @@ export function AdminWinnerCertificatesPanel() {
                     </div>
                     <div className="sm:col-span-5">
                       <label className="mb-1 block text-[11px] font-medium text-[#999]">
-                        Winner Login Password
+                        New Team Lead Password
                       </label>
                       <div className="flex items-center gap-1">
                         <input

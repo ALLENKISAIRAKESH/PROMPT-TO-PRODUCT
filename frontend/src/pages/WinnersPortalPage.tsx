@@ -190,19 +190,19 @@ export function WinnersPortalPage() {
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#bbb]">
-                  Winner Login ID or Team Code
+                  Team Lead Email or Team Code
                 </label>
                 <input
                   type="text"
                   required
                   value={loginInput}
                   onChange={(e) => setLoginInput(e.target.value)}
-                  placeholder="e.g. winner.visionquest@ptp2026.in or HS-7811"
+                  placeholder="e.g. abhilashreddyyeruva.07@gmail.com or HS-7811"
                   className="mt-1.5 w-full rounded-lg border border-[#333] bg-[#0d0d0d] px-3.5 py-2.5 font-mono text-sm text-white placeholder:text-[#555] focus:border-amber-400 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#bbb]">Winner Password</label>
+                <label className="block text-xs font-medium text-[#bbb]">New Winner Password</label>
                 <input
                   type="password"
                   required
@@ -323,9 +323,8 @@ export function WinnersPortalPage() {
                   </div>
                   <h3 className="mt-3 text-2xl font-bold text-white">Winner Team Sign In</h3>
                   <p className="mt-2 text-sm text-[#999]">
-                    Sign in using your organizer-issued <strong>Winner Login ID</strong> (or Team
-                    Code) and <strong>Winner Password</strong> to download your team&apos;s Winner
-                    Certificates.
+                    Sign in using your <strong>Team Lead Email</strong> (or Team Code) and the new{' '}
+                    <strong>Winner Password</strong> to download your team&apos;s Winner Certificates.
                   </p>
                 </div>
 
@@ -335,20 +334,20 @@ export function WinnersPortalPage() {
                 >
                   <div>
                     <label className="block text-xs font-medium text-[#bbb]">
-                      Winner Login ID or Team Code
+                      Team Lead Email or Team Code
                     </label>
                     <input
                       type="text"
                       required
                       value={loginInput}
                       onChange={(e) => setLoginInput(e.target.value)}
-                      placeholder="e.g. winner.visionquest@ptp2026.in or HS-7811"
+                      placeholder="e.g. abhilashreddyyeruva.07@gmail.com or HS-7811"
                       className="mt-1.5 w-full rounded-lg border border-[#333] bg-[#0d0d0d] px-3.5 py-2.5 font-mono text-sm text-white placeholder:text-[#555] focus:border-amber-400 focus:outline-none"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-[#bbb]">
-                      Winner Password
+                      New Winner Password
                     </label>
                     <input
                       type="password"

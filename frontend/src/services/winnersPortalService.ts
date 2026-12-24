@@ -192,8 +192,11 @@ export async function authenticateWinnerTeamLogin(
   const match = bundle.podium.find((entry) => {
     const creds = entry.loginCredentials;
     if (!creds || !creds.password) return false;
+    const teamLeadEmail =
+      entry.members.find((m) => m.role === 'Team Lead')?.email?.trim().toLowerCase() ?? '';
     const idMatches =
       creds.loginId.trim().toLowerCase() === normLogin ||
+      (teamLeadEmail !== '' && teamLeadEmail === normLogin) ||
       entry.teamCode.trim().toLowerCase() === normLogin;
     return idMatches && creds.password === trimmedPw;
   });
