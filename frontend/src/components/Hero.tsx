@@ -40,7 +40,7 @@ export function Hero({
           ? { label: '', href: '#top' }
           : registrationClosed
             ? { label: 'Registrations Closed · Sign In', href: '#login' }
-            : { label: 'Register as Team Leader', href: '#register' },
+            : { label: 'Register', href: '#register' },
         howItWorks: { label: 'Explore Tracks', href: '#tracks' },
       }}
       onExploreClick={displayOnly ? undefined : registrationClosed ? onOpenLogin : onOpenRegister}
