@@ -68,7 +68,7 @@ export function Hero({
         kicker: 'Domain Bank',
         type: '23 Defined + 6 Open',
         sampleLabel: 'domain track',
-        demoNote: 'Prompt to Product 2026 Problem Statement Bank',
+        demoNote: 'Prompt to Product Problem Statement Bank',
         recipientLabel: 'Scope',
         recipientNote: 'Choose 1 problem statement · 5 team slots per statement',
         status: { on: 'Verified', off: 'Draft' },

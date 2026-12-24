@@ -739,7 +739,7 @@ export function CertificatesPortalPage() {
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-[#9ca3af]">
-                    Share brief feedback about Prompt to Product 2026 (required, 1–20 words).
+                    Share brief feedback about Prompt to Product (required, 1–20 words).
                   </p>
                   <textarea
                     rows={2}
