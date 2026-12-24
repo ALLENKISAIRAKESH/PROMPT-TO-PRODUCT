@@ -139,6 +139,28 @@ export const PRESENT_TEAMS_ROSTER: EligibleTeam[] = [
     ]
   },
   {
+    "teamCode": "HS-4812",
+    "teamName": "Code Crafters",
+    "members": [
+      {
+        "rollNo": "247Y1A6623",
+        "name": "B Karthik Kumar",
+        "dept": "CSM (A)",
+        "inFinal153": true,
+        "inAfternoon165": false,
+        "isLeader": false
+      },
+      {
+        "rollNo": "257Y5A0501",
+        "name": "Rakesh Budige",
+        "dept": "CSE (C)",
+        "inFinal153": true,
+        "inAfternoon165": true,
+        "isLeader": false
+      }
+    ]
+  },
+  {
     "teamCode": "HS-7573",
     "teamName": "Code Snippets",
     "members": [
@@ -1619,28 +1641,6 @@ export const PRESENT_TEAMS_ROSTER: EligibleTeam[] = [
       {
         "rollNo": "247Y1A05P2",
         "name": "Zunaira Annam",
-        "dept": "CSE (C)",
-        "inFinal153": true,
-        "inAfternoon165": true,
-        "isLeader": false
-      }
-    ]
-  },
-  {
-    "teamCode": "UNASSIGNED",
-    "teamName": "Unassigned",
-    "members": [
-      {
-        "rollNo": "247Y1A6623",
-        "name": "B Karthik Kumar",
-        "dept": "CSM (A)",
-        "inFinal153": true,
-        "inAfternoon165": false,
-        "isLeader": false
-      },
-      {
-        "rollNo": "257Y5A0501",
-        "name": "Rakesh",
         "dept": "CSE (C)",
         "inFinal153": true,
         "inAfternoon165": true,
