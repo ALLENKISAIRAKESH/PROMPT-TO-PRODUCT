@@ -151,6 +151,14 @@ export function makePublicCredentialId(teamCode: string, rollNo: string): string
   return `PTP2026-${cleanTeam}-${cleanRoll}`;
 }
 
+export const WINNER_CERTS_SETTINGS_ID = 'winner_certs_2026';
+
+export function makeWinnerCredentialId(teamCode: string, rollNo: string): string {
+  const cleanTeam = teamCode.trim().toUpperCase().replace(/^HS-/, '');
+  const cleanRoll = rollNo.trim().toUpperCase();
+  return `PTP2026-WIN-${cleanTeam}-${cleanRoll}`;
+}
+
 export function getPublicTemplateUrl(storagePath: string): string {
   const { data } = certSupabase.storage.from(CERT_BUCKET).getPublicUrl(storagePath);
   if (data?.publicUrl) return data.publicUrl;
@@ -204,21 +212,22 @@ export async function fetchTemplateBytes(template: CertTemplateRow): Promise<Uin
   return new Uint8Array(await data.arrayBuffer());
 }
 
-export async function getPortalState(): Promise<PortalStateBundle> {
+export async function getPortalState(settingsId = 'main'): Promise<PortalStateBundle> {
+  const isWinnerPortal = settingsId === WINNER_CERTS_SETTINGS_ID;
   const fallbackSettings: CertPortalSettingsRow = {
-    id: 'main',
+    id: settingsId,
     enabled_team_codes: [],
     active_template_id: null,
-    issue_date: 'Dec 16, 2026',
+    issue_date: isWinnerPortal ? 'Dec 24, 2026' : 'Dec 16, 2026',
     event_name: 'Prompt to Product',
-    category: 'Participation',
+    category: isWinnerPortal ? 'Winner' : 'Participation',
     updated_at: new Date().toISOString(),
   };
 
   const { data: settingsRow, error: settingsErr } = await certSupabase
     .from('cert_portal_settings')
     .select('*')
-    .eq('id', 'main')
+    .eq('id', settingsId)
     .maybeSingle();
 
   if (settingsErr) {
@@ -254,7 +263,7 @@ export async function getPortalState(): Promise<PortalStateBundle> {
     if (tmpl) activeTemplate = tmpl as CertTemplateRow;
   }
 
-  if (!activeTemplate) {
+  if (!activeTemplate && settingsId === 'main') {
     const { data: latestTmpl } = await certSupabase
       .from('cert_templates')
       .select('*')
@@ -275,15 +284,17 @@ export async function getPortalState(): Promise<PortalStateBundle> {
 export async function saveEnabledTeamCodes(
   teamCodes: string[],
   currentSettings?: Partial<CertPortalSettingsRow>,
+  settingsId = 'main',
 ): Promise<void> {
+  const isWinnerPortal = settingsId === WINNER_CERTS_SETTINGS_ID;
   const uniqueUpper = Array.from(new Set(teamCodes.map((c) => c.trim().toUpperCase())));
   const payload = {
-    id: 'main',
+    id: settingsId,
     enabled_team_codes: uniqueUpper,
     active_template_id: currentSettings?.active_template_id ?? null,
-    issue_date: currentSettings?.issue_date ?? 'Dec 16, 2026',
+    issue_date: currentSettings?.issue_date ?? (isWinnerPortal ? 'Dec 24, 2026' : 'Dec 16, 2026'),
     event_name: currentSettings?.event_name ?? 'Prompt to Product',
-    category: currentSettings?.category ?? 'Participation',
+    category: currentSettings?.category ?? (isWinnerPortal ? 'Winner' : 'Participation'),
     updated_at: new Date().toISOString(),
   };
   const { error } = await certSupabase
@@ -301,7 +312,10 @@ export async function saveTemplateConfig(params: {
   eventName: string;
   category: string;
   enabledTeamCodes: string[];
+  settingsId?: string;
 }): Promise<CertTemplateRow> {
+  const targetSettingsId = params.settingsId || 'main';
+  const isMain = targetSettingsId === 'main';
   let templateRow: CertTemplateRow | null = null;
 
   if (params.file) {
@@ -324,7 +338,9 @@ export async function saveTemplateConfig(params: {
       });
     if (uploadErr) throw new Error(`Template upload failed: ${uploadErr.message}`);
 
-    await certSupabase.from('cert_templates').update({ is_active: false }).eq('is_active', true);
+    if (isMain) {
+      await certSupabase.from('cert_templates').update({ is_active: false }).eq('is_active', true);
+    }
 
     const { data: inserted, error: insertErr } = await certSupabase
       .from('cert_templates')
@@ -333,7 +349,7 @@ export async function saveTemplateConfig(params: {
         mime_type: check.mimeType,
         storage_path: safePath,
         layout_json: params.fields,
-        is_active: true,
+        is_active: isMain,
       })
       .select('*')
       .single();
@@ -348,7 +364,7 @@ export async function saveTemplateConfig(params: {
       .update({
         name: params.name.trim() || 'Prompt to Product Certificate',
         layout_json: params.fields,
-        is_active: true,
+        is_active: isMain,
       })
       .eq('id', params.existingTemplateId)
       .select('*')
@@ -363,12 +379,12 @@ export async function saveTemplateConfig(params: {
 
   const { error: settingsErr } = await certSupabase.from('cert_portal_settings').upsert(
     {
-      id: 'main',
+      id: targetSettingsId,
       enabled_team_codes: params.enabledTeamCodes,
       active_template_id: templateRow.id,
-      issue_date: params.issueDate.trim() || 'Dec 16, 2026',
+      issue_date: params.issueDate.trim() || (isMain ? 'Dec 16, 2026' : 'Dec 24, 2026'),
       event_name: params.eventName.trim() || 'Prompt to Product',
-      category: params.category.trim() || 'Participation',
+      category: params.category.trim() || (isMain ? 'Participation' : 'Winner'),
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'id' },

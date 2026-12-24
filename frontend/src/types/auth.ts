@@ -34,7 +34,8 @@ export type UserDashboardSection =
   | 'problems'
   | 'attendance'
   | 'submission'
-  | 'certificate';
+  | 'certificate'
+  | 'winner';
 
 export interface ProblemStatement {
   id: string;

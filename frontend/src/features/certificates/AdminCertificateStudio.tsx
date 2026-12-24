@@ -11,12 +11,14 @@ import {
   ShieldAlert,
   Sliders,
   Star,
+  Trophy,
   Upload,
   Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AdminCertificatesPortalPanel } from './AdminCertificatesPortalPanel';
+import { AdminWinnerCertificatesPanel } from './AdminWinnerCertificatesPanel';
 import { supabase } from '../../lib/supabase';
 import {
   Badge,
@@ -46,7 +48,7 @@ import type {
   VerificationSettingsConfig,
 } from './types';
 
-type StudioTab = 'portal' | 'templates' | 'rules' | 'jobs' | 'credentials' | 'verification' | 'feedback';
+type StudioTab = 'portal' | 'winner_certs' | 'templates' | 'rules' | 'jobs' | 'credentials' | 'verification' | 'feedback';
 
 interface EventFeedbackRow {
   id: string;
@@ -467,6 +469,7 @@ export function AdminCertificateStudio() {
           {(
             [
               { id: 'portal', label: 'Certificates Portal (171)', icon: Users },
+              { id: 'winner_certs', label: 'Winner Certificates (3)', icon: Trophy },
               { id: 'templates', label: 'Templates', icon: Upload },
               { id: 'rules', label: 'Rules & Release', icon: Sliders },
               { id: 'jobs', label: `Jobs (${jobs.length})`, icon: RefreshCw },
@@ -545,6 +548,8 @@ export function AdminCertificateStudio() {
       </div>
 
       {tab === 'portal' && <AdminCertificatesPortalPanel />}
+
+      {tab === 'winner_certs' && <AdminWinnerCertificatesPanel />}
 
       {tab === 'templates' && (
         <Card>

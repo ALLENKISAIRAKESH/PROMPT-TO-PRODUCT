@@ -12,6 +12,7 @@ import {
   MessageCircle,
   PanelLeftClose,
   PanelLeftOpen,
+  Trophy,
   UploadCloud,
   X,
 } from 'lucide-react';
@@ -24,6 +25,10 @@ import { useAvatar } from '@/context/AvatarContext';
 import { getAvatarsByGender } from '@/data/avatars';
 import { seatingService } from '@/features/seating/seatingService';
 import { supabaseSync } from '@/services/supabaseSync';
+import {
+  fetchWinnersPortalState,
+  type WinnerPodiumEntry,
+} from '@/services/winnersPortalService';
 import { findMemberConflict } from '@/utils/teamAccess';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { EVENT_INFO, PROBLEM_STATEMENTS } from '../data/hackathonData';
@@ -46,6 +51,7 @@ import { UserIdCard } from './dashboard/UserIdCard';
 import { UserProblemStatementSection } from './dashboard/UserProblemStatementSection';
 import { UserSubmissionSection } from './dashboard/UserSubmissionSection';
 import { type ManualMemberPayload, UserTeamSection } from './dashboard/UserTeamSection';
+import { UserWinnerSection } from './dashboard/UserWinnerSection';
 
 interface UserDashboardProps {
   session: AuthSession;
@@ -137,6 +143,7 @@ const VALID_SECTIONS: UserDashboardSection[] = [
   'problems',
   'submission',
   'certificate',
+  'winner',
 ];
 
 function getSectionFromHash(): UserDashboardSection {
@@ -267,6 +274,39 @@ export function UserDashboard({
     teamCode: string;
     teamName: string;
   } | null>(null);
+  const [winnerEntry, setWinnerEntry] = useState<WinnerPodiumEntry | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const myEmail = (existingApplication?.email ?? session.email ?? '').trim().toLowerCase();
+    const currentTeam = teams.find((t) => (t?.leadEmail ?? '').toLowerCase() === myEmail);
+    void fetchWinnersPortalState().then((bundle) => {
+      if (!active || !bundle) return;
+      const match = bundle.podium.find(
+        (p) =>
+          (currentTeam?.teamCode &&
+            p.teamCode.toUpperCase() === currentTeam.teamCode.toUpperCase()) ||
+          (p.loginCredentials?.loginId &&
+            p.loginCredentials.loginId.trim().toLowerCase() === myEmail),
+      );
+      setWinnerEntry(match ?? null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [existingApplication?.email, session.email, teams]);
+
+  const visibleSidebarItems = winnerEntry
+    ? [
+        ...SIDEBAR_ITEMS,
+        {
+          id: 'winner' as UserDashboardSection,
+          label: 'Winner',
+          shortLabel: 'Winner',
+          icon: Trophy,
+        },
+      ]
+    : SIDEBAR_ITEMS;
 
   useEffect(() => {
     if (!existingApplication) return;
@@ -697,7 +737,7 @@ export function UserDashboard({
           </div>
 
           <nav className="flex gap-1.5 overflow-x-auto md:flex-col">
-            {SIDEBAR_ITEMS.map((item) => {
+            {visibleSidebarItems.map((item) => {
               const Icon = item.icon;
               const active = activeSection === item.id;
               return (
@@ -1006,6 +1046,10 @@ export function UserDashboard({
               onNavigateSection={(section) => navigateSection(section)}
             />
           )}
+
+          {activeSection === 'winner' && winnerEntry && (
+            <UserWinnerSection winnerEntry={winnerEntry} />
+          )}
         </main>
 
         <PopoutTimerHost
@@ -1053,8 +1097,8 @@ export function UserDashboard({
         aria-label="Mobile dashboard navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-[#222] bg-[#0a0a0a]/95 px-1.5 py-1.5 backdrop-blur-md md:hidden"
       >
-        <div className="grid grid-cols-5 gap-1">
-          {SIDEBAR_ITEMS.map((item) => {
+        <div className={`grid gap-1 ${visibleSidebarItems.length === 6 ? 'grid-cols-6' : 'grid-cols-5'}`}>
+          {visibleSidebarItems.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
             return (

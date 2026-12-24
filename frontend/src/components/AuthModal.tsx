@@ -8,6 +8,7 @@ import { getAvatarsByGender } from '@/data/avatars';
 import { EVENT_INFO } from '../data/hackathonData';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { participantAuthService } from '../services/participantAuthService';
+import { authenticateWinnerTeamLogin } from '../services/winnersPortalService';
 import { findMemberConflict } from '../utils/teamAccess';
 import { useToast } from './ui/toast';
 import type {
@@ -26,7 +27,7 @@ interface AuthModalProps {
   registrationClosed?: boolean;
   onChangeMode: (nextMode: AuthModalMode) => void;
   onClose: () => void;
-  onLogin: (session: AuthSession, profile?: RegistrationPayload) => void;
+  onLogin: (session: AuthSession, profile?: RegistrationPayload, winnerTeam?: TeamDetails) => void;
   onSubmitApplication: (data: RegistrationPayload) => void;
 }
 
@@ -148,39 +149,57 @@ export function AuthModal({
       return;
     }
 
-    if (!isSupabaseConfigured) {
-      const role: UserRole = trimmedEmail.toLowerCase() === ADMIN_EMAIL ? 'admin' : 'user';
-      if (role !== 'admin') {
-        const conflict = findMemberConflict(teams, trimmedEmail);
-        if (conflict) {
-          setLoginError(
-            `Access denied: Only Team Leaders can access the dashboard. ${conflict.memberName} is registered as a Team Member in ${conflict.team.teamName}.`,
-          );
-          return;
-        }
-      }
-
-      const name =
-        role === 'admin'
-          ? 'Event Organizer'
-          : deriveNameFromEmail(trimmedEmail, role);
-
-      onLogin({
-        name,
-        email: trimmedEmail,
-        role,
-      });
-      handleCloseAll();
-      return;
-    }
-
     setLoginError('');
     setIsSubmitting(true);
     try {
-      const result = await participantAuthService.signInTeamLeader(trimmedEmail, loginPassword);
-      if (result.session.role !== 'admin') {
-        if (!isSupabaseConfigured) {
-          const conflict = findMemberConflict(teams, result.session.email);
+      const winnerMatch = await authenticateWinnerTeamLogin(trimmedEmail, loginPassword);
+      if (winnerMatch) {
+        const leadMember =
+          winnerMatch.members.find((m) => m.role === 'Team Lead') ?? winnerMatch.members[0];
+        const loginEmail =
+          winnerMatch.loginCredentials?.loginId?.trim() ||
+          leadMember?.email ||
+          trimmedEmail;
+        const winnerSession: AuthSession = {
+          name: leadMember?.name || winnerMatch.teamName,
+          email: loginEmail,
+          role: 'user',
+        };
+        const winnerProfile: RegistrationPayload = {
+          name: leadMember?.name || winnerMatch.teamName,
+          email: loginEmail,
+          rollNo: leadMember?.rollNo || winnerMatch.teamCode,
+          branch: leadMember?.branch || '',
+          section: leadMember?.section || '',
+          mobileNumber: leadMember?.phone || '',
+          gender: 'male',
+        };
+        const winnerTeam: TeamDetails = {
+          teamName: winnerMatch.teamName,
+          teamCode: winnerMatch.teamCode,
+          leadEmail: loginEmail,
+          isFormed: true,
+          members: winnerMatch.members.map((m, idx) => ({
+            id: `win-mem-${winnerMatch.teamCode}-${idx}`,
+            name: m.name,
+            email: m.email,
+            mobileNumber: m.phone,
+            rollNo: m.rollNo,
+            branchSection: [m.branch, m.section ? `Sec ${m.section}` : '']
+              .filter(Boolean)
+              .join(' - '),
+            role: m.role,
+          })),
+        };
+        onLogin(winnerSession, winnerProfile, winnerTeam);
+        handleCloseAll();
+        return;
+      }
+
+      if (!isSupabaseConfigured) {
+        const role: UserRole = trimmedEmail.toLowerCase() === ADMIN_EMAIL ? 'admin' : 'user';
+        if (role !== 'admin') {
+          const conflict = findMemberConflict(teams, trimmedEmail);
           if (conflict) {
             setLoginError(
               `Access denied: Only Team Leaders can access the dashboard. ${conflict.memberName} is registered as a Team Member in ${conflict.team.teamName}.`,
@@ -188,7 +207,22 @@ export function AuthModal({
             return;
           }
         }
+
+        const name =
+          role === 'admin'
+            ? 'Event Organizer'
+            : deriveNameFromEmail(trimmedEmail, role);
+
+        onLogin({
+          name,
+          email: trimmedEmail,
+          role,
+        });
+        handleCloseAll();
+        return;
       }
+
+      const result = await participantAuthService.signInTeamLeader(trimmedEmail, loginPassword);
       onLogin(result.session, result.application);
       handleCloseAll();
     } catch (err) {
@@ -327,15 +361,15 @@ export function AuthModal({
             <form onSubmit={handleLoginSubmit} className="flex w-full flex-col gap-2.5">
               <div>
                 <label htmlFor="login-email" className="mb-1 block text-xs font-medium text-[#aaa]">
-                  Email
+                  Email / Winner Login ID
                 </label>
                 <input
                   id="login-email"
-                  type="email"
+                  type="text"
                   required
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="Enter the email"
+                  placeholder="Enter email or Winner Login ID (e.g. HS-7811)"
                   className="w-full rounded-md border border-[#333] bg-black px-3 py-2 text-sm text-white placeholder:text-[#666] focus:border-[#777] focus:outline-none"
                 />
               </div>

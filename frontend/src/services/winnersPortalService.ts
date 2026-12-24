@@ -34,6 +34,10 @@ export interface WinnerPodiumEntry {
   demoUrl: string;
   pptUrl: string;
   screenshotsUrl: string;
+  loginCredentials?: {
+    loginId: string;
+    password: string;
+  };
   members: WinnerMemberInfo[];
 }
 
@@ -172,4 +176,51 @@ export function verifyWinnerMemberCredentials(
   if (!member) return null;
 
   return { entry, member };
+}
+
+export async function authenticateWinnerTeamLogin(
+  loginInput: string,
+  passwordInput: string,
+): Promise<WinnerPodiumEntry | null> {
+  const normLogin = loginInput.trim().toLowerCase();
+  const trimmedPw = passwordInput.trim();
+  if (!normLogin || !trimmedPw) return null;
+
+  const bundle = await fetchWinnersPortalState();
+  if (!bundle || !Array.isArray(bundle.podium)) return null;
+
+  const match = bundle.podium.find((entry) => {
+    const creds = entry.loginCredentials;
+    if (!creds || !creds.password) return false;
+    const idMatches =
+      creds.loginId.trim().toLowerCase() === normLogin ||
+      entry.teamCode.trim().toLowerCase() === normLogin;
+    return idMatches && creds.password === trimmedPw;
+  });
+
+  return match ?? null;
+}
+
+export async function saveWinnerCredentials(
+  updates: Record<string, { loginId: string; password: string }>,
+): Promise<{ ok: boolean; error?: string }> {
+  const bundle = await fetchWinnersPortalState();
+  if (!bundle) {
+    return { ok: false, error: 'Could not load winners_2026 state.' };
+  }
+  const nextPodium = bundle.podium.map((entry) => {
+    const u = updates[entry.teamCode];
+    if (!u) return entry;
+    return {
+      ...entry,
+      loginCredentials: {
+        loginId: u.loginId.trim(),
+        password: u.password.trim(),
+      },
+    };
+  });
+  return saveWinnersPortalState({
+    ...bundle,
+    podium: nextPodium,
+  });
 }

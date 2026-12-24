@@ -11,6 +11,7 @@ import {
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { ConfirmDialog } from '../../components/ui/dialog';
+import { AdminWinnerCertificatesPanel } from '../../features/certificates/AdminWinnerCertificatesPanel';
 import {
   Badge,
   Button,
@@ -286,6 +287,9 @@ export function WinnersPage() {
           );
         })}
       </div>
+
+      {/* Winner Certificates Issue & Login Credentials Panel */}
+      <AdminWinnerCertificatesPanel />
 
       {/* Optional Per-Track Winners */}
       <Card>

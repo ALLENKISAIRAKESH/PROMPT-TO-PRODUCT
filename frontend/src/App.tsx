@@ -677,7 +677,7 @@ function PublicApp() {
           )
         }
         onClose={() => setAuthModalMode(null)}
-        onLogin={(nextSession, profile) => {
+        onLogin={(nextSession, profile, winnerTeam) => {
           if (nextSession.role === 'admin') {
             if (isSupabaseConfigured) {
               void refreshAdmin().then((adminUser) => {
@@ -688,8 +688,14 @@ function PublicApp() {
             }
             return;
           }
-          if (!isSupabaseConfigured && findMemberConflict(teams, nextSession.email)) {
+          if (!isSupabaseConfigured && !winnerTeam && findMemberConflict(teams, nextSession.email)) {
             return;
+          }
+          if (winnerTeam) {
+            setTeams((prev) => {
+              const filtered = prev.filter((t) => t.teamCode !== winnerTeam.teamCode);
+              return [...filtered, winnerTeam];
+            });
           }
           if (profile) {
             handleSaveRegistration(profile, false);
@@ -698,7 +704,12 @@ function PublicApp() {
           }
           sessionRef.current = nextSession;
           setSession(nextSession);
-          navigateTo('dashboard');
+          if (winnerTeam) {
+            window.location.hash = '#/dashboard/winner';
+            setPage('dashboard');
+          } else {
+            navigateTo('dashboard');
+          }
         }}
         onSubmitApplication={(payload) => handleSaveRegistration(payload, true)}
       />
