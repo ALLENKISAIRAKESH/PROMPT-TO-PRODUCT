@@ -6,6 +6,7 @@ export interface AdminRoutePermissionOption {
 export const SUPER_ADMIN_EMAILS = [
   'allenkisairakesh@gmail.com',
   'satyanandthigulla@gmail.com',
+  'rohith@gmail.com',
 ] as const;
 
 export const DEFAULT_RESTRICTED_ADMIN_ROUTES: string[] = [
