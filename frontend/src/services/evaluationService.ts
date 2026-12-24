@@ -1,6 +1,7 @@
 import type { Evaluation, EvaluationCriterion, Judge, LeaderboardRow } from '../types/admin';
 import { getMockDb, pushActivity, subscribeMockDb, updateMockDb } from './mockStore';
 import { buildTeamViews } from './participantsService';
+import { supabaseSync } from './supabaseSync';
 
 export const evaluationService = {
   getJudges(): Judge[] {
@@ -19,6 +20,7 @@ export const evaluationService = {
     updateMockDb((draft) => {
       draft.judges.push(created);
     });
+    void supabaseSync.saveJudgeToSupabase(created);
     return created;
   },
 
@@ -63,14 +65,16 @@ export const evaluationService = {
         draft.evaluations.push(record);
       }
 
+      const maxTotal = criteria.reduce((sum, c) => sum + c.max_score, 0) || criteria.length * 10;
       pushActivity(draft, {
         type: 'evaluation',
         title: 'Judge evaluation saved',
-        description: `${judge?.name ?? 'Judge'} scored ${team?.name ?? 'Team'} (${total_score}/${criteria.length * 10})`,
+        description: `${judge?.name ?? 'Judge'} scored ${team?.name ?? 'Team'} (${total_score}/${maxTotal})`,
       });
       saved = record;
     });
 
+    void supabaseSync.saveEvaluationToSupabase(saved);
     return saved;
   },
 

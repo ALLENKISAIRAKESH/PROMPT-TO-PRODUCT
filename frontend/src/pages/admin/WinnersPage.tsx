@@ -4,12 +4,14 @@ import {
   ExternalLink,
   GitBranch,
   Globe,
+  KeyRound,
   Medal,
   Trophy,
   Users,
   Video,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import { ConfirmDialog } from '../../components/ui/dialog';
 import {
   Badge,
@@ -19,9 +21,11 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Input,
   Select,
 } from '../../components/ui/primitives';
 import { useToast } from '../../components/ui/toast';
+import { certSupabase } from '../../lib/certSupabase';
 import { formatDateTime } from '../../lib/utils';
 import { evaluationService } from '../../services/evaluationService';
 import { winnersService } from '../../services/winnersService';
@@ -33,6 +37,12 @@ export function WinnersPage() {
   const [winners, setWinners] = useState<WinnersState>(() => winnersService.getWinners());
   const [tracks, setTracks] = useState<string[]>(() => winnersService.getUniqueTracks());
   const [confirmPublish, setConfirmPublish] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [certSession, setCertSession] = useState<Session | null>(null);
+  const [certEmail, setCertEmail] = useState('admin@ptp2026.in');
+  const [certPassword, setCertPassword] = useState('');
+  const [certSigningIn, setCertSigningIn] = useState(false);
+  const [certAuthError, setCertAuthError] = useState<string | null>(null);
 
   const reload = () => {
     setLeaderboard(evaluationService.getLeaderboard());
@@ -44,6 +54,35 @@ export function WinnersPage() {
     reload();
     return winnersService.subscribe(reload);
   }, []);
+
+  useEffect(() => {
+    certSupabase.auth.getSession().then(({ data }) => {
+      setCertSession(data.session);
+    });
+    const {
+      data: { subscription },
+    } = certSupabase.auth.onAuthStateChange((_ev, s) => {
+      setCertSession(s);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleCertSignIn = async (e: FormEvent) => {
+    e.preventDefault();
+    setCertSigningIn(true);
+    setCertAuthError(null);
+    const { error } = await certSupabase.auth.signInWithPassword({
+      email: certEmail.trim(),
+      password: certPassword,
+    });
+    setCertSigningIn(false);
+    if (error) {
+      setCertAuthError(error.message);
+    } else {
+      setCertPassword('');
+      toast({ title: 'Winners Cloud connected', type: 'success' });
+    }
+  };
 
   const findRow = (teamId: string | null) =>
     teamId ? leaderboard.find((r) => r.team.id === teamId) ?? null : null;
@@ -98,28 +137,86 @@ export function WinnersPage() {
             </div>
           </div>
 
-          {winners.published ? (
-            <Button
-              variant="outline"
-              onClick={() => {
-                winnersService.publishResults(false);
-                toast({
-                  title: 'Results unpublished',
-                  description: 'Winners are hidden from the participant portal again.',
-                  type: 'info',
-                });
-              }}
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="/winners"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
-              Unpublish Results
-            </Button>
-          ) : (
-            <Button variant="success" onClick={() => setConfirmPublish(true)}>
-              <Globe className="h-4 w-4" />
-              Publish Results
-            </Button>
-          )}
+              <ExternalLink className="h-3.5 w-3.5" />
+              Winner Portal (/winners)
+            </a>
+            {winners.published ? (
+              <Button
+                variant="outline"
+                disabled={publishing}
+                onClick={async () => {
+                  setPublishing(true);
+                  const res = await winnersService.publishResults(false);
+                  setPublishing(false);
+                  toast({
+                    title: res.synced ? 'Results unpublished' : 'Unpublished locally (Cloud sign-in needed)',
+                    description: res.synced
+                      ? 'Winners are hidden from the public portal again.'
+                      : res.error,
+                    type: res.synced ? 'info' : 'warning',
+                  });
+                }}
+              >
+                Unpublish Results
+              </Button>
+            ) : (
+              <Button
+                variant="success"
+                disabled={publishing}
+                onClick={() => setConfirmPublish(true)}
+              >
+                <Globe className="h-4 w-4" />
+                {publishing ? 'Publishing...' : 'Publish Results'}
+              </Button>
+            )}
+          </div>
         </CardContent>
       </Card>
+
+      {/* Free-Quota Cloud Connection Bar (for public /winners showcase & winner-only portal) */}
+      {!certSession && (
+        <Card className="border-amber-500/40 bg-amber-500/5">
+          <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
+            <div className="flex items-center gap-2.5 text-xs text-amber-200">
+              <KeyRound className="h-4 w-4 shrink-0 text-amber-400" />
+              <span>
+                Sign in to your <strong>Winners &amp; Certificates Cloud</strong> (
+                <code>onkjjbwsjsvhjzuzfuik</code>) so Publish / Edit syncs live to{' '}
+                <code>/winners</code> without touching your main quota.
+              </span>
+            </div>
+            <form onSubmit={handleCertSignIn} className="flex flex-wrap items-center gap-2">
+              <Input
+                type="email"
+                value={certEmail}
+                onChange={(e) => setCertEmail(e.target.value)}
+                placeholder="admin@ptp2026.in"
+                className="h-8 w-44 text-xs"
+                required
+              />
+              <Input
+                type="password"
+                value={certPassword}
+                onChange={(e) => setCertPassword(e.target.value)}
+                placeholder="Cloud password"
+                className="h-8 w-36 text-xs"
+                required
+              />
+              <Button type="submit" size="sm" disabled={certSigningIn}>
+                {certSigningIn ? 'Connecting...' : 'Connect'}
+              </Button>
+              {certAuthError && <span className="text-xs text-rose-400">{certAuthError}</span>}
+            </form>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Overall Podium Selection + Showcase Cards */}
       <div className="grid gap-5 lg:grid-cols-3">
@@ -272,17 +369,21 @@ export function WinnersPage() {
       <ConfirmDialog
         open={confirmPublish}
         onClose={() => setConfirmPublish(false)}
-        onConfirm={() => {
-          winnersService.publishResults(true);
+        onConfirm={async () => {
           setConfirmPublish(false);
+          setPublishing(true);
+          const res = await winnersService.publishResults(true);
+          setPublishing(false);
           toast({
-            title: 'Results published!',
-            description: 'Winners are now visible on the participant portal.',
-            type: 'success',
+            title: res.synced ? 'Official Winners Published!' : 'Published locally — Cloud sign-in required',
+            description: res.synced
+              ? 'Top 3 Winners are now live on /winners and the public Landing Page.'
+              : res.error,
+            type: res.synced ? 'success' : 'warning',
           });
         }}
         title="Publish Official Winners?"
-        description="Making results public will immediately reveal the 1st, 2nd, 3rd, and track winners on the participant-facing Prompt to Product portal."
+        description="Making results public will immediately reveal the 1st, 2nd, and 3rd place winners on the public portal and unlock Winner-Only access for the 3 winning teams."
         confirmLabel="Publish Results"
         variant="primary"
       />

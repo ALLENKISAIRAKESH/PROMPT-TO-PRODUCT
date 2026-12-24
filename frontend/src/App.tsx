@@ -22,6 +22,11 @@ import { TimerProvider, useHackathonTimer } from './contexts/TimerContext';
 import { AdminLayout } from './layouts/AdminLayout';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { CertificatesPortalPage } from './pages/CertificatesPortalPage';
+import { WinnersPortalPage } from './pages/WinnersPortalPage';
+import {
+  fetchWinnersPortalState,
+  type WinnersPortalBundle,
+} from './services/winnersPortalService';
 import { AttendanceScanPage } from './pages/admin/AttendanceScanPage';
 import { CredentialsPage } from './pages/admin/CredentialsPage';
 import { DashboardPage } from './pages/admin/DashboardPage';
@@ -187,6 +192,17 @@ function PublicApp() {
       (t) => Boolean(t && t.teamCode && t.leadEmail),
     ),
   );
+  const [winnersBundle, setWinnersBundle] = useState<WinnersPortalBundle | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetchWinnersPortalState().then((res) => {
+      if (active) setWinnersBundle(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [session, setSession] = useState<AuthSession | null>(() => {
     const saved = loadSavedSession();
     if (
@@ -583,6 +599,27 @@ function PublicApp() {
         )
       ) : (
         <>
+          {winnersBundle?.published && winnersBundle.podium.length > 0 && (
+            <div className="border-b border-amber-500/30 bg-gradient-to-r from-amber-500/15 via-emerald-500/10 to-amber-500/15 px-4 py-3 text-center text-xs text-white">
+              <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-3">
+                <span className="rounded-full bg-amber-400 px-2.5 py-0.5 font-bold text-black">
+                  OFFICIAL WINNERS ANNOUNCED
+                </span>
+                <span className="text-[#e5e5e5]">
+                  {winnersBundle.podium
+                    .map((p) => `${p.badge}: ${p.teamName} (${p.score}/100)`)
+                    .join('  ·  ')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/winners')}
+                  className="rounded-lg bg-emerald-500 px-3 py-1 font-bold text-black hover:bg-emerald-400 cursor-pointer"
+                >
+                  Open Winners &amp; Winner Login →
+                </button>
+              </div>
+            </div>
+          )}
           <main>
             <Hero
               session={session}
@@ -729,6 +766,7 @@ export function App() {
               <Routes>
                 <Route path="/" element={<PublicApp />} />
                 <Route path="/certificates" element={<CertificatesPortalPage />} />
+                <Route path="/winners" element={<WinnersPortalPage />} />
                 <Route path="/demo" element={<DemoScreenPage />} />
                 <Route
                   path="/verify"

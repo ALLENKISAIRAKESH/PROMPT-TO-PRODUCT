@@ -8,6 +8,7 @@ import { supabaseFailoverSync } from './supabaseFailoverSync';
 import type {
   AttendanceRecord,
   Evaluation,
+  EvaluationCriterion,
   HackathonTimerState,
   Judge,
   Participant,
@@ -15,9 +16,16 @@ import type {
   Submission,
   Team,
   TeamMember,
+  WinnersState,
 } from '../types/admin';
 import type { ProblemStatement as UserProblemStatement, ProjectSubmission } from '../types/auth';
-import { updateMockDb } from './mockStore';
+import { getMockDb, updateMockDb } from './mockStore';
+import {
+  fetchEvaluationsBundle,
+  fetchWinnersPortalState,
+  saveEvaluationsPortalBundle,
+  saveWinnersPortalState,
+} from './winnersPortalService';
 
 let lastSyncMs = 0;
 let lastCleanupMs = 0;
@@ -71,6 +79,10 @@ export const supabaseSync = {
       judgesRes,
       evaluationsRes,
       timerRes,
+      settingsRes,
+      winnersRes,
+      certEvalBundle,
+      certWinnersBundle,
     ] = await Promise.all([
       supabase.from('participants').select('*').order('created_at', { ascending: false }),
       supabase.from('teams').select('*').order('created_at', { ascending: false }),
@@ -86,6 +98,10 @@ export const supabaseSync = {
       supabase.from('judges').select('*'),
       supabase.from('evaluations').select('*'),
       supabase.from('hackathon_timer').select('*').eq('id', 'main').maybeSingle(),
+      supabase.from('settings').select('evaluation_criteria, results_published').eq('id', 'main').maybeSingle(),
+      supabase.from('winners').select('*').eq('id', 'main').maybeSingle(),
+      fetchEvaluationsBundle(),
+      fetchWinnersPortalState(),
     ]);
 
     updateMockDb((draft) => {
@@ -140,14 +156,53 @@ export const supabaseSync = {
       } else if (!attendanceRes.error && attendanceRes.data) {
         draft.attendance = attendanceRes.data as AttendanceRecord[];
       }
-      if (!submissionsRes.error && submissionsRes.data) {
-        draft.submissions = submissionsRes.data as Submission[];
+      const primarySubs = !submissionsRes.error && submissionsRes.data ? (submissionsRes.data as Submission[]) : [];
+      if (primarySubs.length > 0) {
+        draft.submissions = primarySubs;
+      } else if (certEvalBundle && certEvalBundle.submissions.length > 0) {
+        draft.submissions = certEvalBundle.submissions;
       }
-      if (!judgesRes.error && judgesRes.data) {
-        draft.judges = judgesRes.data as Judge[];
+
+      const primaryJudges = !judgesRes.error && judgesRes.data ? (judgesRes.data as Judge[]) : [];
+      if (primaryJudges.length > 0) {
+        draft.judges = primaryJudges;
+      } else if (certEvalBundle && certEvalBundle.judges.length > 0) {
+        draft.judges = certEvalBundle.judges;
       }
-      if (!evaluationsRes.error && evaluationsRes.data) {
-        draft.evaluations = evaluationsRes.data as Evaluation[];
+
+      const primaryEvals = !evaluationsRes.error && evaluationsRes.data ? (evaluationsRes.data as Evaluation[]) : [];
+      if (primaryEvals.length > 0) {
+        draft.evaluations = primaryEvals;
+      } else if (certEvalBundle && certEvalBundle.evaluations.length > 0) {
+        draft.evaluations = certEvalBundle.evaluations;
+      }
+
+      const primaryCriteria = !settingsRes.error && Array.isArray(settingsRes.data?.evaluation_criteria)
+        ? (settingsRes.data.evaluation_criteria as EvaluationCriterion[])
+        : [];
+      if (primaryCriteria.length > 0) {
+        draft.settings.evaluation_criteria = primaryCriteria;
+      } else if (certEvalBundle && certEvalBundle.criteria.length > 0) {
+        draft.settings.evaluation_criteria = certEvalBundle.criteria;
+      }
+
+      if (certWinnersBundle) {
+        draft.winners = {
+          overall: certWinnersBundle.overall,
+          track_winners: certWinnersBundle.track_winners ?? {},
+          published: Boolean(certWinnersBundle.published),
+          published_at: certWinnersBundle.published_at ?? null,
+        };
+        draft.settings.results_published = Boolean(certWinnersBundle.published);
+      } else if (!winnersRes.error && winnersRes.data) {
+        const w = winnersRes.data as Partial<WinnersState>;
+        draft.winners = {
+          overall: w.overall ?? draft.winners.overall,
+          track_winners: w.track_winners ?? {},
+          published: Boolean(w.published),
+          published_at: w.published_at ?? null,
+        };
+        draft.settings.results_published = Boolean(w.published);
       }
       if (!timerRes.error && timerRes.data) {
         draft.hackathon_timer = {
@@ -425,5 +480,143 @@ export const supabaseSync = {
         minute: '2-digit',
       }),
     };
+  },
+
+  async saveJudgeToSupabase(judge: Judge): Promise<void> {
+    if (isSupabaseConfigured && supabase) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData.session?.user) {
+        await supabase.from('judges').upsert(
+          {
+            id: toUuidOrNull(judge.id) ?? undefined,
+            name: judge.name,
+            email: judge.email,
+            expertise: judge.expertise,
+            avatar_color: judge.avatar_color,
+          },
+          { onConflict: 'email' },
+        );
+      }
+    }
+    const db = getMockDb();
+    await saveEvaluationsPortalBundle({
+      criteria: db.settings.evaluation_criteria,
+      judges: db.judges,
+      submissions: db.submissions,
+      evaluations: db.evaluations,
+    });
+  },
+
+  async saveEvaluationToSupabase(evaluation: Evaluation): Promise<void> {
+    if (isSupabaseConfigured && supabase) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData.session?.user && toUuidOrNull(evaluation.team_id) && toUuidOrNull(evaluation.judge_id)) {
+        await supabase.from('evaluations').upsert(
+          {
+            team_id: evaluation.team_id,
+            judge_id: evaluation.judge_id,
+            scores: evaluation.scores,
+            total_score: evaluation.total_score,
+            comments: evaluation.comments,
+            evaluated_at: evaluation.evaluated_at,
+          },
+          { onConflict: 'team_id,judge_id' },
+        );
+      }
+    }
+    const db = getMockDb();
+    await saveEvaluationsPortalBundle({
+      criteria: db.settings.evaluation_criteria,
+      judges: db.judges,
+      submissions: db.submissions,
+      evaluations: db.evaluations,
+    });
+  },
+
+  async saveWinnersToSupabase(winners: WinnersState): Promise<{ ok: boolean; error?: string }> {
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData.session?.user) {
+          await supabase.from('winners').upsert(
+            {
+              id: 'main',
+              overall: winners.overall,
+              track_winners: winners.track_winners,
+              published: winners.published,
+              published_at: winners.published_at,
+            },
+            { onConflict: 'id' },
+          );
+        }
+      } catch {
+        // Primary Supabase may be over quota; continue syncing to free-quota Winners Cloud
+      }
+    }
+
+    const existing = await fetchWinnersPortalState();
+    const db = getMockDb();
+    const buildSlot = (place: 1 | 2 | 3, teamId: string | null) => {
+      const prev = existing?.podium.find((p) => p.place === place);
+      const t = teamId ? db.teams.find((x) => x.id === teamId) : null;
+      if (!t || (prev && prev.teamId === t.id)) return prev ?? null;
+      const sub = db.submissions.find((s) => s.team_id === t.id);
+      const evs = db.evaluations.filter((e) => e.team_id === t.id);
+      const avg = evs.length > 0 ? Math.round(evs.reduce((a, e) => a + e.total_score, 0) / evs.length) : 0;
+      const ps = t.problem_statement_id ? db.problem_statements.find((p) => p.id === t.problem_statement_id) : null;
+      const memberRows = db.team_members
+        .filter((tm) => tm.team_id === t.id)
+        .map((tm) => {
+          const p = db.participants.find((part) => part.id === tm.participant_id) as
+            | (Participant & { section?: string })
+            | undefined;
+          return p
+            ? {
+                name: p.name,
+                rollNo: p.roll_no,
+                role: tm.role === 'leader' ? 'Team Lead' : 'Member',
+                branch: p.branch ?? '',
+                section: p.section ?? '',
+                email: p.email,
+                phone: p.phone ?? '',
+              }
+            : null;
+        })
+        .filter((x): x is NonNullable<typeof x> => Boolean(x));
+      return {
+        place,
+        badge: place === 1 ? '1st Place' : place === 2 ? '2nd Place' : '3rd Place',
+        label: place === 1 ? 'Grand Winner' : place === 2 ? 'First Runner-Up' : 'Second Runner-Up',
+        teamId: t.id,
+        teamCode: t.code,
+        teamName: t.name,
+        room: prev?.room ?? '',
+        score: prev?.teamId === t.id ? prev.score : avg,
+        maxScore: 100,
+        projectTitle: sub?.project_title ?? prev?.projectTitle ?? t.name,
+        problemStatement: ps ? `${ps.code} — ${ps.title}` : prev?.problemStatement ?? '',
+        technologies: prev?.technologies ?? '',
+        githubUrl: sub?.github_url ?? prev?.githubUrl ?? '',
+        demoUrl: prev?.demoUrl ?? '',
+        pptUrl: sub?.screenshot_url ?? prev?.pptUrl ?? '',
+        screenshotsUrl: sub?.video_url ?? prev?.screenshotsUrl ?? '',
+        members: memberRows.length > 0 ? memberRows : prev?.members ?? [],
+      };
+    };
+
+    const nextPodium = ([1, 2, 3] as const)
+      .map((place) => {
+        const key = place === 1 ? 'first_team_id' : place === 2 ? 'second_team_id' : 'third_team_id';
+        return buildSlot(place, winners.overall[key]);
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+    return saveWinnersPortalState({
+      published: winners.published,
+      published_at: winners.published_at,
+      overall: winners.overall,
+      track_winners: winners.track_winners,
+      podium: nextPodium.length > 0 ? nextPodium : existing?.podium ?? [],
+    });
   },
 };
