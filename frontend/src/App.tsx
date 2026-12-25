@@ -377,7 +377,9 @@ function PublicApp() {
   };
 
   useEffect(() => {
-    if (!session || session.role !== 'user' || !isSupabaseConfigured) return;
+    if (!session || session.role !== 'user' || session.isWinnerCloudSession || !isSupabaseConfigured) {
+      return;
+    }
     let active = true;
     void participantAuthService.verifyActiveParticipant(session.email).then((isValid) => {
       if (!active || isValid) return;

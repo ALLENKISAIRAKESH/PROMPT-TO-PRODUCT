@@ -164,6 +164,7 @@ export function AuthModal({
           name: leadMember?.name || winnerMatch.teamName,
           email: loginEmail,
           role: 'user',
+          isWinnerCloudSession: true,
         };
         const winnerProfile: RegistrationPayload = {
           name: leadMember?.name || winnerMatch.teamName,

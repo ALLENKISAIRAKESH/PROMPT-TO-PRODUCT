@@ -4,6 +4,7 @@ export interface AuthSession {
   name: string;
   email: string;
   role: UserRole;
+  isWinnerCloudSession?: boolean;
 }
 
 export type ApplicationStatus = 'pending' | 'approved' | 'waitlisted';

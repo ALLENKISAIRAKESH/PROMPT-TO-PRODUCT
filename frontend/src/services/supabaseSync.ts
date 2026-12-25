@@ -557,9 +557,17 @@ export const supabaseSync = {
     const existing = await fetchWinnersPortalState();
     const db = getMockDb();
     const buildSlot = (place: 1 | 2 | 3, teamId: string | null) => {
-      const prev = existing?.podium.find((p) => p.place === place);
+      const prevTeam = teamId ? existing?.podium.find((p) => p.teamId === teamId) : undefined;
       const t = teamId ? db.teams.find((x) => x.id === teamId) : null;
-      if (!t || (prev && prev.teamId === t.id)) return prev ?? null;
+      const badge = place === 1 ? '1st Place' : place === 2 ? '2nd Place' : '3rd Place';
+      const label = place === 1 ? 'Grand Winner' : place === 2 ? 'First Runner-Up' : 'Second Runner-Up';
+      if (!t && prevTeam) {
+        return { ...prevTeam, place, badge, label };
+      }
+      if (!t) return null;
+      if (prevTeam) {
+        return { ...prevTeam, place, badge, label };
+      }
       const sub = db.submissions.find((s) => s.team_id === t.id);
       const evs = db.evaluations.filter((e) => e.team_id === t.id);
       const avg = evs.length > 0 ? Math.round(evs.reduce((a, e) => a + e.total_score, 0) / evs.length) : 0;
@@ -585,22 +593,22 @@ export const supabaseSync = {
         .filter((x): x is NonNullable<typeof x> => Boolean(x));
       return {
         place,
-        badge: place === 1 ? '1st Place' : place === 2 ? '2nd Place' : '3rd Place',
-        label: place === 1 ? 'Grand Winner' : place === 2 ? 'First Runner-Up' : 'Second Runner-Up',
+        badge,
+        label,
         teamId: t.id,
         teamCode: t.code,
         teamName: t.name,
-        room: prev?.room ?? '',
-        score: prev?.teamId === t.id ? prev.score : avg,
+        room: '',
+        score: avg,
         maxScore: 100,
-        projectTitle: sub?.project_title ?? prev?.projectTitle ?? t.name,
-        problemStatement: ps ? `${ps.code} — ${ps.title}` : prev?.problemStatement ?? '',
-        technologies: prev?.technologies ?? '',
-        githubUrl: sub?.github_url ?? prev?.githubUrl ?? '',
-        demoUrl: prev?.demoUrl ?? '',
-        pptUrl: sub?.screenshot_url ?? prev?.pptUrl ?? '',
-        screenshotsUrl: sub?.video_url ?? prev?.screenshotsUrl ?? '',
-        members: memberRows.length > 0 ? memberRows : prev?.members ?? [],
+        projectTitle: sub?.project_title ?? t.name,
+        problemStatement: ps ? `${ps.code} — ${ps.title}` : '',
+        technologies: '',
+        githubUrl: sub?.github_url ?? '',
+        demoUrl: '',
+        pptUrl: sub?.screenshot_url ?? '',
+        screenshotsUrl: sub?.video_url ?? '',
+        members: memberRows,
       };
     };
 
