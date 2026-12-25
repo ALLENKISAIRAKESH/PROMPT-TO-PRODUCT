@@ -1,6 +1,6 @@
 -- ============================================================================
 -- PROMPT TO PRODUCT — Complete Submissions, Evaluations & Official Winners SQL
--- Top 3 Official Manual Scores: 1st Vision-Quest (HS-7811), 2nd CODE STROM (HS-2865), 3rd Hack Attackers (HS-4241)
+-- Top 3 Official Manual Scores: 1st Vision-Quest (96), 2nd CODE STROM (94), 3rd Hack Attackers (89)
 -- ============================================================================
 
 BEGIN;
@@ -16,11 +16,11 @@ DELETE FROM public.evaluations;
 
 INSERT INTO public.judges (id, name, email, expertise, avatar_color) VALUES ('11111111-1111-4111-8111-111111111102'::uuid, 'Final Jury & Rubric Panel', 'jury@ptp2026.in', 'Manual Jury Evaluation & Submission Rubric', '#10b981') ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, expertise = EXCLUDED.expertise;
 
--- 1. HS-2865 | ArogyaCare OPD | Score: 89/100
+-- 1. HS-2865 | ArogyaCare OPD | Score: 94/100
 INSERT INTO public.submissions (team_id, problem_statement_id, project_title, tagline, github_url, screenshot_url, video_url, submitted_at, is_late) SELECT t.id, t.problem_statement_id, 'ArogyaCare OPD', 'Tools Used: Google Developer Tools — Prompt to Product Submission
 Tool Utilization: Synced from verified hackathon submission form (Form #26).
 Live Deployment: https://arogyacare-healthcare.vercel.app/', 'https://github.com/hema008sri-collab/arogyacare-healthcare', 'https://docs.google.com/presentation/d/1A9TNsZ65biJMAssSdoZ2Y0nUUJMM3aPCDKW_hILrrnI/edit?usp=sharing', 'https://drive.google.com/drive/folders/1xtQwClkxeqTpfb_i4nBny3_6JsmnwBuM?usp=sharing', '2026-12-16T16:11:34.112000+05:30'::timestamptz, false FROM public.teams t WHERE t.code = 'HS-2865' ON CONFLICT (team_id) DO NOTHING;
-INSERT INTO public.evaluations (team_id, judge_id, scores, total_score, comments, evaluated_at) SELECT t.id, '11111111-1111-4111-8111-111111111102'::uuid, '{"c_code": 22, "c_demo": 23, "c_media": 17, "c_align": 14, "c_comp": 13}'::jsonb, 89, '2nd Place (First Runner-Up) — Official Ranking (ArogyaCare OPD).', now() FROM public.teams t WHERE t.code = 'HS-2865' ON CONFLICT (team_id, judge_id) DO UPDATE SET scores = EXCLUDED.scores, total_score = EXCLUDED.total_score, comments = EXCLUDED.comments;
+INSERT INTO public.evaluations (team_id, judge_id, scores, total_score, comments, evaluated_at) SELECT t.id, '11111111-1111-4111-8111-111111111102'::uuid, '{"c_code": 24, "c_demo": 23, "c_media": 18, "c_align": 15, "c_comp": 14}'::jsonb, 94, '2nd Place (First Runner-Up) — Official Manual Score: 94/100 (ArogyaCare OPD).', now() FROM public.teams t WHERE t.code = 'HS-2865' ON CONFLICT (team_id, judge_id) DO UPDATE SET scores = EXCLUDED.scores, total_score = EXCLUDED.total_score, comments = EXCLUDED.comments;
 -- 2. HS-1961 | Stock Pulse | Score: 87/100
 INSERT INTO public.submissions (team_id, problem_statement_id, project_title, tagline, github_url, screenshot_url, video_url, submitted_at, is_late) SELECT t.id, t.problem_statement_id, 'Stock Pulse', 'Tools Used: Google Developer Tools — Prompt to Product Submission
 Tool Utilization: Synced from verified hackathon submission form (Form #8).
@@ -56,11 +56,11 @@ INSERT INTO public.submissions (team_id, problem_statement_id, project_title, ta
 Tool Utilization: Synced from verified hackathon submission form (Form #3).
 Live Deployment: https://stocksense-ai-8421.web.app/', 'https://github.com/harshith7171/StockSense', 'https://docs.google.com/presentation/d/16ewx77q2lXRCKYgBoXAovYuOxuf-rBPw/edit?usp=sharing&ouid=112584842250609388921&rtpof=true&sd=true', 'https://drive.google.com/drive/folders/1cDWD9ruT9KD9K9XgXF5Fqn8PISX3UMz4?usp=sharing', '2026-12-16T15:52:22.154000+05:30'::timestamptz, false FROM public.teams t WHERE t.code = 'HS-9990' ON CONFLICT (team_id) DO NOTHING;
 INSERT INTO public.evaluations (team_id, judge_id, scores, total_score, comments, evaluated_at) SELECT t.id, '11111111-1111-4111-8111-111111111102'::uuid, '{"c_code": 12, "c_demo": 22, "c_media": 14, "c_align": 14, "c_comp": 14}'::jsonb, 76, '[Top Contender] Rubric Audit 84/100 (Calibrated 76/100). Strengths: Public repo (5 commits), partial structure (.gitignore, README.md, StockSense); Live hosted web app (StockSense AI — Intelligent Inventory Management); PPT & Screenshots accessible.', now() FROM public.teams t WHERE t.code = 'HS-9990' ON CONFLICT (team_id, judge_id) DO UPDATE SET scores = EXCLUDED.scores, total_score = EXCLUDED.total_score, comments = EXCLUDED.comments;
--- 9. HS-4241 | CampusCore Student Academic & Service Portal | Score: 94/100
+-- 9. HS-4241 | CampusCore Student Academic & Service Portal | Score: 89/100
 INSERT INTO public.submissions (team_id, problem_statement_id, project_title, tagline, github_url, screenshot_url, video_url, submitted_at, is_late) SELECT t.id, t.problem_statement_id, 'CampusCore Student Academic & Service Portal', 'Tools Used: Google Developer Tools — Prompt to Product Submission
 Tool Utilization: Synced from verified hackathon submission form (Form #4).
 Live Deployment: https://campuscore-college-administration-student-service.ai.studio', 'https://github.com/harshareddy-hr/CampusCore.git', 'https://docs.google.com/presentation/d/1_kIJ51ByJRY346hIb9mu-7GaTjIk5bjg/edit?usp=sharing&ouid=110143313386175118314&rtpof=true&sd=true', 'https://drive.google.com/file/d/1qRe0NFkEfh_5fTq4EmYvUnUaNTuSWrFf/view?usp=drive_link', '2026-12-16T15:53:06.872000+05:30'::timestamptz, false FROM public.teams t WHERE t.code = 'HS-4241' ON CONFLICT (team_id) DO NOTHING;
-INSERT INTO public.evaluations (team_id, judge_id, scores, total_score, comments, evaluated_at) SELECT t.id, '11111111-1111-4111-8111-111111111102'::uuid, '{"c_code": 24, "c_demo": 23, "c_media": 18, "c_align": 15, "c_comp": 14}'::jsonb, 94, '3rd Place (Second Runner-Up) — Official Ranking (CampusCore).', now() FROM public.teams t WHERE t.code = 'HS-4241' ON CONFLICT (team_id, judge_id) DO UPDATE SET scores = EXCLUDED.scores, total_score = EXCLUDED.total_score, comments = EXCLUDED.comments;
+INSERT INTO public.evaluations (team_id, judge_id, scores, total_score, comments, evaluated_at) SELECT t.id, '11111111-1111-4111-8111-111111111102'::uuid, '{"c_code": 22, "c_demo": 23, "c_media": 17, "c_align": 14, "c_comp": 13}'::jsonb, 89, '3rd Place (Second Runner-Up) — Official Manual Score: 89/100 (CampusCore).', now() FROM public.teams t WHERE t.code = 'HS-4241' ON CONFLICT (team_id, judge_id) DO UPDATE SET scores = EXCLUDED.scores, total_score = EXCLUDED.total_score, comments = EXCLUDED.comments;
 -- 10. HS-8139 | KrishiRakshak | Score: 72/100
 INSERT INTO public.submissions (team_id, problem_statement_id, project_title, tagline, github_url, screenshot_url, video_url, submitted_at, is_late) SELECT t.id, t.problem_statement_id, 'KrishiRakshak', 'Tools Used: Google Developer Tools — Prompt to Product Submission
 Tool Utilization: Synced from verified hackathon submission form (Form #34).
